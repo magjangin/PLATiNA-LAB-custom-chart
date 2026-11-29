@@ -221,14 +221,14 @@ internal static class BmsConverter
             else if (headerOnly) continue;
             else if (key == "LNOBJ") chart.LnObj = arg.ToUpperInvariant();
             else if (key.StartsWith("WAV") && key.Length > 3) chart.Wav[key[3..]] = arg;
-            else if (key.StartsWith("BPM") && key.Length > 3 && TryDouble(arg, out var b)) chart.BpmTable[key[3..]] = b;
+            else if (key.StartsWith("BPM") && key.Length > 3 && TryDouble(arg, out var b) && b > 0 && !double.IsInfinity(b)) chart.BpmTable[key[3..]] = b;
         }
 
         if (sawRandom && !headerOnly)
             Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: #RANDOM/#IF가 있어 고정 분기({randomRoll}번)만 변환합니다 (다른 분기의 노트는 무시)");
         if (headerOnly) return chart;
 
-        int width = chart.Wav.Count > 0 ? chart.Wav.Keys.Max(k => k.Length) : 2;
+        int width = chart.Wav.Count > 0 ? Math.Max(2, chart.Wav.Keys.Max(k => k.Length)) : 2;
         int objectIndex = 0;
         foreach (var (measure, channel, data) in dataLines)
         {
