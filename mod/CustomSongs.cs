@@ -132,6 +132,17 @@ internal sealed class CustomSong
         }
 
         if (difficulties.Count == 0) difficulties.Add("easy");
+        else if (difficulties.Count > 1)
+        {
+            var seenDiffs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var uniqueDiffs = new List<string>(difficulties.Count);
+            foreach (var d in difficulties)
+            {
+                if (seenDiffs.Add(d)) uniqueDiffs.Add(d);
+                else Core.Log.Warning($"[CustomSongs] {song.Id} info.txt에 중복된 난이도 '{d}'가 있어 하나만 사용합니다.");
+            }
+            difficulties = uniqueDiffs;
+        }
 
         // info.txt에 없는 메타(#TITLE, #ARTIST, #BPM, #PLAYLEVEL)는 같은 폴더 BMS 헤더에서 한 번에 채운다.
         var firstBms = BmsConverter.FindFor(folder, difficulties[0]);
@@ -294,9 +305,11 @@ internal static class CustomSongs
     /// </summary>
     public static CustomSong FindIdIn(string text)
     {
-        if (string.IsNullOrEmpty(text) || !text.Contains(IdPrefix, StringComparison.Ordinal)) return null;
+        if (string.IsNullOrEmpty(text)) return null;
+        int idx = text.IndexOf(IdPrefix, StringComparison.Ordinal);
+        if (idx < 0) return null;
         foreach (var s in s_songsByIdLengthDesc)
-            if (s.Id != null && text.Contains(s.Id, StringComparison.Ordinal))
+            if (s.Id != null && text.IndexOf(s.Id, idx, StringComparison.Ordinal) >= 0)
                 return s;
         return null;
     }
