@@ -29,19 +29,53 @@ internal static class TextSanitizer
         @"[\u00A0\u1680\u2000-\u200B\u202F\u205F\u3000\s]+",
         RegexOptions.Compiled);
 
-    private static readonly char[] s_specialQuotes = { '’', '‘', '`', '´', '＇' };
-
     /// <summary>
-    /// 문자열의 공백 및 따옴표를 정규화한다. 정상 문자열은 추가 할당 없이 그대로 돌려준다.
+    /// 문자열의 공백 및 따옴표를 정규화한다. 정상 문자열은 단일 패스 검사 후 추가 할당 없이 그대로 돌려준다 (30차).
     /// </summary>
     public static string Sanitize(string input)
     {
         if (string.IsNullOrWhiteSpace(input)) return input ?? string.Empty;
 
+        bool hasSpecialQuote = false, hasSpaceAroundQuote = false, needsSpaceNorm = char.IsWhiteSpace(input[0]) || char.IsWhiteSpace(input[^1]);
+        bool prevSpace = false;
+        for (int i = 0; i < input.Length; i++)
+        {
+            char c = input[i];
+            if (c is '’' or '‘' or '`' or '´' or '＇')
+            {
+                hasSpecialQuote = true;
+                if ((i > 0 && char.IsWhiteSpace(input[i - 1])) || (i + 1 < input.Length && char.IsWhiteSpace(input[i + 1])))
+                    hasSpaceAroundQuote = true;
+                prevSpace = false;
+            }
+            else if (c == '\'')
+            {
+                if ((i > 0 && char.IsWhiteSpace(input[i - 1])) || (i + 1 < input.Length && char.IsWhiteSpace(input[i + 1])))
+                    hasSpaceAroundQuote = true;
+                prevSpace = false;
+            }
+            else if (c == ' ')
+            {
+                if (prevSpace) needsSpaceNorm = true;
+                prevSpace = true;
+            }
+            else if (char.IsWhiteSpace(c) || c == '\u200B')
+            {
+                needsSpaceNorm = true;
+                prevSpace = false;
+            }
+            else
+            {
+                prevSpace = false;
+            }
+        }
+
+        if (!hasSpecialQuote && !hasSpaceAroundQuote && !needsSpaceNorm) return input;
+
         var text = input;
 
         // 1. 유니코드 특수 따옴표가 있을 때만 표준 아포스트로피(')로 통일
-        if (text.IndexOfAny(s_specialQuotes) >= 0)
+        if (hasSpecialQuote)
         {
             text = text
                 .Replace('’', '\'')
@@ -52,54 +86,16 @@ internal static class TextSanitizer
         }
 
         // 2~3. 아포스트로피 주변에 공백이 있을 때만 영문 축약형/단어 사이 공백 교정
-        if (HasSpaceAroundApostrophe(text))
+        if (hasSpaceAroundQuote)
         {
             text = s_contractionRegex.Replace(text, "$1'$2");
             text = s_generalApostropheRegex.Replace(text, "$1'$2");
         }
 
         // 4. 앞뒤·연속·특수 공백이 있을 때만 정규화
-        if (NeedsSpaceNormalization(text))
+        if (needsSpaceNorm)
             text = s_multipleSpacesRegex.Replace(text, " ").Trim();
 
         return text;
-    }
-
-    private static bool HasSpaceAroundApostrophe(string s)
-    {
-        int idx = 0;
-        while ((idx = s.IndexOf('\'', idx)) >= 0)
-        {
-            if ((idx > 0 && char.IsWhiteSpace(s[idx - 1])) ||
-                (idx + 1 < s.Length && char.IsWhiteSpace(s[idx + 1])))
-                return true;
-            idx++;
-        }
-        return false;
-    }
-
-    private static bool NeedsSpaceNormalization(string s)
-    {
-        if (s.Length == 0) return false;
-        if (char.IsWhiteSpace(s[0]) || char.IsWhiteSpace(s[^1])) return true;
-        bool prevSpace = false;
-        for (int i = 0; i < s.Length; i++)
-        {
-            char c = s[i];
-            if (c == ' ')
-            {
-                if (prevSpace) return true;
-                prevSpace = true;
-            }
-            else if (char.IsWhiteSpace(c) || c == '\u200B')
-            {
-                return true;
-            }
-            else
-            {
-                prevSpace = false;
-            }
-        }
-        return false;
     }
 }
