@@ -20,7 +20,7 @@
 - **오프라인 인터롭 하네스:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\interop-harness` (`dotnet run -c Release`, 종료 코드 0 = 통과)
 - **후킹 명세서:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\hooks.md`
 - **차트(PPP JSON) 형식 & 커스텀 차트 사용법:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\chart_format.md`
-- **업데이트 내성 감사 & 감사 이력(1~31차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
+- **업데이트 내성 감사 & 감사 이력(1~32차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
 
 ---
 
@@ -109,6 +109,7 @@
 ---
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 32차(v1.5.3) 인게임 확인: 커스텀 곡 `Inject`(`CollectBasePatterns`) 정상 주입, 결과 화면 `SendGameEnd`(`EnsureSectionRecordsDirect`) 정상 동작, `CustomCharts` 튜플 스탬프 핫리로드 정상 반영, 소수점 `#PLAYLEVEL` BMS 정상 표시.
 - 31차(v1.5.2) 인게임 확인: BGA 포함 커스텀 곡 `BGAPlayer.SetClip`(`GetVideoPlayerDirect`) 정상 재생, 결과 화면 `SendGameEnd`(`ReadFinalScoreDirect`) 점수 표시, 192분할 이상 고밀도 BMS 정상 플레이.
 - 30차(v1.5.1) 인게임 확인: `CategoryCacheFactory.CreateAll` `custom` 카테고리 정상 표시, `PatternPlayer.DetermineRunning` 차트 길이(`ReadDurationDirect`) 보류 정상 동작, `JudgmentBarSide`(`Left`/`Right`/`Center`) 위치 반영, 채널 공백 포함 BMS 정상 플레이.
 - 29차(v1.5.0) 인게임 확인: `OfflineMode=1`에서 `LoginProcedure.LoginAndLoadProfile` 5개 필드 개별 설정·`LoginSurface.LoginSteam` 정상 동작, `#WAV` 따옴표 포함 BMS 및 중복 난이도 `info.txt` 처리, `#RGB`/`#RGBA` 키뷰어 색상 설정, `KeyLabel` 캐시 정상 표시.

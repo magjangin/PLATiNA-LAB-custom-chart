@@ -125,7 +125,7 @@ internal sealed class CustomSong
                         break;
                     default:
                         var normKey = NormalizeDifficulty(key);
-                        if (int.TryParse(value, out var lv)) levels[normKey] = lv;
+                        if (BmsConverter.TryPlayLevel(value, out var lv)) levels[normKey] = lv;
                         break;
                 }
             }
@@ -555,11 +555,8 @@ internal static class CustomSongs
 
         // 기반 곡의 난이도별 원본 패턴을 한 번만 모아 두어 곡 수에 비례한 IL2CPP 게터 반복 호출을 없앤다.
         var basePatternsByDiff = new Dictionary<string, PatternInfo>(StringComparer.OrdinalIgnoreCase);
-        foreach (var p in patterns)
-        {
-            if (p.GroupId == s_baseSongId && p.LineModeType == basePattern.LineModeType && !string.IsNullOrEmpty(p.Difficulty))
-                basePatternsByDiff.TryAdd(p.Difficulty, p);
-        }
+        if (!CollectBasePatterns(patterns, basePattern, basePatternsByDiff))
+            basePatternsByDiff.Clear();
 
         foreach (var custom in All)
         {
@@ -634,8 +631,40 @@ internal static class CustomSongs
     // 세 키 모두 HookGuard.IsDisabled로 단락한다. IsPreferredBaseSong은 패턴 수(수백)만큼 불려서, 단락이 없으면
     // 업데이트 후 주입 때마다 패턴 수만큼 예외가 반복된다 (하네스 [GuardKey]가 Fail 전용 키를 잡는다).
     private const string PreferredBaseSongHook = "CustomSongs.IsPreferredBaseSong";
+    private const string CollectBasePatternsHook = "CustomSongs.CollectBasePatterns";
     private const string DifficultyKeysHook = "CustomSongs.ReadDifficultyKeys";
     private const string RegisterSongMetaHook = "CustomSongs.RegisterSongMeta";
+
+    private static bool CollectBasePatterns(
+        Il2CppSystem.Collections.Generic.List<PatternInfo> patterns,
+        PatternInfo basePattern,
+        Dictionary<string, PatternInfo> into)
+    {
+        if (HookGuard.IsDisabled(CollectBasePatternsHook)) return false;
+        try
+        {
+            CollectBasePatternsDirect(patterns, basePattern, into);
+            return true;
+        }
+        catch (Exception e)
+        {
+            HookGuard.Fail(CollectBasePatternsHook, e);
+            return false;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(CollectBasePatternsHook)]
+    private static void CollectBasePatternsDirect(
+        Il2CppSystem.Collections.Generic.List<PatternInfo> patterns,
+        PatternInfo basePattern,
+        Dictionary<string, PatternInfo> into)
+    {
+        foreach (var p in patterns)
+        {
+            if (p.GroupId == s_baseSongId && p.LineModeType == basePattern.LineModeType && !string.IsNullOrEmpty(p.Difficulty))
+                into.TryAdd(p.Difficulty, p);
+        }
+    }
 
     private static bool IsPreferredBaseSong(PatternInfo p)
     {

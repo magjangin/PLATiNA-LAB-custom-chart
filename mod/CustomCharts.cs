@@ -37,7 +37,7 @@ internal static class CustomCharts
     /// </summary>
     private sealed class CachedChart
     {
-        public string Stamp;
+        public (long T1, long T2, long T3) Stamp;
         public byte[] Data;
     }
     private const int MaxChartCache = 32;
@@ -45,7 +45,7 @@ internal static class CustomCharts
     private static readonly Dictionary<string, CachedChart> s_bmsCache = new();
     private static readonly Dictionary<string, CachedChart> s_jsonCache = new();
 
-    private static bool TryGetCache(Dictionary<string, CachedChart> cache, string key, string stamp, out byte[] data)
+    private static bool TryGetCache(Dictionary<string, CachedChart> cache, string key, (long T1, long T2, long T3) stamp, out byte[] data)
     {
         lock (s_cacheLock)
         {
@@ -55,7 +55,7 @@ internal static class CustomCharts
         return false;
     }
 
-    private static void StoreCache(Dictionary<string, CachedChart> cache, string key, string stamp, byte[] data)
+    private static void StoreCache(Dictionary<string, CachedChart> cache, string key, (long T1, long T2, long T3) stamp, byte[] data)
     {
         lock (s_cacheLock)
         {
@@ -64,17 +64,15 @@ internal static class CustomCharts
         }
     }
 
-    private static string StampOf(params string[] paths)
+    private static long FileTicks(string path)
     {
-        var sb = new StringBuilder(paths.Length * 20);
-        foreach (var p in paths)
-        {
-            long ticks = 0;
-            try { if (!string.IsNullOrEmpty(p)) ticks = File.GetLastWriteTimeUtc(p).Ticks; } catch { }
-            sb.Append(ticks).Append('|');
-        }
-        return sb.ToString();
+        if (string.IsNullOrEmpty(path)) return 0;
+        try { return File.GetLastWriteTimeUtc(path).Ticks; }
+        catch { return 0; }
     }
+
+    private static (long T1, long T2, long T3) StampOf(string p1, string p2 = null, string p3 = null) =>
+        (FileTicks(p1), FileTicks(p2), FileTicks(p3));
 
     public static void Init()
     {
