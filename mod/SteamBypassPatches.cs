@@ -182,6 +182,11 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
 {
     private const string Hook = "LoginProcedure.LoginAndLoadProfile";
     private const string SetupHook = "LoginProcedure.SetupOfflineSession";
+    private const string DbUserIdHook = "LoginProcedure.Db.UserId";
+    private const string DbNicknameHook = "LoginProcedure.Db.UserNickname";
+    private const string DbNicknameValidHook = "LoginProcedure.Db.IsUserNicknameValid";
+    private const string DbSessionTokenHook = "LoginProcedure.Db.UserSessionToken";
+    private const string DbProfileLoadedHook = "LoginProcedure.Db.IsUserProfileLoaded";
 
     private static bool Prefix(ref UniTask<LoginResultType> __result)
     {
@@ -205,28 +210,96 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
     private static void TrySetupOfflineSession()
     {
         if (HookGuard.IsDisabled(SetupHook)) return;
-        try { SetupOfflineSession(); }
+        RuntimeDatabase db = null;
+        try { db = GetDatabaseDirect(); }
         catch (Exception e) { HookGuard.Fail(SetupHook, e); }
+        if (db is null) return;
+        TrySetDbUserId(db);
+        TrySetDbNickname(db);
+        TrySetDbNicknameValid(db);
+        TrySetDbSessionToken(db);
+        TrySetDbProfileLoaded(db);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(SetupHook)]
-    private static void SetupOfflineSession()
+    private static RuntimeDatabase GetDatabaseDirect() => RuntimeDatabase.Instance;
+
+    private static void TrySetDbUserId(RuntimeDatabase db)
     {
+        if (!HookGuard.IsDisabled(DbUserIdHook))
+        {
+            try { SetDbUserIdDirect(db); return; }
+            catch (Exception e) { HookGuard.Fail(DbUserIdHook, e); }
+        }
+        SetReactiveValue(UpdateResilience.SafeGetFieldOrProperty<object>(db, "UserId"), Offline.UserId);
+    }
+
+    private static void TrySetDbNickname(RuntimeDatabase db)
+    {
+        if (!HookGuard.IsDisabled(DbNicknameHook))
+        {
+            try { SetDbNicknameDirect(db); return; }
+            catch (Exception e) { HookGuard.Fail(DbNicknameHook, e); }
+        }
+        SetReactiveValue(UpdateResilience.SafeGetFieldOrProperty<object>(db, "UserNickname"), Offline.Nickname);
+    }
+
+    private static void TrySetDbNicknameValid(RuntimeDatabase db)
+    {
+        if (!HookGuard.IsDisabled(DbNicknameValidHook))
+        {
+            try { SetDbNicknameValidDirect(db); return; }
+            catch (Exception e) { HookGuard.Fail(DbNicknameValidHook, e); }
+        }
+        SetReactiveValue(UpdateResilience.SafeGetFieldOrProperty<object>(db, "IsUserNicknameValid"), true);
+    }
+
+    private static void TrySetDbSessionToken(RuntimeDatabase db)
+    {
+        if (!HookGuard.IsDisabled(DbSessionTokenHook))
+        {
+            try { SetDbSessionTokenDirect(db); return; }
+            catch (Exception e) { HookGuard.Fail(DbSessionTokenHook, e); }
+        }
+        SetReactiveValue(UpdateResilience.SafeGetFieldOrProperty<object>(db, "UserSessionToken"), "platinalab-offline-session");
+    }
+
+    private static void TrySetDbProfileLoaded(RuntimeDatabase db)
+    {
+        if (!HookGuard.IsDisabled(DbProfileLoadedHook))
+        {
+            try { SetDbProfileLoadedDirect(db); return; }
+            catch (Exception e) { HookGuard.Fail(DbProfileLoadedHook, e); }
+        }
+        SetReactiveValue(UpdateResilience.SafeGetFieldOrProperty<object>(db, "IsUserProfileLoaded"), true);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbUserIdHook)]
+    private static void SetDbUserIdDirect(RuntimeDatabase db) { if (db.UserId is not null) db.UserId.Value = Offline.UserId; }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbNicknameHook)]
+    private static void SetDbNicknameDirect(RuntimeDatabase db) { if (db.UserNickname is not null) db.UserNickname.Value = Offline.Nickname; }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbNicknameValidHook)]
+    private static void SetDbNicknameValidDirect(RuntimeDatabase db) { if (db.IsUserNicknameValid is not null) db.IsUserNicknameValid.Value = true; }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbSessionTokenHook)]
+    private static void SetDbSessionTokenDirect(RuntimeDatabase db) { if (db.UserSessionToken is not null) db.UserSessionToken.Value = "platinalab-offline-session"; }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbProfileLoadedHook)]
+    private static void SetDbProfileLoadedDirect(RuntimeDatabase db) { if (db.IsUserProfileLoaded is not null) db.IsUserProfileLoaded.Value = true; }
+
+    private static void SetReactiveValue(object reactive, object value)
+    {
+        if (reactive == null) return;
         try
         {
-            var db = RuntimeDatabase.Instance;
-            if (db is not null)
-            {
-                if (db.UserId is not null) db.UserId.Value = Offline.UserId;
-                if (db.UserNickname is not null) db.UserNickname.Value = Offline.Nickname;
-                if (db.IsUserNicknameValid is not null) db.IsUserNicknameValid.Value = true;
-                if (db.UserSessionToken is not null) db.UserSessionToken.Value = "platinalab-offline-session";
-                if (db.IsUserProfileLoaded is not null) db.IsUserProfileLoaded.Value = true;
-            }
+            var prop = reactive.GetType().GetProperty("Value");
+            if (prop != null && prop.CanWrite) prop.SetValue(reactive, value);
         }
         catch (Exception e)
         {
-            Core.Log.Warning($"[SteamBypass] RuntimeDatabase 세션 설정 실패(계속 진행): {e.Message}");
+            Core.Log.Warning($"[SteamBypass] RuntimeDatabase 리플렉션 설정 실패(계속 진행): {e.Message}");
         }
     }
 
@@ -260,12 +333,45 @@ internal static class LoginSurface_LoginSteam_Patch
         }
     }
 
+    private const string OutcomeDirectHook = "LoginSurface.CreateOutcomeDirect";
+
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("LoginSurface.LoginSteam")]
     private static UniTask<SurfaceResult<LoginOutcome>> SuccessResult()
     {
-        var outcome = new LoginOutcome(true, Offline.Nickname, true);
+        var outcome = CreateOutcome();
         return UniTask.FromResult(SurfaceResult<LoginOutcome>.Success(outcome));
     }
+
+    private static LoginOutcome CreateOutcome()
+    {
+        if (!HookGuard.IsDisabled(OutcomeDirectHook))
+        {
+            try { return CreateOutcomeDirect(); }
+            catch (Exception e) { HookGuard.Fail(OutcomeDirectHook, e); }
+        }
+        foreach (var ctor in typeof(LoginOutcome).GetConstructors())
+        {
+            var ps = ctor.GetParameters();
+            if (ps.Length == 1 && (ps[0].ParameterType == typeof(IntPtr) || ps[0].ParameterType == typeof(LoginOutcome))) continue;
+            try
+            {
+                var args = new object[ps.Length];
+                for (int i = 0; i < ps.Length; i++)
+                {
+                    var pt = ps[i].ParameterType;
+                    if (pt == typeof(string)) args[i] = Offline.Nickname;
+                    else if (pt == typeof(bool)) args[i] = true;
+                    else args[i] = pt.IsValueType ? Activator.CreateInstance(pt) : null;
+                }
+                if (ctor.Invoke(args) is LoginOutcome created) return created;
+            }
+            catch { }
+        }
+        return null;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(OutcomeDirectHook)]
+    private static LoginOutcome CreateOutcomeDirect() => new(true, Offline.Nickname, true);
 }
 
 [OfflineOnly]

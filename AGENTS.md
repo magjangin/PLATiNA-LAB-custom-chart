@@ -20,7 +20,7 @@
 - **오프라인 인터롭 하네스:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\interop-harness` (`dotnet run -c Release`, 종료 코드 0 = 통과)
 - **후킹 명세서:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\hooks.md`
 - **차트(PPP JSON) 형식 & 커스텀 차트 사용법:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\chart_format.md`
-- **업데이트 내성 감사 & 감사 이력(1~28차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
+- **업데이트 내성 감사 & 감사 이력(1~29차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
 
 ---
 
@@ -109,6 +109,7 @@
 ---
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 29차(v1.5.0) 인게임 확인: `OfflineMode=1`에서 `LoginProcedure.LoginAndLoadProfile` 5개 필드 개별 설정·`LoginSurface.LoginSteam` 정상 동작, `#WAV` 따옴표 포함 BMS 및 중복 난이도 `info.txt` 처리, `#RGB`/`#RGBA` 키뷰어 색상 설정, `KeyLabel` 캐시 정상 표시.
 - 28차(v1.4.9) 인게임 확인: `OfflineMode=1`에서 `LoginProcedure.LoginAndLoadProfile`·`TitleDirector.LoadPrologueScene` 정상 동작, 커스텀 곡 판정 핫패스(`ResolveSongIdFromPtr`) 및 `AddressableKeyRedirect` 정상 동작, 템플릿 차트(`MakeFirstNoteChart`) 최소 길이 및 `PlayOverlay` 대기 프레임 표시 정상 여부.
 - 27차(v1.4.8) 인게임 확인: `OfflineMode=1`에서 `UserSurface.GetUserProfile`·`RewardManager.Load` 정상 동작, 씬 전환 커튼 스로틀(`DismissAllCurtains`) 및 오류 팝업 스로틀(`WarnThrottled`) 첫 호출부터 정상 동작, 기존 곡 차트 오버라이드(`CustomCharts.Sanitize`) 및 BMS 변속/템플릿(`ReadDouble`) 정상 동작.
 - 26차(v1.4.7) 인게임 확인: `DumpCharts=false` 상태에서 `UserData\PLATiNALAB\CustomCharts\*.json` 기존 곡 차트 오버라이드 정상 적용, 판정 텍스트가 표시 중인 상태에서 재도전/곡 시작 시 잔류 텍스트 즉시 소멸, 일반 곡·커스텀 곡 결과 화면 `SectionController.Initialize` 정상 동작.

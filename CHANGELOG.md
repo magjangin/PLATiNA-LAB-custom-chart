@@ -5,6 +5,26 @@
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-11-29
+
+### 수정 (버그 및 안정성)
+- `CustomSong.Load`에서 `info.txt`에 동일 난이도나 다국어 별칭(`easy, 简单` 등)을 중복 표기한 경우 정규화 후 중복을 제거하고 경고를 남겨 `s_byKey` 충돌과 중복 패턴 주입을 방지했다.
+- `BmsConverter.Parse`에서 `#WAV`·`#LNOBJ` 인자의 양끝 큰따옴표(`"`)를 제거해 `"ShortNote.wav"` 등 따옴표가 포함된 BMS 파일명과 음원 매칭을 정상화하고, `PositionAfterSeconds`에 `NaN`/`Infinity` 방어를 추가했다.
+- `ModConfig.ColorOf`에서 `#RGB`/`#RGBA` 4·5자리 축약 헥스 색상 입력을 지원하고, `R,G,B,A` 파싱 시 `NaN`/`Infinity` 차단 및 `[0, 1]` 범위 클램프를 적용했다.
+
+### 변경 (업데이트 내성)
+- `SteamBypassPatches`의 `LoginProcedure.LoginAndLoadProfile` 세션 설정(`RuntimeDatabase` 5개 필드: `UserId`, `UserNickname`, `IsUserNicknameValid`, `UserSessionToken`, `IsUserProfileLoaded`)을 각각 독립된 `[Guarded]` + `UpdateResilience` 리플렉션 폴백 경로로 분리해, 하나가 바뀌어도 나머지 4개 설정과 로그인 성공 반환이 정상 동작하도록 강화했다 (하네스 `[Reflect]` 39 → 44개 호출부, `[Guarded]` 89 → 95개).
+- `LoginSurface.LoginSteam`의 `LoginOutcome` 생성을 `[Guarded("LoginSurface.CreateOutcomeDirect")]` + 동적 생성자 탐색 폴백으로 분리했다.
+
+### 성능
+- `BmsConverter.Convert`에서 수천 개 오브젝트 루프마다 `ToLowerInvariant` + `Replace` 3회를 반복하던 `RoleOf`/`IsMusic`을 루프 전 `#WAV` 테이블 1회 사전 분류 캐시로 대체해 변환 중 임시 문자열 할당을 제거했다.
+- `CustomSongs.FindIdIn`에서 `IndexOf(IdPrefix)` 위치를 기준으로 이후 구간만 검색해 앞부분 문자열 스캔을 줄였다.
+- `PlayOverlay.KeyLabel`의 `user32.dll` `GetKeyNameTextW` P/Invoke 및 `StringBuilder` 결과를 `s_keyLabelCache`에 캐시했다.
+
+### 문서 및 검증
+- 하네스 `PureLogicTests`에 `#WAV` 큰따옴표 파일명 롱노트 변환 및 `PositionAfterSeconds` `NaN`/`Infinity` 방어 회귀 테스트를 추가했다.
+- `PROGRESS.md`, `AGENTS.md`, `docs/update_resilience_audit.md`, `docs/chart_format.md`를 29차 감사(v1.5.0) 및 최신 하네스 수치로 동기화했다.
+
 ## [1.4.9] - 2026-11-29
 
 ### 수정 (버그 및 안정성)
