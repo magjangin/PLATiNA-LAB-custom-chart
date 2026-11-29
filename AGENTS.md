@@ -20,7 +20,7 @@
 - **오프라인 인터롭 하네스:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\interop-harness` (`dotnet run -c Release`, 종료 코드 0 = 통과)
 - **후킹 명세서:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\hooks.md`
 - **차트(PPP JSON) 형식 & 커스텀 차트 사용법:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\chart_format.md`
-- **업데이트 내성 감사 & 감사 이력(1~26차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
+- **업데이트 내성 감사 & 감사 이력(1~27차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
 
 ---
 
@@ -109,6 +109,7 @@
 ---
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 27차(v1.4.8) 인게임 확인: `OfflineMode=1`에서 `UserSurface.GetUserProfile`·`RewardManager.Load` 정상 동작, 씬 전환 커튼 스로틀(`DismissAllCurtains`) 및 오류 팝업 스로틀(`WarnThrottled`) 첫 호출부터 정상 동작, 기존 곡 차트 오버라이드(`CustomCharts.Sanitize`) 및 BMS 변속/템플릿(`ReadDouble`) 정상 동작.
 - 26차(v1.4.7) 인게임 확인: `DumpCharts=false` 상태에서 `UserData\PLATiNALAB\CustomCharts\*.json` 기존 곡 차트 오버라이드 정상 적용, 판정 텍스트가 표시 중인 상태에서 재도전/곡 시작 시 잔류 텍스트 즉시 소멸, 일반 곡·커스텀 곡 결과 화면 `SectionController.Initialize` 정상 동작.
 - 25차(v1.4.6) 인게임 확인: 초기 부팅 및 선곡 화면 진입 시 커튼 스캔 및 차트 파일 탐색 지연 없음, 스로틀 정상 동작.
 - 24차(v1.4.5) 인게임 확인: 경로에 특수문자/공백이 포함된 곡의 BGA 정상 재생, 커스텀 커버 로드 실패 시 VRAM 누수 없음, 오프라인 선곡 화면 락 프리 동작(선곡 스크롤 체감 반응성), BMS 동일 위치 오브젝트 안정 처리.

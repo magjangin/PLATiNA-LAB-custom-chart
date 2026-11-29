@@ -283,13 +283,36 @@ internal static class UserSurface_GetUserProfile_Patch
         }
     }
 
+    private const string SetProfileFieldsDirectHook = "UserSurface.SetProfileFieldsDirect";
+
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("UserSurface.GetUserProfile")]
     private static UniTask<SurfaceResult<UserProfile>> SuccessResult()
     {
         var profile = new UserProfile();
+        SetProfileFields(profile);
+        return UniTask.FromResult(SurfaceResult<UserProfile>.Success(profile));
+    }
+
+    private static void SetProfileFields(UserProfile profile)
+    {
+        if (!HookGuard.IsDisabled(SetProfileFieldsDirectHook))
+        {
+            try
+            {
+                SetProfileFieldsDirect(profile);
+                return;
+            }
+            catch (Exception e) { HookGuard.Fail(SetProfileFieldsDirectHook, e); }
+        }
+        UpdateResilience.SafeSetFieldOrProperty(profile, "Nickname", Offline.Nickname);
+        UpdateResilience.SafeSetFieldOrProperty(profile, "PlayerCode", "OFFLINE");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(SetProfileFieldsDirectHook)]
+    private static void SetProfileFieldsDirect(UserProfile profile)
+    {
         profile.Nickname = Offline.Nickname;
         profile.PlayerCode = "OFFLINE";
-        return UniTask.FromResult(SurfaceResult<UserProfile>.Success(profile));
     }
 }
 
@@ -599,21 +622,41 @@ internal static class RewardManager_Load_Patch
         }
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("RewardManager.Load")]
+    private const string EnsureRewardMapDirectHook = "RewardManager.EnsureRewardMapDirect";
+
     private static void EnsureRewardMap(RewardManager instance)
     {
+        if (instance is null) return;
+        if (!HookGuard.IsDisabled(EnsureRewardMapDirectHook))
+        {
+            try
+            {
+                EnsureRewardMapDirect(instance);
+                return;
+            }
+            catch (Exception e) { HookGuard.Fail(EnsureRewardMapDirectHook, e); }
+        }
         try
         {
-            if (instance is not null && instance._newRewardMap is null)
-            {
-                instance._newRewardMap = new Il2CppSystem.Collections.Generic.Dictionary<int, Il2CppPlatinaLab.DataModel.Reward>();
-            }
+            if (UpdateResilience.SafeGetFieldOrProperty<object>(instance, "_newRewardMap") == null)
+                UpdateResilience.SafeSetFieldOrProperty(instance, "_newRewardMap", CreateRewardMapFallback());
         }
         catch (Exception e)
         {
-            Core.Log.Warning($"[SteamBypass] EnsureRewardMap 실패: {e.Message}");
+            Core.Log.Warning($"[SteamBypass] EnsureRewardMap 폴백 실패: {e.Message}");
         }
     }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(EnsureRewardMapDirectHook)]
+    private static void EnsureRewardMapDirect(RewardManager instance)
+    {
+        if (instance._newRewardMap is null)
+            instance._newRewardMap = new Il2CppSystem.Collections.Generic.Dictionary<int, Il2CppPlatinaLab.DataModel.Reward>();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded("RewardManager.CreateRewardMapFallback")]
+    private static Il2CppSystem.Collections.Generic.Dictionary<int, Il2CppPlatinaLab.DataModel.Reward> CreateRewardMapFallback() =>
+        new();
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("RewardManager.Load")]
     private static UniTask CompletedTask() => UniTask.CompletedTask;

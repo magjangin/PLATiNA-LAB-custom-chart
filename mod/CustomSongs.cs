@@ -334,7 +334,7 @@ internal static class CustomSongs
     /// </summary>
     public static bool IsCustomSong(SongInfo song)
     {
-        if (!Injected || song is null || HookGuard.IsDisabled(SongIdHook)) return false;
+        if (!Injected || s_byId.Count == 0 || song is null || HookGuard.IsDisabled(SongIdHook)) return false;
         try
         {
             if (s_songIdField.TryReadPointer(song.Pointer, out var idPtr))
