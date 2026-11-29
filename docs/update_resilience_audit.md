@@ -734,6 +734,20 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 31차 항목.
 
+## 32차 (2026-11-29): BMS 채널/슬라이스 무할당·Stamp 튜플화·SectionRecords/패턴수집 격리 → v1.5.3
+
+대상: 전수 파일 감사(`mod/` 29개, `tools/` 6개, 문서 7개). `BmsConverter` `#PLAYLEVEL` 실수 반올림·기본 박자 경고 제외·채널/슬라이스 할당 제거, `CustomCharts` `Stamp` 값 튜플화, `CustomSongs` 레벨·기반 패턴 수집 격리, `ModConfig` 따옴표·쉼표 소수점 호환, `OfflineSession` `SectionRecords` 리플렉션 폴백.
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[PureLogic]` 신규 `#PLAYLEVEL` 반올림·기본 박자 테스트 포함, `[Guarded]` 100·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Reflect]` 51·`[GuardKey]` IsDisabled 90 / Fail 83 / Guarded 93·`[Fingerprint]` 전 항목 실패 0). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C32-1 | `OfflineSession` `EnsureSectionRecords`·`CustomSongs` `CollectBasePatterns` (업데이트 내성) | `SectionRecords` 직접 접근 실패 시 폴백 부재; `CollectBasePatterns`(`LineModeType`)가 `Inject` 본체에 묶여 있음 | 각각 독립 `[Guarded]` 키 + `UpdateResilience` 리플렉션 폴백 / `basePattern` 폴백으로 격리 |
+| C32-2 | `BmsConverter.Parse`·`CustomCharts.StampOf` (할당 제거) | 채널/슬라이스마다 `Substring`+`ToUpperInvariant` 이중 할당; 차트 캐시 조회마다 `params string[]`+`StringBuilder` 할당 | `InternChannel` 상수 반환·`SliceUpper` 1회 할당; `CachedChart.Stamp` 값 튜플 전환 |
+| C32-3 | `BmsConverter`·`CustomSongs`·`ModConfig` (파싱 호환성) | `#PLAYLEVEL 9.5` 실수형 무시; `#00102:1.0` 4/4 기본 박자 오경고; 설정값 따옴표/쉼표 소수점 미지원 | `TryPlayLevel` 반올림(`1~99`); `meter == 1.0` 제외; `Trim('"')` 및 `Float` 쉼표 정규화 |
+| C32-4 | 하네스·문서 (`PureLogicTests`, `PROGRESS`, `AGENTS`, `chart_format`) | `#PLAYLEVEL` 반올림·기본 박자 회귀 테스트와 32차 통계 반영 필요 | `PureLogicTests` 회귀 케이스 추가 및 전 문서 v1.5.3·최신 하네스 수치 동기화 |
+
+확인 항목 (인게임): AGENTS.md §7의 32차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

@@ -186,6 +186,7 @@ DiagnosticLogs=0
 
     private static void Apply(string key, string value)
     {
+        value = value.Trim('"').Trim();
         switch (key.ToLowerInvariant())
         {
             case "autoplay": AutoPlay = Bool(key, value, AutoPlay); break;
@@ -268,6 +269,7 @@ DiagnosticLogs=0
 
     private static float Float(string key, string v, float fallback, float min, float max)
     {
+        if (v.IndexOf('.') < 0 && v.IndexOf(',') >= 0) v = v.Replace(',', '.');
         if (float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && !float.IsNaN(n) && !float.IsInfinity(n))
         {
             if (n < min || n > max)

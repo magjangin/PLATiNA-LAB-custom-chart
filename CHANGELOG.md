@@ -5,6 +5,25 @@
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-11-29
+
+### 수정 (버그 및 안정성)
+- `BmsConverter.TryPlayLevel`을 추가해 BMS `#PLAYLEVEL`과 `info.txt` 레벨에 소수점 표기(`9.6` 등)가 들어와도 반올림(`10`)하여 반영하고, 유효 범위를 `1 ~ 99`로 방어했다.
+- `BmsConverter.Parse`에서 `#mmm02:1` / `1.0` (기본 4/4 박자)을 박자 변경 경고 대상(`MeterChanges`)에서 제외해 불필요한 오경고를 없앴다.
+- `ModConfig.Apply`에서 값 양끝 큰따옴표(`"`)를 제거하고, `ModConfig.Float`에서 쉼표 소수점 표기(`1,5`)를 지원하도록 보강했다.
+
+### 변경 (업데이트 내성)
+- `OfflineSession.EnsureSectionRecords`의 `GameEndResult.SectionRecords` 직접 접근을 `[Guarded("OfflineSession.EnsureSectionRecordsDirect")]` + `UpdateResilience` 리플렉션 폴백으로 분리했다 (하네스 `[Reflect]` 49 → 51개 호출부).
+- `CustomSongs.Inject`의 기반 곡 난이도별 패턴 수집 루프(`LineModeType` 등 접근)를 `[Guarded("CustomSongs.CollectBasePatterns")]`로 분리해, 해당 프로퍼티가 업데이트로 바뀌어도 기본 `basePattern` 폴백으로 주입이 계속 성공하도록 격리했다 (`[Guarded]` 98 → 100개).
+
+### 성능
+- `BmsConverter.Parse`에 `InternChannel`과 `SliceUpper`를 도입해 자주 쓰이는 2자리 채널 문자열을 상수 테이블에서 즉시 반환하고, 소문자가 없는 오브젝트 슬롯은 `ToUpperInvariant` 이중 할당 없이 `new string` 1회만 할당하도록 개선했다.
+- `CustomCharts.CachedChart.Stamp`를 `(long T1, long T2, long T3)` 값 튜플로 전환해 차트 캐시 히트 판정 시 `params string[]` 및 `StringBuilder` 힙 할당을 제거했다.
+
+### 문서 및 검증
+- 하네스 `PureLogicTests`에 `#PLAYLEVEL 9.6` 소수점 반올림 및 `#00102:1.0` 기본 박자 미경고 회귀 테스트를 추가했다.
+- `PROGRESS.md`, `AGENTS.md`, `docs/update_resilience_audit.md`, `docs/chart_format.md`를 32차 감사(v1.5.3) 및 최신 하네스 수치로 동기화했다.
+
 ## [1.5.2] - 2026-11-29
 
 ### 수정 (버그 및 안정성)

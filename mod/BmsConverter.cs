@@ -206,7 +206,7 @@ internal static class BmsConverter
             // #mmmcc:data — 채널 데이터 (오브젝트 폭은 헤더를 다 읽은 뒤 정한다)
             if (line.Length > 7 && line[6] == ':' && int.TryParse(line.AsSpan(1, 3), out var measure))
             {
-                dataLines?.Add((measure, line.Substring(4, 2).ToUpperInvariant(), StripWhitespace(line[7..].Trim())));
+                dataLines?.Add((measure, InternChannel(line.AsSpan(4, 2)), StripWhitespace(line[7..].Trim())));
                 continue;
             }
 
@@ -217,7 +217,7 @@ internal static class BmsConverter
             if (key == "TITLE") chart.Title = TextSanitizer.Sanitize(arg);
             else if (key == "ARTIST") chart.Artist = TextSanitizer.Sanitize(arg);
             else if (key == "BPM" && TryDouble(arg, out var bpm) && bpm >= 0.1 && bpm <= 100000) chart.Bpm = bpm; // 비정상 BPM(0 이하·초저속·초고속)은 기본값 유지
-            else if (key == "PLAYLEVEL" && int.TryParse(arg, out var lv)) chart.PlayLevel = lv;
+            else if (key == "PLAYLEVEL" && TryPlayLevel(arg, out var lv)) chart.PlayLevel = lv;
             else if (headerOnly) continue;
             else if (key == "LNOBJ") chart.LnObj = arg.Trim('"').Trim().ToUpperInvariant();
             else if (key.StartsWith("WAV") && key.Length > 3)
@@ -242,7 +242,13 @@ internal static class BmsConverter
         int objectIndex = 0;
         foreach (var (measure, channel, data) in dataLines)
         {
-            if (channel == "02") { chart.MeterChanges.Add(measure); continue; }
+            if (channel == "02")
+            {
+                // 4/4 기본 박자(#mmm02:1 또는 1.0)는 변환이 필요 없으므로 경고를 내지 않는다 (32차)
+                if (!TryDouble(data, out var meter) || Math.Abs(meter - 1.0) >= 1e-6)
+                    chart.MeterChanges.Add(measure);
+                continue;
+            }
             int w = (channel == "03" || channel == "08") ? 2 : width; // 03(16진) 및 08(#BPMxx 2자리)은 wav 폭과 무관하게 2자리 고정
             int count = data.Length / w;
             for (int i = 0; i < count; i++)
@@ -250,7 +256,7 @@ internal static class BmsConverter
                 // BMS 채널의 90% 이상을 차지하는 "00" 빈 슬롯을 스팬으로 먼저 걸러 문자열 할당을 0으로 만든다 (31차)
                 var slice = data.AsSpan(i * w, w);
                 if (IsAllZero(slice)) continue;
-                var value = data.Substring(i * w, w).ToUpperInvariant();
+                var value = SliceUpper(slice);
                 chart.Objects.Add(new BmsObject(measure, channel, (double)i / count, value, objectIndex++));
             }
         }
@@ -593,4 +599,49 @@ internal static class BmsConverter
 
     private static bool TryDouble(string s, out double v) =>
         double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && !double.IsNaN(v) && !double.IsInfinity(v);
+
+    internal static bool TryPlayLevel(string s, out int level)
+    {
+        level = 0;
+        if (int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var lv) && lv > 0)
+        {
+            level = Math.Clamp(lv, 1, 99);
+            return true;
+        }
+        if (TryDouble(s, out var dlv) && dlv > 0)
+        {
+            int rounded = (int)Math.Round(dlv);
+            if (rounded > 0)
+            {
+                level = Math.Clamp(rounded, 1, 99);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static string InternChannel(ReadOnlySpan<char> ch) => ch switch
+    {
+        "01" => "01", "02" => "02", "03" => "03", "08" => "08", "09" => "09",
+        "11" => "11", "12" => "12", "13" => "13", "14" => "14", "15" => "15", "16" => "16", "18" => "18", "19" => "19",
+        "51" => "51", "52" => "52", "53" => "53", "54" => "54", "55" => "55", "56" => "56", "58" => "58", "59" => "59",
+        _ => SliceUpper(ch),
+    };
+
+    private static string SliceUpper(ReadOnlySpan<char> slice)
+    {
+        bool hasLower = false;
+        for (int i = 0; i < slice.Length; i++)
+        {
+            if ((uint)(slice[i] - 'a') <= ('z' - 'a')) { hasLower = true; break; }
+        }
+        if (!hasLower) return new string(slice);
+        Span<char> buf = slice.Length <= 32 ? stackalloc char[slice.Length] : new char[slice.Length];
+        for (int i = 0; i < slice.Length; i++)
+        {
+            char c = slice[i];
+            buf[i] = (uint)(c - 'a') <= ('z' - 'a') ? (char)(c - 32) : c;
+        }
+        return new string(buf);
+    }
 }
