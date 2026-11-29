@@ -185,19 +185,24 @@ internal static class PureLogicTests
             failed++;
         }
 
-        // JSON 숫자 읽기: int로 만든 값·문자열 숫자도 읽어야 한다 (GetValue<double>은 int 값에서 예외)
-        if (BmsConverter.ReadDouble(JsonValue.Create(1), -1) != 1 || BmsConverter.ReadDouble(JsonNode.Parse("2.5"), -1) != 2.5 ||
-            BmsConverter.ReadDouble(JsonValue.Create("3"), -1) != 3 || BmsConverter.ReadDouble(null, -1) != -1)
+        // JSON 숫자 읽기: double/int/long/JsonElement/문자열 및 NaN/Infinity 방어
+        if (BmsConverter.ReadDouble(JsonValue.Create(1), -1) != 1 ||
+            BmsConverter.ReadDouble(JsonValue.Create(10_000_000_000L), -1) != 10_000_000_000L ||
+            BmsConverter.ReadDouble(JsonNode.Parse("2.5"), -1) != 2.5 ||
+            BmsConverter.ReadDouble(JsonValue.Create("3"), -1) != 3 ||
+            BmsConverter.ReadDouble(JsonValue.Create(double.NaN), -1) != -1 ||
+            BmsConverter.ReadDouble(JsonValue.Create(double.PositiveInfinity), -1) != -1 ||
+            BmsConverter.ReadDouble(null, -1) != -1)
         {
-            Console.WriteLine("   [FAIL ReadDouble] int/JsonElement/문자열/null 값 읽기");
+            Console.WriteLine("   [FAIL ReadDouble] double/int/long/JsonElement/문자열/NaN/null 값 읽기");
             failed++;
         }
 
-        // 길이 → endPosition 계산: BPM 변속 구간별 반영
+        // 길이 → endPosition 계산: BPM 변속 구간별 반영 + 비정상 키(음수/NaN/Infinity) 방어
         // 120BPM = 마디당 2초. 시작 위치 1에서 4초 → 위치 3.
         double flat = BmsConverter.PositionAfterSeconds(1, 4, 120, null);
         // 위치 2에서 240BPM으로 변속: 첫 2초에 1마디(→위치 2), 남은 2초는 마디당 1초 → 위치 4
-        var change = new JsonObject { ["2"] = 240 };
+        var change = new JsonObject { ["2"] = 240, ["-1"] = 999, ["NaN"] = 300, ["Infinity"] = 300 };
         double fast = BmsConverter.PositionAfterSeconds(1, 4, 120, change);
         // 시작 위치(1)에서 이미 적용된 변속은 초기 BPM 대신 쓴다
         double already = BmsConverter.PositionAfterSeconds(2, 2, 120, change);

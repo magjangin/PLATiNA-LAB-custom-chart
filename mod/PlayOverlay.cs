@@ -721,7 +721,7 @@ internal static class PlayOverlay
     {
         if (w < 2 || h < 2) return null;
         if (s_shapeSprites.TryGetValue((shape, w, h), out var cached) && cached != null) return cached;
-        if (s_shapeSprites.Count > 64)
+        if (s_shapeSprites.Count > 128)
         {
             // 판정바 틀·범위가 쓰던 스프라이트도 파괴되므로 다음 프레임에 다시 설정하게 한다
             s_barLayoutValid = false;
