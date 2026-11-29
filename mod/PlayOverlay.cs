@@ -72,7 +72,7 @@ internal static class PlayOverlay
     // 매 프레임 바뀌지 않는 부분(판정바 틀·범위·중앙선, 키 칸 위치·글자)은 화면 크기나 설정이 바뀔 때만 다시 설정한다.
     // UI 속성 설정은 하나하나가 IL2CPP 호출이고 문자열 설정은 IL2CPP 문자열 할당까지 일으킨다.
     // (record struct는 Nullable 특성을 요구해 CS0656 → 값 튜플 + 유효 플래그)
-    private static (float screenW, float screenH, bool vertical, int trackShape, int rangeShape, string side, float scale, float r0, float r1, float r2, float r3) s_barLayout;
+    private static (float screenW, float screenH, bool vertical, int trackShape, int rangeShape, int sideCode, float scale, float r0, float r1, float r2, float r3) s_barLayout;
     private static bool s_barLayoutValid;
     private static int s_hitVersion, s_labelVersion = -1;
     private static int s_historyVersion, s_ticksPlacedVersion = -1; // 기록이 늘거나 만료될 때만 틱 위치를 다시 잡는다
@@ -439,8 +439,9 @@ internal static class PlayOverlay
         bool vertical = ModConfig.JudgmentBarVertical;
         int trackShape = ModConfig.JudgmentBarShape;
         int rangeShape = ModConfig.JudgmentBarRangeShape == -1 ? trackShape : ModConfig.JudgmentBarRangeShape;
-        bool left = ModConfig.JudgmentBarSide.Equals("Left", StringComparison.OrdinalIgnoreCase);
-        bool right = ModConfig.JudgmentBarSide.Equals("Right", StringComparison.OrdinalIgnoreCase);
+        int sideCode = ModConfig.JudgmentBarSideCode;
+        bool left = sideCode == 1;
+        bool right = sideCode == 2;
         float k = ModConfig.OverlayScale; // 4K·HiDPI에서 픽셀 고정 크기가 작아 보이는 문제 대응 (config.txt OverlayScale)
         float barW = (vertical ? 24f : 300f) * k;
         float barH = (vertical ? 300f : 24f) * k;
@@ -454,7 +455,7 @@ internal static class PlayOverlay
         float maxMs = RangeMs[^1];
         float scale = (vertical ? barH / 2f : barW / 2f) / maxMs;
 
-        var layout = (screenW, screenH, vertical, trackShape, rangeShape, ModConfig.JudgmentBarSide, k,
+        var layout = (screenW, screenH, vertical, trackShape, rangeShape, sideCode, k,
             RangeMs[0], RangeMs[1], RangeMs[2], RangeMs[3]);
         bool layoutChanged = !s_barLayoutValid || s_barLayout != layout;
         if (layoutChanged)
