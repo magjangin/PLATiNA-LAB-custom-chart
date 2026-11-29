@@ -309,6 +309,16 @@ internal static class PureLogicTests
             Console.WriteLine($"   [FAIL BmsDenseZero] count={denseChart.Objects.Count}");
             failed++;
         }
+
+        // 32차: #PLAYLEVEL 소수점(9.6 -> 10) 반올림 + #00102:1.0 기본 4/4 박자 MeterChanges 미등록 회귀
+        var lvlMeterPath = Path.Combine(tmp, "level_meter.bms");
+        File.WriteAllText(lvlMeterPath, "#BPM 120\n#PLAYLEVEL 9.6\n#WAV01 ShortNote.wav\n#00102:1.0\n#00111:01\n");
+        var lvlMeterChart = BmsConverter.Parse(lvlMeterPath);
+        if (lvlMeterChart.PlayLevel != 10 || lvlMeterChart.MeterChanges.Count != 0)
+        {
+            Console.WriteLine($"   [FAIL BmsLevelMeter] level={lvlMeterChart.PlayLevel} (기대 10) meters={lvlMeterChart.MeterChanges.Count} (기대 0)");
+            failed++;
+        }
         return failed;
     }
 
