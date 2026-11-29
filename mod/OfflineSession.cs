@@ -268,12 +268,29 @@ internal static class InGameSurface_SendGameEnd_Patch
         return null;
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("OfflineSession.EnsureSectionRecords")]
+    private const string EnsureSectionRecordsDirectHook = "OfflineSession.EnsureSectionRecordsDirect";
+
     private static void EnsureSectionRecords(GameEndResult request)
     {
-        if (request is not null && request.SectionRecords is null)
+        if (request is null) return;
+        if (!HookGuard.IsDisabled(EnsureSectionRecordsDirectHook))
+        {
+            try { EnsureSectionRecordsDirect(request); return; }
+            catch (Exception e) { HookGuard.Fail(EnsureSectionRecordsDirectHook, e); }
+        }
+        if (UpdateResilience.SafeGetFieldOrProperty<object>(request, "SectionRecords") == null)
+            UpdateResilience.SafeSetFieldOrProperty(request, "SectionRecords", CreateEmptySectionRecords());
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(EnsureSectionRecordsDirectHook)]
+    private static void EnsureSectionRecordsDirect(GameEndResult request)
+    {
+        if (request.SectionRecords is null)
             request.SectionRecords = new Il2CppReferenceArray<SectionRecord>(0);
     }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded("OfflineSession.CreateEmptySectionRecords")]
+    private static Il2CppReferenceArray<SectionRecord> CreateEmptySectionRecords() => new(0);
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("OfflineSession.CreateEndGameResponse")]
     private static EndGameResponse CreateEndGameResponse()
