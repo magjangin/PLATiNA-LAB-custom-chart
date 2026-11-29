@@ -88,6 +88,7 @@ internal static class MediaDuration
             return cached.Duration;
 
         var dur = reader(path);
+        if (dur is { } d && (d <= 0 || double.IsNaN(d) || double.IsInfinity(d))) dur = null;
         if (ticks != 0)
         {
             if (s_cache.Count >= MaxCache && !s_cache.ContainsKey(key)) s_cache.Clear();

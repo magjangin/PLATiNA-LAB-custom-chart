@@ -5,6 +5,26 @@
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-11-29
+
+### 수정 (버그 및 안정성)
+- `BmsConverter.Parse`에서 `#WAV`/`#BPM` 키 슬라이스 공백 제거 및 빈 키를 방어했다.
+- `CustomSongs.PrepareChart`에서 `baseRoot["bgms"]`의 비어 있지 않은 유효 `sound`를 순회 탐색하도록 개선하고, 변환·연장 후에도 `endPosition <= 0`이면 최소 `10`을 보장하도록 방어했다.
+- `MediaDuration.Cached`에서 반환 길이 `<= 0`·`NaN`·`Infinity`를 공통 필터링해 손상 헤더의 비정상 값이 캐시되지 않도록 차단했다.
+
+### 변경 (업데이트 내성)
+- `CustomMedia`의 `BGAPlayer._videoPlayer` 접근을 `[Guarded("BGAPlayer.GetVideoPlayerDirect")]` + `UpdateResilience` 리플렉션 폴백(`videoPlayer`)으로 분리해, 게임 업데이트로 필드/프로퍼티 구조가 바뀌어도 커스텀 BGA 재생이 유지되도록 보강했다.
+- `OfflineSession.FinalScore`의 `GameEndResult.Score`/`FinalScore` 읽기를 `[Guarded("OfflineSession.ReadFinalScoreDirect")]` + `UpdateResilience` 리플렉션 폴백으로 분리했다 (하네스 `[Reflect]` 46 → 49개 호출부, `[Guarded]` 97 → 98개).
+
+### 성능
+- `BmsConverter.Parse`에서 `IsAllZero(ReadOnlySpan<char>)`를 `Substring` + `ToUpperInvariant` 호출 앞으로 옮겨, BMS 채널 데이터의 90% 이상을 차지하는 `"00"` 빈 슬롯 파싱 시 임시 문자열 할당을 완전히 제거했다.
+- `EncodingHelper.ReadAllLinesSafe`에서 빈 파일(`bytes.Length == 0`)을 스트림/디코더 생성 없이 즉시 반환하도록 단락했다.
+- `PlayOverlay.UpdateJudgmentBar`의 틱 루프에서 이미 비활성화된 뒤쪽 틱 슬롯(`i >= activeCount`)의 불필요한 리스트 조회를 생략했다.
+
+### 문서 및 검증
+- 하네스 `PureLogicTests`에 192분할 대량 `"00"` 슬롯 BMS 파싱 정확도 및 빈 파일 `EncodingHelper.ReadAllLinesSafe` 단락 회귀 테스트를 추가했다.
+- `PROGRESS.md`, `AGENTS.md`, `docs/update_resilience_audit.md`, `docs/chart_format.md`를 31차 감사(v1.5.2) 및 최신 하네스 수치로 동기화했다.
+
 ## [1.5.1] - 2026-11-29
 
 ### 수정 (버그 및 안정성)

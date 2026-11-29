@@ -298,6 +298,17 @@ internal static class PureLogicTests
             Console.WriteLine($"   [FAIL BmsWhitespaceRange] bpm={wsChart.Bpm} bpms={wsPpp["bpms"]!.AsObject().Count} notes={wsPpp["notes"]!.AsArray().Count}");
             failed++;
         }
+
+        // 31차: 대량 "00" 빈 슬롯을 포함한 고분할(192분할) BMS 파싱 정확도
+        var denseBmsPath = Path.Combine(tmp, "dense_zero.bms");
+        var denseLine = new string('0', 382) + "01"; // 192분할 중 마지막 슬롯만 노트
+        File.WriteAllText(denseBmsPath, $"#BPM 120\n#WAV01 ShortNote.wav\n#00111:{denseLine}\n");
+        var denseChart = BmsConverter.Parse(denseBmsPath);
+        if (denseChart.Objects.Count != 1 || Math.Abs(denseChart.Objects[0].Fraction - 191.0 / 192.0) > 1e-9)
+        {
+            Console.WriteLine($"   [FAIL BmsDenseZero] count={denseChart.Objects.Count}");
+            failed++;
+        }
         return failed;
     }
 
@@ -329,6 +340,14 @@ internal static class PureLogicTests
         if (EncodingHelper.DetectEncoding(overlongBytes).CodePage == 65001)
         {
             Console.WriteLine("   [FAIL Encoding:overlong] 과장 UTF-8 시퀀스(0xC0 0xA1)를 UTF-8로 오판");
+            failed++;
+        }
+        // 빈 파일 단락 회귀
+        var emptyPath = Path.Combine(tmp, "empty.txt");
+        File.WriteAllBytes(emptyPath, Array.Empty<byte>());
+        if (EncodingHelper.ReadAllLinesSafe(emptyPath).Length != 0)
+        {
+            Console.WriteLine("   [FAIL Encoding:empty] 빈 파일에서 빈 배열이 아닌 값 반환");
             failed++;
         }
         return failed;
