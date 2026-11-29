@@ -704,6 +704,22 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 29차 항목.
 
+## 30차 (2026-11-29): BMS 스팬 무할당·단일 패스 정제·카테고리/길이 리플렉션 격리 → v1.5.1
+
+대상: 전수 파일 감사(`mod/` 29개, `tools/` 6개, 문서 7개). `BmsConverter` 채널 공백/BPM 범위/스팬 분류, `CustomSongs` 미디어 길이 상한, `JsonMapFile` 공백 키·임시 파일 정리, `TextSanitizer` 단일 패스, `ModConfig`/`PlayOverlay` 위치 정수 코드화, `CustomSongPatches` 카테고리 키/차트 길이 격리.
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[PureLogic]` 신규 BMS 공백/BPM 범위·`JsonMapFile` 공백 키 테스트 포함, `[Guarded]` 97·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Reflect]` 46·`[GuardKey]` IsDisabled 86 / Fail 79 / Guarded 90·`[Fingerprint]` 전 항목 실패 0). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C30-1 | `CustomSongPatches` (`CategoryCacheFactory`·`DetermineRunning`) (업데이트 내성) | 로깅용 `SongCategoryKey`가 `AddCategory`에 묶여 있어 바뀌면 `custom` 카테고리 추가 자체가 실패; `DurationMicroSec` 직접 접근 실패 시 폴백 부재 | `CategoryCacheFactory.ReadSongCategoryKey`, `PatternPlayer.ReadDurationDirect`로 분리 + `UpdateResilience` 리플렉션 폴백 추가 |
+| C30-2 | `BmsConverter.ClassifyFileRole`·`TextSanitizer.Sanitize` (할당/스캔 최적화) | `#WAV` 항목마다 `ToLowerInvariant`+`Replace` 3회 할당; `TextSanitizer`가 정상 문자열을 3회 반복 순회 | `stackalloc char` 단일 패스 스팬 정규화 적용; `Sanitize` 사전 검사를 단일 루프로 통합 |
+| C30-3 | `ModConfig.JudgmentBarSideCode`·`PlayOverlay` (매 프레임 최적화) | `UpdateJudgmentBar`에서 매 프레임 `JudgmentBarSide` 문자열을 2회 대소문자 무시 비교 | `ModConfig` 로드 시 정수 코드(`0/1/2`) 계산 및 매 프레임 정수 비교 사용 |
+| C30-4 | `BmsConverter.Parse`·`CustomSongs.ExtendToMediaLength` (데이터 방어) | 채널 데이터 공백으로 슬라이싱 어긋남 및 극단 BPM 수치 폭주 위험; 손상 헤더의 초장시간 미디어 길이(`> 7200s`) 유입 가능 | 채널 데이터 공백 제거·BPM 범위(`0.1~100000`) 제한; 미디어 길이 유효 범위(`0 < s <= 7200`) 제한 |
+| C30-5 | `JsonMapFile` (`TryRead`·`Write`) (저장소 안정성) | 공백만 있는 JSON 키 허용 및 저장 예외 시 `.tmp` 임시 파일 잔류 가능 | `!string.IsNullOrWhiteSpace(k)` 필터링 및 `Write` 실패 시 `.tmp` 정리 |
+| C30-6 | 하네스·문서 (`PureLogicTests`, `PROGRESS`, `AGENTS`, `chart_format`) | BMS 공백/범위·`JsonMapFile` 공백 키 테스트와 30차 통계 반영 필요 | `PureLogicTests` 회귀 케이스 추가 및 전 문서 v1.5.1·최신 하네스 수치 동기화 |
+
+확인 항목 (인게임): AGENTS.md §7의 30차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

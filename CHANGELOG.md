@@ -5,6 +5,26 @@
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-11-29
+
+### 수정 (버그 및 안정성)
+- `BmsConverter.Parse`에서 채널 데이터(`#mmmcc:data`)에 섞인 공백·탭을 제거해 슬라이싱 어긋남을 방지하고, `#BPM`/`#BPMxx` 유효 범위를 `0.1 ~ 100000`으로 제한해 비정상 초저속·초고속 BPM으로 인한 수치 폭주를 차단했다.
+- `CustomSongs.ExtendToMediaLength`에서 `MediaDuration`이 반환하는 음원·영상 길이가 `0 이하`·`7200초(2시간) 초과`·`NaN`·`Infinity`인 경우 무시하도록 방어해 손상 헤더로 인한 과도한 차트 길이 연장을 방지했다.
+- `JsonMapFile.TryRead`에서 공백만 있는 키를 필터링하고, `Write` 예외 시 잔류 `.tmp` 임시 파일을 정리하도록 보강했다.
+
+### 변경 (업데이트 내성)
+- `CustomSongPatches`의 `CategoryCacheFactory.CreateAll`에서 로깅 전용 `SongCategoryKey` 읽기를 독립 키(`CategoryCacheFactory.ReadSongCategoryKey`)와 리플렉션 폴백으로 분리해, 로깅 프로퍼티가 바뀌어도 `custom` 카테고리 탭 추가가 꺼지지 않도록 격리했다.
+- `PatternPlayer.DetermineRunning`의 `PatternData.DurationMicroSec` 직접 접근을 `[Guarded("PatternPlayer.ReadDurationDirect")]` + `UpdateResilience` 리플렉션 폴백으로 분리했다 (하네스 `[Reflect]` 44 → 46개 호출부, `[Guarded]` 95 → 97개).
+
+### 성능
+- `BmsConverter.ClassifyFileRole`에서 `stackalloc char` 기반 단일 패스 정규화(`ReadOnlySpan<char>`)를 적용해 `#WAV` 키음 분류 시 임시 문자열 할당을 제거했다.
+- `TextSanitizer.Sanitize`에서 정상 문자열을 3회 반복 순회하던 검사를 단일 패스 루프로 통합해 불필요한 스캔 비용을 절감했다.
+- `ModConfig.JudgmentBarSideCode`(`0=Center, 1=Left, 2=Right`)를 추가해 `PlayOverlay.UpdateJudgmentBar`의 매 프레임 문자열 비교를 정수 비교로 대체했다.
+
+### 문서 및 검증
+- 하네스 `PureLogicTests`에 BMS 채널 데이터 공백 허용(`#00111: 01 00`), 비정상 범위 BPM 필터링, `JsonMapFile` 공백 키 필터링 회귀 테스트를 추가했다.
+- `PROGRESS.md`, `AGENTS.md`, `docs/update_resilience_audit.md`, `docs/chart_format.md`를 30차 감사(v1.5.1) 및 최신 하네스 수치로 동기화했다.
+
 ## [1.5.0] - 2026-11-29
 
 ### 수정 (버그 및 안정성)

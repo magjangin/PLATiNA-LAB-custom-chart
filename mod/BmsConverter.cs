@@ -206,7 +206,7 @@ internal static class BmsConverter
             // #mmmcc:data — 채널 데이터 (오브젝트 폭은 헤더를 다 읽은 뒤 정한다)
             if (line.Length > 7 && line[6] == ':' && int.TryParse(line.AsSpan(1, 3), out var measure))
             {
-                dataLines?.Add((measure, line.Substring(4, 2).ToUpperInvariant(), line[7..].Trim()));
+                dataLines?.Add((measure, line.Substring(4, 2).ToUpperInvariant(), StripWhitespace(line[7..].Trim())));
                 continue;
             }
 
@@ -216,12 +216,12 @@ internal static class BmsConverter
             var arg = line[(space + 1)..].Trim();
             if (key == "TITLE") chart.Title = TextSanitizer.Sanitize(arg);
             else if (key == "ARTIST") chart.Artist = TextSanitizer.Sanitize(arg);
-            else if (key == "BPM" && TryDouble(arg, out var bpm) && bpm > 0 && !double.IsInfinity(bpm)) chart.Bpm = bpm; // 0 이하 BPM은 게임에서 0으로 나누기가 된다 → 기본값 유지
+            else if (key == "BPM" && TryDouble(arg, out var bpm) && bpm >= 0.1 && bpm <= 100000) chart.Bpm = bpm; // 비정상 BPM(0 이하·초저속·초고속)은 기본값 유지
             else if (key == "PLAYLEVEL" && int.TryParse(arg, out var lv)) chart.PlayLevel = lv;
             else if (headerOnly) continue;
             else if (key == "LNOBJ") chart.LnObj = arg.Trim('"').Trim().ToUpperInvariant();
             else if (key.StartsWith("WAV") && key.Length > 3) chart.Wav[key[3..]] = arg.Trim('"').Trim();
-            else if (key.StartsWith("BPM") && key.Length > 3 && TryDouble(arg, out var b) && b > 0 && !double.IsInfinity(b)) chart.BpmTable[key[3..]] = b;
+            else if (key.StartsWith("BPM") && key.Length > 3 && TryDouble(arg, out var b) && b >= 0.1 && b <= 100000) chart.BpmTable[key[3..]] = b;
         }
 
         if (sawRandom && !headerOnly)
@@ -541,21 +541,42 @@ internal static class BmsConverter
         _ => channel,
     };
 
+    private static string StripWhitespace(string s)
+    {
+        if (s.IndexOfAny(HeaderSeparators) < 0) return s;
+        var sb = new System.Text.StringBuilder(s.Length);
+        foreach (var c in s)
+            if (c is not (' ' or '\t')) sb.Append(c);
+        return sb.ToString();
+    }
+
     /// <summary>
-    /// 키음 파일명 기반 역할 판정 (다국어 지원: 한국어, 영어, 중국어, 일본어)
+    /// 키음 파일명 기반 역할 판정 (다국어 지원: 한국어, 영어, 중국어, 일본어).
+    /// stackalloc 버퍼에 단일 패스 정규화해 임시 문자열 할당 없이 분류한다 (30차).
     /// </summary>
     private static Role ClassifyFileRole(string file)
     {
         if (string.IsNullOrEmpty(file)) return Role.Short;
-        var name = System.IO.Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
-        var normalized = name.Replace(" ", "").Replace("_", "").Replace("-", "");
-        if (normalized.Contains("pitch") || normalized.Contains("피치") || normalized.Contains("滑音") || normalized.Contains("音高"))
+        var name = System.IO.Path.GetFileNameWithoutExtension(file.AsSpan());
+        if (name.IsEmpty) return Role.Short;
+        Span<char> buf = name.Length <= 128 ? stackalloc char[128] : new char[name.Length];
+        int len = 0;
+        foreach (var c in name)
+        {
+            if (c is ' ' or '_' or '-') continue;
+            buf[len++] = char.ToLowerInvariant(c);
+        }
+        var normalized = buf[..len];
+        if (normalized.Contains("pitch", StringComparison.Ordinal) || normalized.Contains("피치", StringComparison.Ordinal) ||
+            normalized.Contains("滑音", StringComparison.Ordinal) || normalized.Contains("音高", StringComparison.Ordinal))
             return Role.Pitch;
-        if (normalized.Contains("홀드시작") || normalized.Contains("holdstart") || normalized.Contains("longstart") ||
-            normalized.Contains("长条开始") || normalized.Contains("长按开始") || normalized.Contains("ホールド開始"))
+        if (normalized.Contains("홀드시작", StringComparison.Ordinal) || normalized.Contains("holdstart", StringComparison.Ordinal) ||
+            normalized.Contains("longstart", StringComparison.Ordinal) || normalized.Contains("长条开始", StringComparison.Ordinal) ||
+            normalized.Contains("长按开始", StringComparison.Ordinal) || normalized.Contains("ホールド開始", StringComparison.Ordinal))
             return Role.HoldStart;
-        if (normalized.Contains("홀드끝") || normalized.Contains("holdend") || normalized.Contains("longend") ||
-            normalized.Contains("长条结束") || normalized.Contains("长按结束") || normalized.Contains("ホールド終了"))
+        if (normalized.Contains("홀드끝", StringComparison.Ordinal) || normalized.Contains("holdend", StringComparison.Ordinal) ||
+            normalized.Contains("longend", StringComparison.Ordinal) || normalized.Contains("长条结束", StringComparison.Ordinal) ||
+            normalized.Contains("长按结束", StringComparison.Ordinal) || normalized.Contains("ホールド終了", StringComparison.Ordinal))
             return Role.HoldEnd;
         return Role.Short;
     }

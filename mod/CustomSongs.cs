@@ -899,6 +899,8 @@ internal static class CustomSongs
     {
         double? music = song.MusicPath != null ? MediaDuration.Audio(song.MusicPath) : null;
         double? video = song.VideoPath != null ? MediaDuration.Mp4(song.VideoPath) : null;
+        if (music is { } mv && (double.IsNaN(mv) || double.IsInfinity(mv) || mv <= 0 || mv > 7200)) music = null;
+        if (video is { } vv && (double.IsNaN(vv) || double.IsInfinity(vv) || vv <= 0 || vv > 7200)) video = null;
         // 길이를 못 읽으면 endPosition이 기반 곡 길이 그대로라 BGM·BGA 중간에서 결과 화면으로 넘어간다 → 조용히 넘기지 않는다
         if (song.MusicPath != null && music == null)
             Core.Log.Warning($"[CustomSongs] {song.Id} 음원 길이를 읽지 못했습니다 ({Path.GetFileName(song.MusicPath)}: Ogg Vorbis/WAV만 지원). 곡이 중간에 끝날 수 있으니 chart endPosition을 직접 확인하세요.");

@@ -28,6 +28,8 @@ internal static class ModConfig
     public static int JudgmentBarShape;
     public static int JudgmentBarRangeShape = -1;
     public static string JudgmentBarSide = "Center";
+    /// <summary>매 프레임 문자열 비교 제거용 판정바 위치 코드 (0 = Center, 1 = Left, 2 = Right).</summary>
+    public static int JudgmentBarSideCode;
 
     /// <summary>판정바·키뷰어 크기 배율 (기본 1, 범위 0.5~4). 4K 등 고해상도에서 키울 때 쓴다.</summary>
     public static float OverlayScale = 1f;
@@ -175,6 +177,7 @@ DiagnosticLogs=0
         JudgmentBarShape = 0;
         JudgmentBarRangeShape = -1;
         JudgmentBarSide = "Center";
+        JudgmentBarSideCode = 0;
         EnableKeyViewer = true;
         KeyViewerPressedColor = DefaultPressedColor;
         KeyViewerNormalColor = DefaultNormalColor;
@@ -199,7 +202,10 @@ DiagnosticLogs=0
             case "judgmentbarvertical": JudgmentBarVertical = Bool(key, value, JudgmentBarVertical); break;
             case "judgmentbarshape": JudgmentBarShape = Int(key, value, JudgmentBarShape, 0, 2); break;
             case "judgmentbarrangeshape": JudgmentBarRangeShape = Int(key, value, JudgmentBarRangeShape, -1, 2); break;
-            case "judgmentbarside": JudgmentBarSide = Side(key, value, JudgmentBarSide); break;
+            case "judgmentbarside":
+                JudgmentBarSide = Side(key, value, JudgmentBarSide);
+                JudgmentBarSideCode = SideCodeOf(JudgmentBarSide);
+                break;
             case "enablekeyviewer": EnableKeyViewer = Bool(key, value, EnableKeyViewer); break;
             case "keyviewerpressedcolor": KeyViewerPressedColor = ColorOf(key, value, KeyViewerPressedColor); break;
             case "keyviewernormalcolor": KeyViewerNormalColor = ColorOf(key, value, KeyViewerNormalColor); break;
@@ -210,6 +216,10 @@ DiagnosticLogs=0
                 break;
         }
     }
+
+    private static int SideCodeOf(string v) =>
+        string.Equals(v, "Left", StringComparison.OrdinalIgnoreCase) ? 1
+        : string.Equals(v, "Right", StringComparison.OrdinalIgnoreCase) ? 2 : 0;
 
     private static string Side(string key, string v, string fallback)
     {
