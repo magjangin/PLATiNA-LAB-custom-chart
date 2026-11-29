@@ -688,6 +688,22 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 28차 항목.
 
+## 29차 (2026-11-29): BMS·설정 파싱 방어·문자열 할당 제거·오프라인 세션 개별 리플렉션 폴백 → v1.5.0
+
+대상: 전수 파일 감사(`mod/` 29개, `tools/` 6개, 문서 7개). `BmsConverter` `#WAV` 사전 분류·따옴표/NaN 방어, `CustomSongs` 중복 난이도·`FindIdIn` 탐색, `ModConfig` `#RGB`/`#RGBA`·클램프, `PlayOverlay` `KeyLabel` 캐시, `SteamBypassPatches` 오프라인 세션·`LoginOutcome` 폴백.
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[PureLogic]` 신규 `#WAV` 따옴표·`NaN` 방어 테스트 포함, `[Guarded]` 95·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Reflect]` 44·`[GuardKey]` IsDisabled 84 / Fail 77 / Guarded 88·`[Fingerprint]` 전 항목 실패 0). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C29-1 | `SteamBypassPatches` (`LoginProcedure`·`LoginSurface`) (업데이트 내성) | `RuntimeDatabase` 5개 프로퍼티가 단일 메서드에 묶여 하나만 바뀌어도 나머지 설정이 모두 스킵됨; `new LoginOutcome(bool, string, bool)` 생성자 변경 시 폴백 부재 | 5개 프로퍼티를 각각 독립 `[Guarded]` + `UpdateResilience` 리플렉션 폴백으로 분리; `LoginOutcome` 동적 생성자 탐색 폴백 추가 |
+| C29-2 | `BmsConverter.Convert`·`CustomSongs.FindIdIn`·`PlayOverlay.KeyLabel` (성능·할당 제거) | BMS 변환 루프가 노트마다 `RoleOf`(`ToLowerInvariant`+`Replace` 3회)로 임시 문자열을 다수 할당; `FindIdIn` 전체 문자열 재검색; `KeyLabel` 매번 P/Invoke | `#WAV` 키별 역할/BGM 여부 사전 캐시; `IndexOf(IdPrefix)` 위치 기반 검색; `s_keyLabelCache` 캐싱 |
+| C29-3 | `CustomSong.Load` (중복 난이도 방어) | `info.txt`에 동일 난이도/다국어 별칭 중복 기재 시 `s_byKey` 충돌 및 중복 패턴 주입 | 정규화 후 중복 난이도 제거 및 경고 로그 출력 |
+| C29-4 | `BmsConverter` `#WAV`/`#LNOBJ`·`PositionAfterSeconds` (데이터 방어) | 큰따옴표(`"`) 감싼 `#WAV` 파일명 매칭 실패, `PositionAfterSeconds`에 `NaN`/`Infinity` 유입 가능 | 파싱 시 양끝 큰따옴표 제거 및 `startPos`/`seconds` `NaN`/`Infinity` 방어 |
+| C29-5 | `ModConfig.ColorOf` (설정 입력 방어) | `#RGB`/`#RGBA` 축약 헥스 미지원 및 `R,G,B,A` 범위 초과/`NaN` 값 무클램프 | `#RGB`/`#RGBA` 지원, `NaN`/`Infinity` 차단 및 `[0, 1]` 채널 클램프 적용 |
+| C29-6 | 하네스·문서 (`PureLogicTests`, `PROGRESS`, `AGENTS`, `chart_format`) | `#WAV` 따옴표 및 `PositionAfterSeconds` `NaN` 방어 테스트와 29차 통계 반영 필요 | `PureLogicTests` 회귀 테스트 추가 및 전 문서 v1.5.0·최신 하네스 수치 동기화 |
+
+확인 항목 (인게임): AGENTS.md §7의 29차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

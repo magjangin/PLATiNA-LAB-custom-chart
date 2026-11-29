@@ -219,8 +219,8 @@ internal static class BmsConverter
             else if (key == "BPM" && TryDouble(arg, out var bpm) && bpm > 0 && !double.IsInfinity(bpm)) chart.Bpm = bpm; // 0 이하 BPM은 게임에서 0으로 나누기가 된다 → 기본값 유지
             else if (key == "PLAYLEVEL" && int.TryParse(arg, out var lv)) chart.PlayLevel = lv;
             else if (headerOnly) continue;
-            else if (key == "LNOBJ") chart.LnObj = arg.ToUpperInvariant();
-            else if (key.StartsWith("WAV") && key.Length > 3) chart.Wav[key[3..]] = arg;
+            else if (key == "LNOBJ") chart.LnObj = arg.Trim('"').Trim().ToUpperInvariant();
+            else if (key.StartsWith("WAV") && key.Length > 3) chart.Wav[key[3..]] = arg.Trim('"').Trim();
             else if (key.StartsWith("BPM") && key.Length > 3 && TryDouble(arg, out var b) && b > 0 && !double.IsInfinity(b)) chart.BpmTable[key[3..]] = b;
         }
 
@@ -285,11 +285,20 @@ internal static class BmsConverter
     {
         var log = System.IO.Path.GetFileName(bms.Path);
 
+        // #WAV 테이블의 각 키에 대해 역할과 BGM 음원 여부를 한 번만 판정해 캐시한다.
+        // 예전에는 수천 개 오브젝트 루프마다 RoleOf(ToLowerInvariant + Replace 3회)와 Path.GetFileName을 호출해 임시 문자열을 대량 할당했다 (29차).
+        var wavRoles = new Dictionary<string, (Role role, bool isMusic)>(bms.Wav.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in bms.Wav)
+        {
+            bool isMus = musicFileName != null && string.Equals(System.IO.Path.GetFileName(kv.Value), musicFileName, StringComparison.OrdinalIgnoreCase);
+            wavRoles[kv.Key] = (ClassifyFileRole(kv.Value), isMus);
+        }
+
         // BGM 시작 위치: 곡 음원을 가리키는 가장 앞선 오브젝트 (Parse에서 이미 위치순 정렬됨)
         double bgmPosition = 1;
         foreach (var o in bms.Objects)
         {
-            if (IsMusic(bms, o.Value, musicFileName)) { bgmPosition = o.Position; break; }
+            if (wavRoles.TryGetValue(o.Value, out var winfo) && winfo.isMusic) { bgmPosition = o.Position; break; }
         }
 
         // 레인 채널
@@ -319,7 +328,8 @@ internal static class BmsConverter
 
         foreach (var o in bms.Objects)
         {
-            if (IsMusic(bms, o.Value, musicFileName)) continue;
+            var hasWav = wavRoles.TryGetValue(o.Value, out var wavInfo);
+            if (hasWav && wavInfo.isMusic) continue;
             var channel = NoteChannel(o.Channel);
             if (!laneOf.TryGetValue(channel, out var lane)) { ignored++; continue; }
             double pos = o.Position;
@@ -353,7 +363,7 @@ internal static class BmsConverter
                 continue;
             }
 
-            var role = RoleOf(bms, o.Value);
+            var role = hasWav ? wavInfo.role : Role.Short;
             switch (role)
             {
                 case Role.HoldStart:
@@ -478,6 +488,9 @@ internal static class BmsConverter
     /// </summary>
     internal static double PositionAfterSeconds(double startPos, double seconds, double initialBpm, JsonObject bpms)
     {
+        if (double.IsNaN(startPos) || double.IsInfinity(startPos)) startPos = 1;
+        if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0) seconds = 0;
+
         var changes = new List<(double pos, double bpm)>();
         if (bpms != null)
         {
@@ -531,9 +544,9 @@ internal static class BmsConverter
     /// <summary>
     /// 키음 파일명 기반 역할 판정 (다국어 지원: 한국어, 영어, 중국어, 일본어)
     /// </summary>
-    private static Role RoleOf(BmsChart bms, string value)
+    private static Role ClassifyFileRole(string file)
     {
-        if (!bms.Wav.TryGetValue(value, out var file)) return Role.Short;
+        if (string.IsNullOrEmpty(file)) return Role.Short;
         var name = System.IO.Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
         var normalized = name.Replace(" ", "").Replace("_", "").Replace("-", "");
         if (normalized.Contains("pitch") || normalized.Contains("피치") || normalized.Contains("滑音") || normalized.Contains("音高"))
@@ -546,10 +559,6 @@ internal static class BmsConverter
             return Role.HoldEnd;
         return Role.Short;
     }
-
-    private static bool IsMusic(BmsChart bms, string value, string musicFileName) =>
-        musicFileName != null && bms.Wav.TryGetValue(value, out var file) &&
-        string.Equals(System.IO.Path.GetFileName(file), musicFileName, StringComparison.OrdinalIgnoreCase);
 
     private static bool TryDouble(string s, out double v) =>
         double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && !double.IsNaN(v) && !double.IsInfinity(v);

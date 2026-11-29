@@ -287,11 +287,17 @@ DiagnosticLogs=0
             case "하늘" or "sky" or "skyblue" or "天蓝" or "天蓝色": return new Color(0.53f, 0.81f, 0.98f);
             case "민트" or "mint" or "薄荷" or "薄荷绿": return new Color(0.6f, 1f, 0.8f);
         }
-        if (v.StartsWith("#") && (v.Length == 7 || v.Length == 9) &&
-            uint.TryParse(v[1..], NumberStyles.HexNumber, null, out var hex))
+        if (v.StartsWith("#") && uint.TryParse(v[1..], NumberStyles.HexNumber, null, out var hex))
         {
-            if (v.Length == 7) hex = (hex << 8) | 0xFF;
-            return new Color(((hex >> 24) & 0xFF) / 255f, ((hex >> 16) & 0xFF) / 255f, ((hex >> 8) & 0xFF) / 255f, (hex & 0xFF) / 255f);
+            if (v.Length == 4)
+                return new Color(((hex >> 8) & 0xF) / 15f, ((hex >> 4) & 0xF) / 15f, (hex & 0xF) / 15f, 1f);
+            if (v.Length == 5)
+                return new Color(((hex >> 12) & 0xF) / 15f, ((hex >> 8) & 0xF) / 15f, ((hex >> 4) & 0xF) / 15f, (hex & 0xF) / 15f);
+            if (v.Length == 7 || v.Length == 9)
+            {
+                if (v.Length == 7) hex = (hex << 8) | 0xFF;
+                return new Color(((hex >> 24) & 0xFF) / 255f, ((hex >> 16) & 0xFF) / 255f, ((hex >> 8) & 0xFF) / 255f, (hex & 0xFF) / 255f);
+            }
         }
         var parts = v.Split(',');
         if (parts.Length is 3 or 4)
@@ -299,14 +305,15 @@ DiagnosticLogs=0
             var f = new float[4] { 0, 0, 0, 1 };
             bool ok = true;
             for (int i = 0; i < parts.Length; i++)
-                if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f[i])) { ok = false; break; }
+                if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f[i]) || float.IsNaN(f[i]) || float.IsInfinity(f[i])) { ok = false; break; }
             if (ok)
             {
-                // 0~255로 적었으면 0~1로
+                // 0~255로 적었으면 0~1로 정규화 후 [0, 1] 클램프
                 bool scale255 = false;
                 for (int i = 0; i < parts.Length; i++)
                     if (f[i] > 1f) { scale255 = true; break; }
                 if (scale255) for (int i = 0; i < parts.Length; i++) f[i] /= 255f;
+                for (int i = 0; i < parts.Length; i++) f[i] = Math.Clamp(f[i], 0f, 1f);
                 return new Color(f[0], f[1], f[2], f[3]);
             }
         }
