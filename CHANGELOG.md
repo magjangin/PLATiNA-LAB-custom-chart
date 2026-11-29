@@ -5,6 +5,25 @@
 
 ## [Unreleased]
 
+## [1.4.9] - 2026-11-29
+
+### 수정 (버그 및 안정성)
+- `CustomSongs.MakeFirstNoteChart`에서 첫 노트 탐색 시 음수·`NaN`·`Infinity` 위치를 제외하고, 템플릿 차트의 `endPosition`이 첫 노트 위치(`firstPos + 2`)보다 짧아 플레이 시작 직후 종료되지 않도록 최소 길이를 보장했다.
+- `BmsConverter.Parse` / `Convert`에서 `#WAV` 키 폭(`width`) 확정 후 `#LNOBJ` 키 길이 불일치를 정규화하고, `#LNOBJ` 롱노트 구간 내부에 미완성 `openHold`가 겹쳐 고아 노트로 남지 않도록 방어했다.
+- `MediaDuration.ReadOgg`에서 첫 페이지 버전 바이트(`headBuf[4] == 0`)를 확인해 손상 헤더의 잘못된 일련번호 추출을 막고, `FindBox`의 박스 크기 하한(`size <= 0`) 검증을 강화했다.
+
+### 변경 (업데이트 내성)
+- `SteamBypassPatches`의 `LoginProcedure.LoginAndLoadProfile` 내부 `SetupOfflineSession`(`RuntimeDatabase` 필드 설정)과 `TitleDirector.LoadPrologueScene`의 `LoadNextScene("MainMenu")`를 각각 독립된 `HookGuard` 키(`LoginProcedure.SetupOfflineSession`, `TitleDirector.LoadNextSceneDirect`)로 분리해, 업데이트로 해당 멤버가 바뀌어도 로그인 성공 반환과 프롤로그 스킵 패치 본체가 꺼지지 않도록 격리했다.
+
+### 성능
+- `CustomSongs.IsCustomSong`과 `ReadSongIdCached`가 `ResolveSongIdFromPtr`을 공유하도록 통합해, 커스텀 곡 판정 핫패스에서 `TryReadPointer`(`il2cpp_object_get_class`) 중복 호출을 제거했다.
+- `AddressableKeyRedirect.Prefix`에서 등록 곡이 없을 때(`!CustomSongs.HasSongs`) 즉시 단락하고, 네이티브 UTF-16 스캔 통과 후 관리 문자열의 중복 `Contains` 검사를 생략했다.
+- `PlayOverlay`의 `UpdateJudgmentBar`와 `UpdateKeyViewer`에서 대기/빈 프레임(`s_pending.Count == 0`, 틱·라벨 없음, 키 미바인딩)일 때 불필요한 순회와 버퍼 처리를 조기 단락했다.
+
+### 문서 및 검증
+- 하네스 `PureLogicTests`에 `#LNOBJ` 소문자/여분 길이 정규화 테스트 및 비표준 첫 페이지 버전 Ogg 헤더 방어 테스트를 추가했다.
+- `PROGRESS.md`, `AGENTS.md`, `docs/update_resilience_audit.md`, `docs/chart_format.md`를 28차 감사(v1.4.9) 및 최신 하네스 수치로 동기화했다.
+
 ## [1.4.8] - 2026-11-29
 
 ### 수정 (버그 및 안정성)

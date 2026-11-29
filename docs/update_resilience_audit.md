@@ -672,6 +672,22 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 27차 항목.
 
+## 28차 (2026-11-29): 오프라인 로그인·프롤로그 훅 격리·핫패스 중복 제거·템플릿/미디어 방어 → v1.4.9
+
+대상: 전수 파일 감사(`mod/` 29개, `tools/` 6개, 문서 7개). `SteamBypassPatches`의 오프라인 세션·프롤로그 격리, `CustomSongs`·`AddressableKeyRedirect`·`PlayOverlay` 핫패스 최적화, `BmsConverter`·`MediaDuration`·`MakeFirstNoteChart` 방어.
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[PureLogic]` 신규 `#LNOBJ`·Ogg 헤더 테스트 포함, `[Guarded]` 89·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Reflect]` 39·`[GuardKey]` IsDisabled 78 / Fail 71 / Guarded 82·`[Fingerprint]` 전 항목 실패 0). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C28-1 | `SteamBypassPatches` (`LoginProcedure`·`TitleDirector`) (업데이트 내성) | `SetupOfflineSession`이 `LoginAndLoadProfile`과 같은 `[Guarded]` 키를 써서 `RuntimeDatabase` 필드 하나만 바뀌어도 로그인 패치 전체가 꺼질 위험; `LoadNextScene` 실패 시 `CompletedTask` 반환도 함께 중단됨 | `LoginProcedure.SetupOfflineSession`, `TitleDirector.LoadNextSceneDirect`로 키·격리 메서드를 분리해 본체 패치(`SuccessResult`·`CompletedTask`) 보호 |
+| C28-2 | `CustomSongs.IsCustomSong`·`AddressableKeyRedirect.Prefix` (병목·중복) | 커스텀 곡 판정 시 `IsCustomSong`이 `TryReadPointer`로 읽은 `idPtr`을 버리고 `ReadSongIdCached`에서 다시 읽음; `Locate`에서 네이티브 스캔 통과 후 관리 문자열 `Contains` 재검사 및 곡 0개 미단락 | `ResolveSongIdFromPtr(idPtr)` 분리로 중복 네이티브 조회 제거, `CustomSongs.HasSongs` 단락 및 `confirmedHasPrefix`로 중복 `Contains` 생략 |
+| C28-3 | `PlayOverlay` `UpdateJudgmentBar`·`UpdateKeyViewer` (매 프레임 단락) | 틱·라벨이 모두 비어 있는 대기 구간이나 키 미바인딩 상태에서도 매 프레임 루프·버퍼 점검 수행 | 대기 상태(`s_history.Count == 0 && s_ticks.Count == 0 && !s_labelShown`) 및 `labels.Length == 0 && s_keys.Count == 0` 조기 단락 |
+| C28-4 | `CustomSongs.MakeFirstNoteChart` (템플릿 차트 안정성) | 비정상 음수/`NaN`/`Infinity` 노트 위치 필터 부재 및 `endPosition`이 첫 노트보다 짧을 때 조기 종료 가능 | 정상 위치 필터링(`pos >= 0`) 및 최소 `endPosition >= Math.Ceiling(firstPos) + 2` 보장 |
+| C28-5 | `BmsConverter` `#LNOBJ`·`MediaDuration` `ReadOgg`/`FindBox` (데이터 방어) | `#LNOBJ` 길이 불일치 및 롱노트 구간 내 고아 `openHold` 가능성; 손상 Ogg 첫 페이지 버전 미확인 | `width` 기준 `#LNOBJ` 정규화 및 겹친 `openHold` 정리; Ogg 첫 페이지 버전(`headBuf[4] == 0`) 및 MP4 `size <= 0` 검증 강화 |
+| C28-6 | 하네스·문서 (`PureLogicTests`, `PROGRESS`, `AGENTS`, `chart_format`) | `#LNOBJ` 소문자/여분 길이 및 Ogg 비표준 헤더 회귀 테스트와 28차 통계 반영 필요 | `PureLogicTests` 회귀 테스트 추가 및 전 문서 v1.4.9·최신 하네스 수치 동기화 |
+
+확인 항목 (인게임): AGENTS.md §7의 28차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
