@@ -5,6 +5,21 @@
 
 ## [Unreleased]
 
+## [1.4.7] - 2026-11-29
+
+### 수정 (버그 및 안정성)
+- `CustomCharts.HasCustomChartFiles`에서 초기값 `long.MinValue`에 대해 `now - last`가 64비트 부호 있는 정수 오버플로로 음수가 되어 `< 5000` 조건이 항상 참이 되던 치명적 버그를 수정했다 (25차 회귀: `DumpCharts=false` 상태에서 기존 곡 커스텀 차트 `UserData\PLATiNALAB\CustomCharts\*.json` 오버라이드가 스캔되지 않던 문제 해결).
+- `PlayOverlay.Reset`에서 `s_labelShown` 플래그만 `false`로 내리고 실제 TMP `enabled`를 끄지 않아, 이전 곡 판정 텍스트가 표시 중인 상태에서 재도전/곡 시작 시 새 곡 첫 노트를 칠 때까지 이전 판정 텍스트가 화면에 남던 버그를 수정했다 (22차 회귀).
+- `BmsConverter.Parse`에서 `#BPMxx` 테이블의 `Infinity`·`NaN`·0 이하 값을 사전 필터링하여 비정상 BPM으로 인한 JSON 직렬화 예외를 차단하고, `#WAV` 키 길이가 1자리인 비정상 입력에도 오브젝트 폭이 최소 2를 유지하도록 방어했다.
+- `CustomSongs.PrepareChart`에서 사용자 `chart.json`의 `bgms` 배열에 `null`이나 비객체 요소가 섞여 있어도 예외 없이 처리하도록 방어했다.
+
+### 성능
+- `SectionController.Initialize` 커스텀 패턴 판별에서 매직 넘버(`990000`)와 매 호출 `GroupId` 관리 문자열 할당을 제거하고 `CustomSongs.IsCustom`(`NativeField` 무할당 빠른 경로)으로 통합했다.
+
+### 문서 및 검증
+- 하네스 `PureLogicTests`에 `#BPMxx` `Infinity`/`NaN`/음수 JSON 직렬화 방어, 3자리 `#WAV` + 2자리 `08` 채널 변속, `hold_start`/`hold-end` 롱노트 키음 회귀 테스트를 추가했다.
+- `README.md`, `PROGRESS.md`, `docs/hooks.md`, `docs/update_resilience_audit.md`, `AGENTS.md`의 구버전 빌드 ID(`25981392`) 및 패치/하네스 통계를 최신 빌드(`26909943`) 기준으로 전면 동기화했다.
+
 ## [1.4.6] - 2026-11-28
 
 ### 수정 (시간 측정 스로틀 안정성)

@@ -2,7 +2,7 @@
 
 Unity 6 (`6000.3.25f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, `Il2CppPlatinaLab.DataModel.dll`, `Il2CppHighendGames.HEAudio.dll`, `Unity.Addressables.dll`)에서 현재 모드가 실제로 후킹하는 메서드 목록입니다.
 
-> **검증 기준:** Build `25981392` (`GameAssembly.dll` 96,829,440바이트), `[HarmonyPatch]` 26개 + 동적 `Locate` 3건 + 선택 진단 패치 5건.
+> **검증 기준:** Build `26909943` (`GameAssembly.dll` 107,589,120바이트), `[HarmonyPatch]` 72개(오프라인 전용 44개 포함) + 동적 `Locate` 3건 + 선택 진단 패치 5건.
 > **필수 패치(`ModHealth.s_requiredPatches`)**는 굵게(**필수**) 표기했습니다. 필수 패치가 하나라도 누락되면 커스텀 곡 주입이 자동으로 꺼집니다.
 
 ---
@@ -40,6 +40,7 @@ Unity 6 (`6000.3.25f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 | :--- | :--- | :--- | :--- |
 | `CoverManager` | `GetCoverSprite(string)` | Postfix (`CustomMedia.cs`) | 커스텀 곡 커버 이미지 교체 (LRU 24개 캐시, Unity 6 icall 이중 래퍼) |
 | `PreviewSoundController` | `Play(string)` | Prefix (`CustomMedia.cs`) | 미리듣기 중인 커스텀 곡 추적 및 미디어 캐시 갱신 |
+| `PreviewSoundController` | `Stop()` | Prefix (`CustomMedia.cs`) | 미리듣기 중단 시 잔류 `PreviewSong` 참조 즉시 해제 (음원 오염·캐시 방출 차단 방지) |
 | `SoundData` | `FromHEAudioClip(HEAudioClip, bool, Action)` | Prefix (`CustomMedia.cs`) | 미리듣기·인게임 BGM을 `music.ogg`/`music.wav` 기반 `HEAudioClip`으로 교체 (LRU 8개 캐시) |
 | `BGAPlayer` | `SetClip(...)` | Postfix (`CustomMedia.cs`) | 커스텀 곡 BGA를 `video.mp4` URL 모드로 전환 (Unity 6 `set_url_Injected` 이중 래퍼) |
 
@@ -62,7 +63,7 @@ Unity 6 (`6000.3.25f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 | :--- | :--- | :--- | :--- |
 | `PlayDirector` | `Awake()` | Prefix (`PlayAssist.cs`) | `config.txt` 핫리로드, 오버레이 초기화, 오토 플레이 적용 (`IsScorable` 안전장치 포함) |
 | `PlayDirector` | `OnDestroy()` | Postfix (`PlayAssist.cs`) | 오버레이 비활성화, 오토 플레이 복원, `ModHealth.ReportPlay()` 호출 |
-| `InGameSettingManager` | `Save()` | Prefix + Postfix (`PlayAssist.cs`) | 오토 플레이 임시 적용 값이 게임 설정 파일에 저장되지 않도록 저장 전후 복원/재적용 |
+| `InGameSettingManager` | `Save()` | Prefix + Finalizer (`PlayAssist.cs`) | 오토 플레이 임시 적용 값이 게임 설정 파일에 저장되지 않도록 저장 전후 복원/재적용 (예외 발생 시에도 Finalizer로 복구 보장) |
 | `PatternPlayer` | `ProcessJudgeResult(JudgeResult)` | Prefix (`PlayAssist.cs`) | 판정바 오차 수집 및 커스텀 곡 전용 올 퍼펙트(`PerfectHigh`) 적용 |
 | `PatternPlayer` | `ProcessTickResult(JudgmentType)` | Prefix (`PlayAssist.cs`) | 커스텀 곡 전용 롱노트 틱 올 퍼펙트(`PerfectHigh`) 적용 |
 | `PatternPlayer` | `ProcessInputEvent(InputEvent)` | Prefix (`PlayOverlay.cs`) | 키뷰어 원시 키코드 입력 상태 수집 |

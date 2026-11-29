@@ -640,6 +640,22 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 25차 항목.
 
+## 26차 (2026-11-29): 스로틀 오버플로·오버레이 라벨 잔류 회귀 수정·섹션 판별 무할당화·BMS 방어 및 문서 동기화 → v1.4.7
+
+대상: 전수 파일 감사(`mod/` 29개, `tools/` 6개, 문서 6개). 25차 스로틀 변경부, 22차 오버레이 리셋부, `CurtainBypassPatches` 패턴 판별, `BmsConverter` 비정상 BPM/키 폭, `CustomSongs` 차트 JSON 방어, 문서 빌드 ID·통계 일치 여부.
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[PureLogic]` 신규 BMS 회귀 테스트 포함, `[Guarded]` 86·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Fingerprint]` 전 항목 실패 0). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C26-1 | `CustomCharts.HasCustomChartFiles` (치명적 버그, 25차 회귀) | 초기값 `long.MinValue`에 대해 `now - last`가 64비트 부호 있는 정수 오버플로로 음수가 되어 `< 5000` 조건이 항상 참 → `DumpCharts=false`일 때 기존 곡 커스텀 차트(`CustomCharts\*.json`)를 단 한 번도 스캔하지 않음 | `last != long.MinValue && now - last < CustomFilesCacheTtlMs`로 초기 미조회 상태 명시 분리 |
+| C26-2 | `PlayOverlay.Reset` (UI 버그, 22차 회귀) | `s_labelShown = false`만 내리고 실제 `s_label`/`s_labelShadow.enabled`를 끄지 않아, 이전 판정 텍스트가 표시 중인 상태로 재도전/곡 시작 시 `else if (s_labelShown)` 분기를 못 타서 새 곡 첫 노트 전까지 이전 텍스트가 화면에 남음 | `Reset()`에서 `s_built && s_labelShown`일 때 `s_label`/`s_labelShadow.enabled = false`로 실제 표시 상태까지 함께 동기화 |
+| C26-3 | `CurtainBypassPatches` `SectionController_Initialize_Patch` (병목·매직 넘버) | `patternInfo.PatternIndex >= 990000 \|\| CustomSongs.IsCustomId(patternInfo.GroupId)`로 매직 넘버를 쓰고 일반 곡마다 `GroupId` 관리 문자열을 할당 | `CustomSongs.IsCustom(patternInfo)`(`NativeField` 무할당 빠른 경로)로 통합 |
+| C26-4 | `BmsConverter.Parse` (데이터 내성) | `#BPMxx`에 `Infinity`/`NaN`/음수가 들어오면 그대로 `BpmTable`에 저장되고 `Infinity > 0`이 참이 되어 JSON 직렬화 시 예외 발생 가능. `#WAV` 1자리 오타 키가 있으면 폭이 1이 될 수 있음 | `#BPMxx`에 `b > 0 && !double.IsInfinity(b)` 필터 적용, 오브젝트 폭 `Math.Max(2, ...)` 보장 |
+| C26-5 | `CustomSongs.PrepareChart` (데이터 내성) | 사용자 `chart.json`의 `bgms` 배열에 `null`이나 비객체 요소가 있으면 `b!["sound"]`에서 예외 발생 | `if (b is JsonObject bo) bo["sound"] = baseSound;`로 안전 가드 |
+| C26-6 | 문서 및 하네스 (`README`, `PROGRESS`, `docs/hooks`, `PureLogicTests`) | 구버전 빌드 ID(`25981392`)·구 패치 통계(`26개`, `71개`)·`PreviewSoundController.Stop` 누락·`Save` Finalizer 미반영 | 최신 빌드(`26909943`) 및 실측 수치 전면 동기화, `PureLogicTests`에 `#BPMxx` 비정상 값·3자리 WAV+08채널·`hold_start`/`hold-end` 회귀 테스트 추가 |
+
+확인 항목 (인게임): AGENTS.md §7의 26차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

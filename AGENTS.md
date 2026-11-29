@@ -20,7 +20,7 @@
 - **오프라인 인터롭 하네스:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\interop-harness` (`dotnet run -c Release`, 종료 코드 0 = 통과)
 - **후킹 명세서:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\hooks.md`
 - **차트(PPP JSON) 형식 & 커스텀 차트 사용법:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\chart_format.md`
-- **업데이트 내성 감사 & 감사 이력(1~25차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
+- **업데이트 내성 감사 & 감사 이력(1~26차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
 
 ---
 
@@ -109,6 +109,7 @@
 ---
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 26차(v1.4.7) 인게임 확인: `DumpCharts=false` 상태에서 `UserData\PLATiNALAB\CustomCharts\*.json` 기존 곡 차트 오버라이드 정상 적용, 판정 텍스트가 표시 중인 상태에서 재도전/곡 시작 시 잔류 텍스트 즉시 소멸, 일반 곡·커스텀 곡 결과 화면 `SectionController.Initialize` 정상 동작.
 - 25차(v1.4.6) 인게임 확인: 초기 부팅 및 선곡 화면 진입 시 커튼 스캔 및 차트 파일 탐색 지연 없음, 스로틀 정상 동작.
 - 24차(v1.4.5) 인게임 확인: 경로에 특수문자/공백이 포함된 곡의 BGA 정상 재생, 커스텀 커버 로드 실패 시 VRAM 누수 없음, 오프라인 선곡 화면 락 프리 동작(선곡 스크롤 체감 반응성), BMS 동일 위치 오브젝트 안정 처리.
 - 23차(v1.4.4) 인게임 확인: 3자리 wav 키를 쓰는 BMS에서 08 채널(`#BPMxx`) 변속 반영 정상 여부, `hold_start`/`long-start` 등 언더스코어·하이픈 포함 키음 파일명의 롱노트 정상 인식, 차트 스탬프 생성 및 WAV 로딩 지연 없음.

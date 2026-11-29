@@ -852,7 +852,8 @@ internal static class CustomSongs
                 root["bgms"] = bgms;
             }
             if (baseSound != null)
-                foreach (var b in bgms) b!["sound"] = baseSound;
+                foreach (var b in bgms)
+                    if (b is JsonObject bo) bo["sound"] = baseSound;
 
             ExtendToMediaLength(root, song);
             return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(root);

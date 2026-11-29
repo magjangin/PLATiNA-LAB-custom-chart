@@ -259,14 +259,10 @@ internal static class SectionController_Initialize_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("SectionController.Initialize")]
     private static bool CheckPattern(PatternInfo patternInfo)
     {
-        if (patternInfo is not null)
-        {
-            if (patternInfo.PatternIndex >= 990000 || CustomSongs.IsCustomId(patternInfo.GroupId))
-            {
-                // 커스텀 곡은 오프라인 섹션 캐시가 없으므로 불필요한 오류 로그 없이 안전하게 건너뜀
-                return false;
-            }
-        }
+        // 커스텀 곡은 오프라인 섹션 캐시가 없으므로 불필요한 오류 로그 없이 안전하게 건너뜀
+        // CustomSongs.IsCustom은 NativeField로 PatternIndex를 직접 읽어 일반 곡에서 GroupId 문자열 할당을 없앤다 (26차)
+        if (patternInfo is not null && CustomSongs.IsCustom(patternInfo))
+            return false;
         return true;
     }
 }
