@@ -261,6 +261,27 @@ internal static class PureLogicTests
             Console.WriteLine($"   [FAIL BmsLnObjCase] #LNOBJ 정규화 롱노트 변환 실패: count={lnObjNotes.Count}");
             failed++;
         }
+
+        // 29차: #WAV 큰따옴표 감싼 파일명 인식 + PositionAfterSeconds NaN/Infinity 입력 방어
+        var quotedWavPath = Path.Combine(tmp, "quoted_wav.bms");
+        File.WriteAllText(quotedWavPath, string.Join('\n',
+            "#BPM 120",
+            "#WAV01 \"LongNote 홀드 시작.wav\"",
+            "#WAV02 \"LongNote 홀드 끝.wav\"",
+            "#00111:01",
+            "#00211:02"));
+        var quotedNotes = BmsConverter.Convert(BmsConverter.Parse(quotedWavPath), null, new[] { "11" }, null)["notes"]!.AsArray();
+        if (quotedNotes.Count != 1 || quotedNotes[0]!["endPosition"] == null)
+        {
+            Console.WriteLine($"   [FAIL BmsQuotedWav] #WAV 큰따옴표 롱노트 변환 실패: count={quotedNotes.Count}");
+            failed++;
+        }
+        double nanPos = BmsConverter.PositionAfterSeconds(double.NaN, double.PositiveInfinity, 120, null);
+        if (double.IsNaN(nanPos) || double.IsInfinity(nanPos) || Math.Abs(nanPos - 1) > 1e-9)
+        {
+            Console.WriteLine($"   [FAIL PositionAfterSecondsNaN] got={nanPos} (기대 1)");
+            failed++;
+        }
         return failed;
     }
 

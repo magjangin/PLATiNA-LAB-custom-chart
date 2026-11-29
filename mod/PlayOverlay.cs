@@ -628,15 +628,18 @@ internal static class PlayOverlay
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetKeyNameTextW(int lParam, StringBuilder lpString, int cchSize);
 
-    /// <summary>RawKeycode → 키 이름. 상위 바이트 0xE0이면 확장키(방향키, 오른쪽 Ctrl 등), 하위 바이트 = 스캔코드.</summary>
+    private static readonly Dictionary<ushort, string> s_keyLabelCache = new();
+
+    /// <summary>RawKeycode → 키 이름. 상위 바이트 0xE0이면 확장키(방향키, 오른쪽 Ctrl 등), 하위 바이트 = 스캔코드. P/Invoke 결과를 캐시한다.</summary>
     private static string KeyLabel(ushort code)
     {
+        if (s_keyLabelCache.TryGetValue(code, out var cached)) return cached;
         int scan = code & 0xFF;
         bool extended = (code >> 8) == 0xE0;
         var sb = new StringBuilder(32);
         int len = GetKeyNameTextW((scan << 16) | (extended ? 1 << 24 : 0), sb, sb.Capacity);
         var name = len > 0 ? sb.ToString() : $"{code:X}";
-        return name switch
+        var label = name switch
         {
             "Space" or "스페이스" => "SPC",
             "Left Shift" or "Shift" => "SFT",
@@ -648,6 +651,8 @@ internal static class PlayOverlay
             "Backspace" => "BS",
             _ => name.Length <= 4 ? name.ToUpperInvariant() : name[..4].ToUpperInvariant(),
         };
+        s_keyLabelCache[code] = label;
+        return label;
     }
 
     private static void UpdateKeyViewer()
