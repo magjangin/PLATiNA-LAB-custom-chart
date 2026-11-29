@@ -412,15 +412,18 @@ internal static class PlayOverlay
         float now = Time.time;
         lock (s_lock)
         {
-            foreach (var p in s_pending)
+            if (s_pending.Count > 0)
             {
-                var h = p; h.Time = now;
-                s_history.Add(h);
-                s_last = h;
-                s_hitVersion++;
-                s_historyVersion++;
+                foreach (var p in s_pending)
+                {
+                    var h = p; h.Time = now;
+                    s_history.Add(h);
+                    s_last = h;
+                    s_hitVersion++;
+                    s_historyVersion++;
+                }
+                s_pending.Clear();
             }
-            s_pending.Clear();
         }
         // 기록은 시간순으로 쌓이므로 만료된 것은 앞쪽에 몰려 있다 (예전 RemoveAll 람다는 매 프레임 클로저를 할당했다)
         int expired = 0;
@@ -466,6 +469,9 @@ internal static class PlayOverlay
             SetRange(s_ranges[2], cx, cy, barW, barH, vertical, RangeMs[0] * 2f * scale, Rgba(0.85f, 0.85f, 0.85f, 0.28f), rangeShape); // PERFECT HIGH
             SetRect(s_center, vertical ? new Box(cx - barW / 2f - 2f, cy - 1f, barW + 4f, 2f) : new Box(cx - 1f, cy - barH / 2f - 2f, 2f, barH + 4f), White);
         }
+
+        // 활성 틱·라벨·미해제 틱 이미지가 모두 없으면 매 프레임 루프를 건너뛴다 (28차)
+        if (!layoutChanged && s_history.Count == 0 && s_ticks.Count == 0 && !s_labelShown) return;
 
         const int MaxVisibleTicks = 32;
         int activeCount = Math.Min(s_history.Count, MaxVisibleTicks);
@@ -652,9 +658,13 @@ internal static class PlayOverlay
             labels = s_labels;
             pitchIndex = s_pitchIndex;
             len = s_pressed.Length;
-            if (s_pressedBuffer.Length != len) s_pressedBuffer = new bool[len];
-            Array.Copy(s_pressed, s_pressedBuffer, len);
+            if (len > 0)
+            {
+                if (s_pressedBuffer.Length != len) s_pressedBuffer = new bool[len];
+                Array.Copy(s_pressed, s_pressedBuffer, len);
+            }
         }
+        if (labels.Length == 0 && s_keys.Count == 0) return;
 
         while (s_keys.Count < labels.Length)
         {

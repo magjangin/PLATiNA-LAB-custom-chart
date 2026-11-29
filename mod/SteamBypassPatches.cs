@@ -181,6 +181,7 @@ internal static class Platform_GetAuthToken_Patch
 internal static class LoginProcedure_LoginAndLoadProfile_Patch
 {
     private const string Hook = "LoginProcedure.LoginAndLoadProfile";
+    private const string SetupHook = "LoginProcedure.SetupOfflineSession";
 
     private static bool Prefix(ref UniTask<LoginResultType> __result)
     {
@@ -188,7 +189,7 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
         if (HookGuard.IsDisabled(Hook)) return true;
         try
         {
-            SetupOfflineSession();
+            TrySetupOfflineSession();
             __result = SuccessResult();
             Offline.NoteBootCompleted();
             Core.Log.Msg("[SteamBypass] LoginProcedure.LoginAndLoadProfile -> Success (오프라인 세션 설정 완료)");
@@ -201,7 +202,14 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
         }
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("LoginProcedure.LoginAndLoadProfile")]
+    private static void TrySetupOfflineSession()
+    {
+        if (HookGuard.IsDisabled(SetupHook)) return;
+        try { SetupOfflineSession(); }
+        catch (Exception e) { HookGuard.Fail(SetupHook, e); }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(SetupHook)]
     private static void SetupOfflineSession()
     {
         try
@@ -855,6 +863,7 @@ internal static class StoryManager_IsStoryRead_Patch
 internal static class TitleDirector_LoadPrologueScene_Patch
 {
     private const string Hook = "TitleDirector.LoadPrologueScene";
+    private const string NextSceneHook = "TitleDirector.LoadNextSceneDirect";
 
     private static bool Prefix(TitleDirector __instance, ref UniTask __result)
     {
@@ -862,7 +871,8 @@ internal static class TitleDirector_LoadPrologueScene_Patch
         if (HookGuard.IsDisabled(Hook)) return true;
         try
         {
-            __result = SkipPrologue(__instance);
+            TryLoadNextScene(__instance);
+            __result = CompletedTask();
             return false;
         }
         catch (Exception e)
@@ -872,13 +882,22 @@ internal static class TitleDirector_LoadPrologueScene_Patch
         }
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("TitleDirector.LoadPrologueScene")]
-    private static UniTask SkipPrologue(TitleDirector instance)
+    private static void TryLoadNextScene(TitleDirector instance)
+    {
+        if (HookGuard.IsDisabled(NextSceneHook)) return;
+        try { LoadNextSceneDirect(instance); }
+        catch (Exception e) { HookGuard.Fail(NextSceneHook, e); }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(NextSceneHook)]
+    private static void LoadNextSceneDirect(TitleDirector instance)
     {
         Core.Log.Msg("[SteamBypass] TitleDirector.LoadPrologueScene 스킵 -> MainMenu로 직행");
         instance.LoadNextScene("MainMenu");
-        return UniTask.CompletedTask;
     }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(Hook)]
+    private static UniTask CompletedTask() => UniTask.CompletedTask;
 }
 
 [OfflineOnly]

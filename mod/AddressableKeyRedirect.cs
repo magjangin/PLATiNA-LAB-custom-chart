@@ -125,7 +125,7 @@ internal static class AddressableKeyRedirect
     private static void Prefix(ref Il2CppSystem.Object __0)
     {
         var baseId = CustomSongs.s_baseSongId;
-        if (baseId == null || !CustomSongs.Injected || HookGuard.IsDisabled(Hook)) return;
+        if (baseId == null || !CustomSongs.Injected || !CustomSongs.HasSongs || HookGuard.IsDisabled(Hook)) return;
         var key = __0;
         if (key == null) return;
         try
@@ -135,6 +135,7 @@ internal static class AddressableKeyRedirect
             var classPtr = IL2CPP.il2cpp_object_get_class(ptr);
             if (classPtr == IntPtr.Zero || classPtr != Il2CppClassPointerStore<string>.NativeClassPtr) return;
             string s = null;
+            bool confirmedHasPrefix = false;
             if (s_useNativeScan)
             {
                 if (s_selfChecks < SelfCheckCount)
@@ -150,11 +151,16 @@ internal static class AddressableKeyRedirect
                     }
                     else if (Interlocked.Increment(ref s_selfChecks) == SelfCheckCount)
                         Core.Log.Msg($"[KeyRedirect] 네이티브 문자열 검사 자체 검증 {SelfCheckCount}건 일치");
+                    confirmedHasPrefix = expected;
                 }
-                else if (!NativeStrings.Contains(ptr, CustomSongs.IdPrefix)) return;
+                else
+                {
+                    if (!NativeStrings.Contains(ptr, CustomSongs.IdPrefix)) return;
+                    confirmedHasPrefix = true;
+                }
             }
             s ??= IL2CPP.Il2CppStringToManaged(ptr);
-            if (s == null || !s.Contains(CustomSongs.IdPrefix, StringComparison.Ordinal)) return;
+            if (s == null || (!confirmedHasPrefix && !s.Contains(CustomSongs.IdPrefix, StringComparison.Ordinal))) return;
             var song = CustomSongs.FindIdIn(s);
             if (song == null) return;
             var redirected = s.Replace(song.Id, baseId, StringComparison.Ordinal);
