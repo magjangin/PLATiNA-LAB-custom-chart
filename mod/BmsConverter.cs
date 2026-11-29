@@ -136,7 +136,7 @@ internal static class BmsConverter
             foreach (var alias in aliases) yield return alias;
     }
 
-    private static bool IsAllZero(string s)
+    private static bool IsAllZero(ReadOnlySpan<char> s)
     {
         for (int i = 0; i < s.Length; i++)
             if (s[i] != '0') return false;
@@ -220,8 +220,16 @@ internal static class BmsConverter
             else if (key == "PLAYLEVEL" && int.TryParse(arg, out var lv)) chart.PlayLevel = lv;
             else if (headerOnly) continue;
             else if (key == "LNOBJ") chart.LnObj = arg.Trim('"').Trim().ToUpperInvariant();
-            else if (key.StartsWith("WAV") && key.Length > 3) chart.Wav[key[3..]] = arg.Trim('"').Trim();
-            else if (key.StartsWith("BPM") && key.Length > 3 && TryDouble(arg, out var b) && b >= 0.1 && b <= 100000) chart.BpmTable[key[3..]] = b;
+            else if (key.StartsWith("WAV") && key.Length > 3)
+            {
+                var wavKey = key[3..].Trim();
+                if (wavKey.Length > 0) chart.Wav[wavKey] = arg.Trim('"').Trim();
+            }
+            else if (key.StartsWith("BPM") && key.Length > 3 && TryDouble(arg, out var b) && b >= 0.1 && b <= 100000)
+            {
+                var bpmKey = key[3..].Trim();
+                if (bpmKey.Length > 0) chart.BpmTable[bpmKey] = b;
+            }
         }
 
         if (sawRandom && !headerOnly)
@@ -239,8 +247,10 @@ internal static class BmsConverter
             int count = data.Length / w;
             for (int i = 0; i < count; i++)
             {
+                // BMS 채널의 90% 이상을 차지하는 "00" 빈 슬롯을 스팬으로 먼저 걸러 문자열 할당을 0으로 만든다 (31차)
+                var slice = data.AsSpan(i * w, w);
+                if (IsAllZero(slice)) continue;
                 var value = data.Substring(i * w, w).ToUpperInvariant();
-                if (IsAllZero(value)) continue;
                 chart.Objects.Add(new BmsObject(measure, channel, (double)i / count, value, objectIndex++));
             }
         }

@@ -869,7 +869,18 @@ internal static class CustomSongs
     {
         try
         {
-            var baseSound = (baseRoot?["bgms"] as JsonArray)?.FirstOrDefault()?["sound"] is JsonValue sv && sv.TryGetValue<string>(out var bs) ? bs : null;
+            string baseSound = null;
+            if (baseRoot?["bgms"] is JsonArray baseBgms)
+            {
+                foreach (var entry in baseBgms)
+                {
+                    if (entry?["sound"] is JsonValue sv && sv.TryGetValue<string>(out var bs) && !string.IsNullOrEmpty(bs))
+                    {
+                        baseSound = bs;
+                        break;
+                    }
+                }
+            }
             var bgms = root["bgms"] as JsonArray;
             if (bgms == null || bgms.Count == 0)
             {
@@ -881,6 +892,8 @@ internal static class CustomSongs
                     if (b is JsonObject bo) bo["sound"] = baseSound;
 
             ExtendToMediaLength(root, song);
+            if (BmsConverter.ReadDouble(root["endPosition"], 0) <= 0)
+                root["endPosition"] = 10;
             return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(root);
         }
         catch (Exception e)

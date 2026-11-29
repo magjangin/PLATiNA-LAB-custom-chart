@@ -32,6 +32,7 @@ internal static class EncodingHelper
         try
         {
             var bytes = File.ReadAllBytes(path);
+            if (bytes.Length == 0) return Array.Empty<string>();
             var encoding = DetectEncoding(bytes);
             using var ms = new MemoryStream(bytes, writable: false);
             using var reader = new StreamReader(ms, encoding, detectEncodingFromByteOrderMarks: true);
