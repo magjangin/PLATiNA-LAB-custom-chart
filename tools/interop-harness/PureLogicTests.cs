@@ -206,6 +206,42 @@ internal static class PureLogicTests
             Console.WriteLine($"   [FAIL PositionAfterSeconds] flat={flat} (기대 3) fast={fast} (기대 4) already={already} (기대 4)");
             failed++;
         }
+
+        // 26차: #BPMxx Infinity/NaN/음수 필터링(JSON 직렬화 크래시 방지), 3자리 #WAV + 2자리 08채널 변속, 언더스코어/하이픈 롱노트 키음 회귀
+        var extBmsPath = Path.Combine(tmp, "ext_bpm_ln.bms");
+        File.WriteAllText(extBmsPath, string.Join('\n',
+            "#BPM 120",
+            "#WAV001 hold_start.wav",
+            "#WAV002 hold-end.wav",
+            "#BPM01 200",
+            "#BPM02 Infinity",
+            "#BPM03 NaN",
+            "#BPM04 -50",
+            "#00108:01020304",
+            "#00111:001000",
+            "#00211:002000"));
+        var extPpp = BmsConverter.Convert(BmsConverter.Parse(extBmsPath), null, new[] { "11" }, null);
+        var extBpms = extPpp["bpms"]!.AsObject();
+        var extNotes = extPpp["notes"]!.AsArray();
+        try
+        {
+            _ = extPpp.ToJsonString(); // Infinity/NaN이 남아 있으면 직렬화 예외
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"   [FAIL BmsExtBpmSerialize] JSON 직렬화 예외: {e.Message}");
+            failed++;
+        }
+        if (extBpms.Count != 1 || Math.Abs((extBpms["2"]?.GetValue<double>() ?? 0) - 200) > 1e-9)
+        {
+            Console.WriteLine($"   [FAIL BmsExtBpm] 3자리 WAV + 08채널 변속/비정상 BPM 필터링 실패: {extBpms.ToJsonString()}");
+            failed++;
+        }
+        if (extNotes.Count != 1 || extNotes[0]!["endPosition"] == null)
+        {
+            Console.WriteLine($"   [FAIL BmsExtHoldName] hold_start/hold-end 롱노트 인식 실패: count={extNotes.Count}");
+            failed++;
+        }
         return failed;
     }
 
