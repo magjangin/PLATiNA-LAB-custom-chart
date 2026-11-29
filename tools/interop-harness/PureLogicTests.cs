@@ -282,6 +282,22 @@ internal static class PureLogicTests
             Console.WriteLine($"   [FAIL PositionAfterSecondsNaN] got={nanPos} (기대 1)");
             failed++;
         }
+
+        // 30차: 채널 데이터 공백 무시(#00111: 01 00) + 비정상 범위 BPM(0.01 / 999999) 무시
+        var wsBmsPath = Path.Combine(tmp, "whitespace_bpm_range.bms");
+        File.WriteAllText(wsBmsPath, string.Join('\n',
+            "#BPM 0.01",
+            "#BPM01 999999",
+            "#WAV01 ShortNote.wav",
+            "#00108: 01 00",
+            "#00111: 01 00"));
+        var wsChart = BmsConverter.Parse(wsBmsPath);
+        var wsPpp = BmsConverter.Convert(wsChart, null, new[] { "11" }, null);
+        if (Math.Abs(wsChart.Bpm - 130) > 1e-9 || wsPpp["bpms"]!.AsObject().Count != 0 || wsPpp["notes"]!.AsArray().Count != 1)
+        {
+            Console.WriteLine($"   [FAIL BmsWhitespaceRange] bpm={wsChart.Bpm} bpms={wsPpp["bpms"]!.AsObject().Count} notes={wsPpp["notes"]!.AsArray().Count}");
+            failed++;
+        }
         return failed;
     }
 
@@ -489,7 +505,7 @@ internal static class PureLogicTests
         var first = JsonMapFile.LoadWithRecovery(path, warnings.Add, out var r0, minValue: 1);
         if (first.Count != 0 || r0 != JsonMapFile.LoadResult.Ok || warnings.Count != 0) Fail($"없는 파일: count={first.Count}, result={r0}, 경고 {warnings.Count}");
 
-        JsonMapFile.Write(path, new Dictionary<string, int> { ["a"] = 1, ["zero"] = 0 }, warnings.Add);
+        JsonMapFile.Write(path, new Dictionary<string, int> { ["a"] = 1, ["zero"] = 0, ["   "] = 5 }, warnings.Add);
         JsonMapFile.Write(path, new Dictionary<string, int> { ["a"] = 2, ["b"] = 3 }, warnings.Add);
         if (!File.Exists(path + ".bak")) Fail("두 번째 저장에서 .bak이 생기지 않음");
         var loaded = JsonMapFile.LoadWithRecovery(path, warnings.Add, out var r1, minValue: 1);

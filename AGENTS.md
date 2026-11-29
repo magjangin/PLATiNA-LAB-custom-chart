@@ -20,7 +20,7 @@
 - **오프라인 인터롭 하네스:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\interop-harness` (`dotnet run -c Release`, 종료 코드 0 = 통과)
 - **후킹 명세서:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\hooks.md`
 - **차트(PPP JSON) 형식 & 커스텀 차트 사용법:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\chart_format.md`
-- **업데이트 내성 감사 & 감사 이력(1~29차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
+- **업데이트 내성 감사 & 감사 이력(1~30차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
 
 ---
 
@@ -109,6 +109,7 @@
 ---
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 30차(v1.5.1) 인게임 확인: `CategoryCacheFactory.CreateAll` `custom` 카테고리 정상 표시, `PatternPlayer.DetermineRunning` 차트 길이(`ReadDurationDirect`) 보류 정상 동작, `JudgmentBarSide`(`Left`/`Right`/`Center`) 위치 반영, 채널 공백 포함 BMS 정상 플레이.
 - 29차(v1.5.0) 인게임 확인: `OfflineMode=1`에서 `LoginProcedure.LoginAndLoadProfile` 5개 필드 개별 설정·`LoginSurface.LoginSteam` 정상 동작, `#WAV` 따옴표 포함 BMS 및 중복 난이도 `info.txt` 처리, `#RGB`/`#RGBA` 키뷰어 색상 설정, `KeyLabel` 캐시 정상 표시.
 - 28차(v1.4.9) 인게임 확인: `OfflineMode=1`에서 `LoginProcedure.LoginAndLoadProfile`·`TitleDirector.LoadPrologueScene` 정상 동작, 커스텀 곡 판정 핫패스(`ResolveSongIdFromPtr`) 및 `AddressableKeyRedirect` 정상 동작, 템플릿 차트(`MakeFirstNoteChart`) 최소 길이 및 `PlayOverlay` 대기 프레임 표시 정상 여부.
 - 27차(v1.4.8) 인게임 확인: `OfflineMode=1`에서 `UserSurface.GetUserProfile`·`RewardManager.Load` 정상 동작, 씬 전환 커튼 스로틀(`DismissAllCurtains`) 및 오류 팝업 스로틀(`WarnThrottled`) 첫 호출부터 정상 동작, 기존 곡 차트 오버라이드(`CustomCharts.Sanitize`) 및 BMS 변속/템플릿(`ReadDouble`) 정상 동작.

@@ -330,6 +330,8 @@ internal static class PatternPlayer_DetermineRunning_HoldEnd_Patch
         return true;
     }
 
+    private const string ReadDurationHook = "PatternPlayer.ReadDurationDirect";
+
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("PatternPlayer.DetermineRunning")]
     private static HoldState CreateState(Il2CppPlatinaLab.Main.InGame.PatternPlayer player, IntPtr ptr)
     {
@@ -338,11 +340,24 @@ internal static class PatternPlayer_DetermineRunning_HoldEnd_Patch
         if (!CustomSongs.IsCustom(pattern)) return new HoldState(ptr, false, 0);
         var data = player._patternData;
         if (data == null) return null;
-        int duration = data.DurationMicroSec;
+        int duration = ReadDurationMicroSec(data);
         long endAt = (long)duration - EndMarginMicroSec;
         Core.Log.Msg($"[CustomSongs] 클리어 연출 보류: {endAt / 1_000_000.0:F1}s까지 (차트 길이 {duration / 1_000_000.0:F1}s)");
         return new HoldState(ptr, true, endAt);
     }
+
+    private static int ReadDurationMicroSec(Il2CppPlatinaLab.Main.InGame.Pattern.PatternData data)
+    {
+        if (!HookGuard.IsDisabled(ReadDurationHook))
+        {
+            try { return ReadDurationDirect(data); }
+            catch (Exception e) { HookGuard.Fail(ReadDurationHook, e); }
+        }
+        return UpdateResilience.SafeGetFieldOrProperty(data, "DurationMicroSec", 0);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(ReadDurationHook)]
+    private static int ReadDurationDirect(Il2CppPlatinaLab.Main.InGame.Pattern.PatternData data) => data.DurationMicroSec;
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("PatternPlayer.DetermineRunning")]
     private static void ClearFlag(Il2CppPlatinaLab.Main.InGame.PatternPlayer player) => player._isLastNoteProcessingTriggered = false;
@@ -366,6 +381,8 @@ internal static class CategoryCacheFactory_CreateAll_Patch
         }
     }
 
+    private const string ReadCategoryKeyHook = "CategoryCacheFactory.ReadSongCategoryKey";
+
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("CategoryCacheFactory.CreateAll")]
     private static void AddCategory(Il2CppSystem.Collections.Generic.List<AbstractPreFilteredCache> list)
     {
@@ -376,7 +393,20 @@ internal static class CategoryCacheFactory_CreateAll_Patch
         Core.Log.Msg($"[CustomSongs] 카테고리 '{CustomSongs.CategoryTag}' 추가 (총 {list.Count}개)");
         var keys = new List<string>();
         foreach (var c in list)
-            if (c != null) keys.Add($"{c.Key}({c.GetType().Name}:{c.SongCategoryKey})");
+            if (c != null) keys.Add($"{c.Key}({c.GetType().Name}:{ReadSongCategoryKey(c)})");
         Core.Log.Msg($"[CustomSongs] 카테고리 목록: {string.Join(", ", keys)}");
     }
+
+    private static string ReadSongCategoryKey(AbstractPreFilteredCache cache)
+    {
+        if (!HookGuard.IsDisabled(ReadCategoryKeyHook))
+        {
+            try { return ReadSongCategoryKeyDirect(cache); }
+            catch (Exception e) { HookGuard.Fail(ReadCategoryKeyHook, e); }
+        }
+        return UpdateResilience.SafeGetFieldOrProperty<string>(cache, "SongCategoryKey", "?");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(ReadCategoryKeyHook)]
+    private static string ReadSongCategoryKeyDirect(AbstractPreFilteredCache cache) => cache.SongCategoryKey;
 }
