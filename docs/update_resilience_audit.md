@@ -720,6 +720,20 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 30차 항목.
 
+## 31차 (2026-11-29): BMS 빈 슬롯 무할당 파싱·BGA/점수 리플렉션 폴백·미디어 필터 → v1.5.2
+
+대상: 전수 파일 감사(`mod/` 29개, `tools/` 6개, 문서 7개). `BmsConverter` 빈 슬롯 무할당/`#WAV`/`#BPM` 키 정제, `CustomSongs.PrepareChart` `baseSound`·최소 길이 방어, `MediaDuration.Cached` 공통 필터, `EncodingHelper` 빈 파일 단락, `PlayOverlay` 틱 루프, `CustomMedia` BGA/`OfflineSession` 점수 리플렉션 폴백.
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[PureLogic]` 신규 192분할 BMS·빈 파일 인코딩 테스트 포함, `[Guarded]` 98·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Reflect]` 49·`[GuardKey]` IsDisabled 88 / Fail 81 / Guarded 91·`[Fingerprint]` 전 항목 실패 0). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C31-1 | `CustomMedia` `BGAPlayer`·`OfflineSession` `FinalScore` (업데이트 내성) | `bga._videoPlayer` 및 `request.Score`/`FinalScore` 직접 접근 실패 시 리플렉션 폴백 부재 | `BGAPlayer.GetVideoPlayerDirect`, `OfflineSession.ReadFinalScoreDirect`로 분리 + `UpdateResilience` 리플렉션 폴백 추가 |
+| C31-2 | `BmsConverter.Parse`·`EncodingHelper`·`PlayOverlay` (성능·할당 제거) | BMS 파싱 시 수만 개 `"00"` 빈 슬롯마다 `Substring`+`ToUpperInvariant` 할당; 빈 파일도 `MemoryStream` 생성; 비활성 틱 슬롯 선조회 | `IsAllZero(ReadOnlySpan<char>)` 선검사로 `"00"` 할당 0화; 빈 파일 즉시 반환; `i >= activeCount` 먼저 분기 |
+| C31-3 | `CustomSongs.PrepareChart`·`MediaDuration.Cached`·`BmsConverter` (데이터 방어) | `baseRoot["bgms"][0]`만 확인 및 `endPosition <= 0` 방어 부재; `Cached` 비정상 길이 저장 가능; `#WAV`/`#BPM` 빈 키 가능성 | 유효 `sound` 순회 탐색·최소 `endPosition = 10`; `Cached` `<= 0`/`NaN`/`Infinity` 차단; 키 트림·빈 키 방어 |
+| C31-4 | 하네스·문서 (`PureLogicTests`, `PROGRESS`, `AGENTS`, `chart_format`) | 192분할 대량 `"00"` 슬롯·빈 파일 인코딩 회귀 테스트와 31차 통계 반영 필요 | `PureLogicTests` 회귀 케이스 추가 및 전 문서 v1.5.2·최신 하네스 수치 동기화 |
+
+확인 항목 (인게임): AGENTS.md §7의 31차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
