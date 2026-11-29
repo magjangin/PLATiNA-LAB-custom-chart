@@ -530,11 +530,13 @@ internal static class BGAPlayer_SetClip_Patch
         }
     }
 
+    private const string VideoPlayerHook = "BGAPlayer.GetVideoPlayerDirect";
+
     // _videoPlayer 등 게임 필드 접근 격리 (일반 곡의 BGA 설정도 이 훅을 지나간다)
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("BGAPlayer.SetClip")]
     private static void Apply(BGAPlayer bga, bool isLooping, string path)
     {
-        var player = bga._videoPlayer;
+        var player = GetVideoPlayer(bga);
         if (player == null || player.WasCollected) return;
         player.source = UnityEngine.Video.VideoSource.Url;
         CustomMedia.SetUrl(player, Path.GetFullPath(path));
@@ -543,4 +545,17 @@ internal static class BGAPlayer_SetClip_Patch
         player.Prepare();
         Core.Log.Msg($"[CustomMedia] BGA <- {path}");
     }
+
+    private static UnityEngine.Video.VideoPlayer GetVideoPlayer(BGAPlayer bga)
+    {
+        if (!HookGuard.IsDisabled(VideoPlayerHook))
+        {
+            try { return GetVideoPlayerDirect(bga); }
+            catch (Exception e) { HookGuard.Fail(VideoPlayerHook, e); }
+        }
+        return UpdateResilience.SafeGetFieldOrProperty<UnityEngine.Video.VideoPlayer>(bga, "videoPlayer");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(VideoPlayerHook)]
+    private static UnityEngine.Video.VideoPlayer GetVideoPlayerDirect(BGAPlayer bga) => bga._videoPlayer;
 }

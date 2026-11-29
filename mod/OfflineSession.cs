@@ -162,8 +162,23 @@ internal static class InGameSurface_SendGameEnd_Patch
     private static UniTask<SurfaceResult<FreeModePlayRecordV2>> NetworkError() =>
         new(SurfaceResult<FreeModePlayRecordV2>.NetworkError());
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("OfflineSession.FinalScore")]
-    private static int FinalScore(GameEndResult request) => Math.Max(request?.Score ?? 0, request?.FinalScore ?? 0);
+    private const string FinalScoreDirectHook = "OfflineSession.ReadFinalScoreDirect";
+
+    private static int FinalScore(GameEndResult request)
+    {
+        if (request is null) return 0;
+        if (!HookGuard.IsDisabled(FinalScoreDirectHook))
+        {
+            try { return ReadFinalScoreDirect(request); }
+            catch (Exception e) { HookGuard.Fail(FinalScoreDirectHook, e); }
+        }
+        return Math.Max(
+            UpdateResilience.SafeGetFieldOrProperty(request, "Score", 0),
+            UpdateResilience.SafeGetFieldOrProperty(request, "FinalScore", 0));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(FinalScoreDirectHook)]
+    private static int ReadFinalScoreDirect(GameEndResult request) => Math.Max(request.Score, request.FinalScore);
 
     /// <summary>
     /// 서버 응답 없이 결과 화면에 넘길 레코드를 만든다.

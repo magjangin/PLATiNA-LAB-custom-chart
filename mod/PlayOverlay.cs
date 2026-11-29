@@ -492,12 +492,12 @@ internal static class PlayOverlay
         s_ticksPlacedVersion = s_historyVersion;
         for (int i = 0; i < s_ticks.Count; i++)
         {
-            var tick = s_ticks[i];
             if (i >= activeCount)
             {
-                if (s_tickEnabled[i]) { tick.enabled = false; s_tickEnabled[i] = false; }
+                if (s_tickEnabled[i]) { s_ticks[i].enabled = false; s_tickEnabled[i] = false; }
                 continue;
             }
+            var tick = s_ticks[i];
             // 최근 틱 우선 표시 (오래된 틱은 자동 가려짐)
             var t = s_history[s_history.Count - activeCount + i];
             if (placeTicks)
