@@ -27,7 +27,7 @@ internal static class CurtainBypassManager
     /// 잔류 커튼은 씬 전환 직후에만 생기므로, 곡 변경으로 인한 정리는 마지막 정리 후 1초 안이면 건너뛴다.
     /// </summary>
     private const long ThrottleMs = 1_000;
-    private static long s_lastScanTick = long.MinValue / 2;
+    private static long s_lastScanTick;
 
     /// <summary>
     /// 마지막 전체 정리에서 잔류 커튼이 하나도 없었으면 true (20차). 곡 변경(SetSong) 경로는 이때 스캔하지 않는다 —
@@ -43,7 +43,7 @@ internal static class CurtainBypassManager
         if (!Offline.Enabled || HookGuard.IsDisabled(Hook)) return;
         long now = Environment.TickCount64;
         long last = Interlocked.Read(ref s_lastScanTick);
-        if (throttled && (s_sceneClean || now - last < ThrottleMs)) return;
+        if (throttled && (s_sceneClean || (last > 0 && now - last < ThrottleMs))) return;
         Interlocked.Exchange(ref s_lastScanTick, now);
         try
         {

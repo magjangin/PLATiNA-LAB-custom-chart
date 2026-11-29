@@ -5,6 +5,24 @@
 
 ## [Unreleased]
 
+## [1.4.8] - 2026-11-29
+
+### 수정 (버그 및 안정성)
+- `CurtainBypassManager.DismissAllCurtains`, `Offline.ShouldBlockQuit`, `Offline.WarnThrottled`에 남아 있던 음수 초기값(`long.MinValue / 2`) 기반 시간 차이 계산을 `0` 초기값과 미초기화 명시 분리(`last > 0 && ...`)로 통일하여, 64비트 부호 있는 정수 산술 언더플로/오버플로 패턴을 전수 제거했다.
+- `BmsConverter.TryDouble`과 `PositionAfterSeconds`에서 `NaN`·`Infinity` 및 음수 변속 위치 키(`-1`, `NaN`, `Infinity`)를 원천 차단하고, `#LNOBJ` 비교를 대소문자 무시(`StringComparison.OrdinalIgnoreCase`)로 보강했다.
+
+### 변경 (업데이트 내성)
+- `SteamBypassPatches`의 `UserSurface.GetUserProfile`(`Nickname`·`PlayerCode`)과 `RewardManager.Load`(`_newRewardMap`) 직접 접근을 `[Guarded]` 메서드로 분리하고 `UpdateResilience` 리플렉션 폴백을 추가해, 게임 업데이트로 프로퍼티 세터나 백킹 필드 형태가 바뀌어도 오프라인 모드가 유지되도록 보강했다 (하네스 `[Reflect]` 35 → 39개 호출부로 확대).
+
+### 성능
+- `BmsConverter.ReadDouble`에서 모든 숫자 노드에 `ToJsonString()` 문자열을 할당하던 경로를 `TryGetValue<double/int/long>` 무할당 우선 경로로 개선했다.
+- `CustomCharts.Sanitize`에서 금지 문자가 없는 정상 파일명 키에 대해 `StringBuilder` 할당 없이 원본 문자열을 바로 반환하도록 단락했다.
+- `CustomSongs.IsCustomSong`에 등록 곡 수 0건 빠른 단락을 일관화하고, `PlayOverlay.ShapeSprite` 캐시 상한을 64 → 128로 상향해 고배율/다형상 전환 시 불필요한 스프라이트 일괄 파괴를 완화했다.
+
+### 문서 및 검증
+- 하네스 `PureLogicTests`에 `ReadDouble`(`double`/`int`/`long`/`NaN`/`Infinity`) 및 `PositionAfterSeconds` 비정상 변속 키 방어 테스트를 추가했다.
+- `PROGRESS.md`, `AGENTS.md`, `docs/update_resilience_audit.md`, `docs/chart_format.md`를 27차 감사(v1.4.8) 및 최신 하네스 수치 기준으로 동기화했다.
+
 ## [1.4.7] - 2026-11-29
 
 ### 수정 (버그 및 안정성)

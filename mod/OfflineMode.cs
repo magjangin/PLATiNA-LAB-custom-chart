@@ -45,7 +45,7 @@ internal static class Offline
     //  - 로그인 완료 전(부팅 중) 또는 우회한 오류 직후 15초 안 → 게임이 오류로 끄려는 것으로 보고 막는다.
     //  - 그 밖 → 사용자의 종료로 보고 허용한다.
     private const long QuitBlockWindowMs = 15_000;
-    private static long s_lastBlockedErrorTick = long.MinValue / 2;
+    private static long s_lastBlockedErrorTick;
     private static volatile bool s_bootCompleted;
     private static long s_initTick;
 
@@ -81,11 +81,11 @@ internal static class Offline
     {
         const long WindowMs = 10_000;
         // 람다 GetOrAdd는 Il2Cppmscorlib 참조 환경에서 CS0656(NullableAttribute)을 낸다 → TryGetValue + GetOrAdd(값)
-        if (!s_warnState.TryGetValue(key, out var st)) st = s_warnState.GetOrAdd(key, new long[] { long.MinValue / 2, 0 });
+        if (!s_warnState.TryGetValue(key, out var st)) st = s_warnState.GetOrAdd(key, new long[] { 0, 0 });
         long now = Environment.TickCount64;
         lock (st)
         {
-            if (now - st[0] < WindowMs) { st[1]++; return; }
+            if (st[0] > 0 && now - st[0] < WindowMs) { st[1]++; return; }
             long skipped = st[1];
             st[0] = now;
             st[1] = 0;
@@ -103,8 +103,12 @@ internal static class Offline
             s_bootCompleted = true;
             Core.Log.Warning($"[Offline] 로그인 완료 신호 없이 {BootTimeoutMs / 1000}초가 지나 부팅 완료로 간주합니다 (로그인 우회 훅이 꺼졌는지 [HookGuard]/[SafePatcher] 로그 확인).");
         }
-        long since = Environment.TickCount64 - Interlocked.Read(ref s_lastBlockedErrorTick);
-        if (since < QuitBlockWindowMs) { reason = $"서버 오류 우회 {since / 1000}초 후"; return true; }
+        long lastErr = Interlocked.Read(ref s_lastBlockedErrorTick);
+        if (lastErr > 0)
+        {
+            long since = Environment.TickCount64 - lastErr;
+            if (since < QuitBlockWindowMs) { reason = $"서버 오류 우회 {since / 1000}초 후"; return true; }
+        }
         return false;
     }
 }
