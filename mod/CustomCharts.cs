@@ -98,7 +98,7 @@ internal static class CustomCharts
     {
         long now = Environment.TickCount64;
         long last = Volatile.Read(ref s_customFilesCheckedAt);
-        if (now - last < CustomFilesCacheTtlMs)
+        if (last != long.MinValue && now - last < CustomFilesCacheTtlMs)
             return s_hasCustomFiles;
         bool has;
         try { has = Directory.Exists(CustomDir) && Directory.EnumerateFiles(CustomDir, "*.json").Any(); }

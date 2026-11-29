@@ -196,7 +196,7 @@ dotnet build mod\PLATiNALAB.Mod.csproj -c Release
 
 ## 게임이 업데이트됐을 때
 
-모드는 특정 게임 빌드(Build ID `25981392`, `GameAssembly.dll` 96,829,440바이트)에서 검증했습니다. 업데이트 후에는 시작할 때 `MelonLoader\Latest.log`의 `[Health]` 줄이 상태를 알려 줍니다.
+모드는 특정 게임 빌드(Build ID `26909943`, `GameAssembly.dll` 107,589,120바이트)에서 검증했습니다. 업데이트 후에는 시작할 때 `MelonLoader\Latest.log`의 `[Health]` 줄이 상태를 알려 줍니다.
 
 - `게임 빌드 ...와 다릅니다` / `GameAssembly.dll ...바이트와 다릅니다`: 게임이 바뀐 것입니다. 모드를 다시 빌드하세요(이름·시그니처 변경은 대부분 컴파일 오류로 드러납니다).
 - `필수 패치 누락` 또는 `[HookGuard] ... 훅을 끕니다`: 해당 기능(또는 커스텀 곡 주입)이 자동으로 꺼지고 게임 원본 동작은 유지됩니다. 일반 곡 플레이는 영향이 없도록 설계했습니다.

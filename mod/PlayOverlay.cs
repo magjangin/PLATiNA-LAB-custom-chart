@@ -119,6 +119,13 @@ internal static class PlayOverlay
         s_keyLayoutValid = false;
         s_labelVersion = -1;
         s_ticksPlacedVersion = -1;
+        // s_labelShown만 false로 내리면 UpdateJudgmentBar의 else if (s_labelShown) 분기를 못 타서
+        // 이전 곡의 마지막 판정 텍스트가 새 곡 첫 노트 전까지 화면에 남는다 → 실제 enabled도 함께 끈다 (26차)
+        if (s_built && s_labelShown)
+        {
+            if (s_label is not null && !s_label.WasCollected) s_label.enabled = false;
+            if (s_labelShadow is not null && !s_labelShadow.WasCollected) s_labelShadow.enabled = false;
+        }
         s_labelShown = false;
     }
 
