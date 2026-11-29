@@ -114,7 +114,7 @@ internal static class MediaDuration
             if (rate == 0) return null;
             // 첫 페이지의 비트스트림 일련번호. 끝부분 역탐색에서 오디오 데이터 속 우연한 "OggS" 바이트나
             // 다른 논리 스트림의 페이지를 마지막 페이지로 오인하지 않도록 같은 일련번호만 받는다.
-            uint? serial = headSize >= 27 && headBuf.AsSpan(0, 4).SequenceEqual("OggS"u8)
+            uint? serial = headSize >= 27 && headBuf[4] == 0 && headBuf.AsSpan(0, 4).SequenceEqual("OggS"u8)
                 ? BinaryPrimitives.ReadUInt32LittleEndian(headBuf.AsSpan(14))
                 : null;
 
@@ -198,7 +198,7 @@ internal static class MediaDuration
                 headerSize = 16;
             }
             else if (size == 0) size = to - pos;
-            if (size < headerSize || size > to - pos) return null;
+            if (size < headerSize || size <= 0 || size > to - pos) return null;
             if (header.AsSpan(4, 4).SequenceEqual(type)) return (pos + headerSize, pos + size);
             pos += size;
         }

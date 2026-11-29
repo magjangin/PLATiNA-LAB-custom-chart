@@ -277,6 +277,8 @@ internal static class CustomSongs
     private static Dictionary<string, CustomChart> s_byKey = new();
     private static CustomSong[] s_songsByIdLengthDesc = Array.Empty<CustomSong>();
 
+    public static bool HasSongs => s_byId.Count > 0;
+
     /// <summary>
     /// 등록된 커스텀 곡 ID인지. 접두사(hwa_)만 보면 공식 곡 ID가 우연히 hwa_로 시작할 때 커스텀으로 오인해
     /// 잠금·보유 판정이 바뀌므로, 실제로 Scan에 등록된 ID인지까지 확인한다.
@@ -343,8 +345,8 @@ internal static class CustomSongs
                 {
                     // 접두사가 안 맞는 대부분의 곡은 여기서 할당 없이 끝난다. 접두사가 맞을 때만 등록 여부를 확인한다.
                     if (!NativeStrings.StartsWith(idPtr, IdPrefix)) return false;
-                    // 커스텀 곡은 판정 게터마다 여기까지 온다 → 게터(il2cpp_runtime_invoke + 문자열 할당) 대신 포인터 캐시 (21차)
-                    return IsCustomId(ReadSongIdCached(song));
+                    // 이미 읽은 idPtr을 그대로 넘겨 TryReadPointer(il2cpp_object_get_class) 중복 호출을 피한다 (28차)
+                    return IsCustomId(ResolveSongIdFromPtr(idPtr));
                 }
                 // 접두사 판정만 비교하면 일반 곡(모두 false)으로는 잘못된 오프셋을 못 잡는다 → 문자열 전체를 비교
                 var managed = ReadSongId(song);
@@ -376,6 +378,16 @@ internal static class CustomSongs
     // 판정 게터는 곡마다 여러 번(로딩 스레드 포함) 불린다 → lock 없이 읽는 ConcurrentDictionary (21차, 예전엔 조회마다 lock 2회)
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<IntPtr, string> s_idByNativeString = new();
 
+    private static string ResolveSongIdFromPtr(IntPtr idPtr)
+    {
+        if (idPtr == IntPtr.Zero) return null;
+        if (s_idByNativeString.TryGetValue(idPtr, out var cached) && NativeStrings.EqualsManaged(idPtr, cached)) return cached;
+        var id = Il2CppInterop.Runtime.IL2CPP.Il2CppStringToManaged(idPtr);
+        if (s_idByNativeString.Count >= 8192) s_idByNativeString.Clear(); // 카탈로그 재생성이 반복돼도 무한히 자라지 않게
+        s_idByNativeString[idPtr] = id;
+        return id;
+    }
+
     /// <summary>
     /// 공식 곡 소유 기록(SongOwnership)용 곡 ID 읽기. 선곡 화면은 곡마다 판정 게터를 여러 번 부르므로
     /// 게터(il2cpp_runtime_invoke + 문자열 할당) 대신 백킹 필드의 IL2CPP 문자열 포인터로 캐시한다.
@@ -394,12 +406,7 @@ internal static class CustomSongs
                 s_songIdField.ReportCheck(NativeStrings.EqualsManaged(idPtr, managed), $"'{managed}'");
                 return managed;
             }
-            if (idPtr == IntPtr.Zero) return null;
-            if (s_idByNativeString.TryGetValue(idPtr, out var cached) && NativeStrings.EqualsManaged(idPtr, cached)) return cached;
-            var id = Il2CppInterop.Runtime.IL2CPP.Il2CppStringToManaged(idPtr);
-            if (s_idByNativeString.Count >= 8192) s_idByNativeString.Clear(); // 카탈로그 재생성이 반복돼도 무한히 자라지 않게
-            s_idByNativeString[idPtr] = id;
-            return id;
+            return ResolveSongIdFromPtr(idPtr);
         }
         catch (Exception e)
         {
@@ -801,17 +808,22 @@ internal static class CustomSongs
         if (original == null || original.Length == 0 || JsonNode.Parse(original) is not JsonObject root)
             return original ?? Array.Empty<byte>();
         var kept = new JsonArray();
+        double firstPos = double.MaxValue;
         if (root["notes"] is JsonArray notes)
         {
             JsonNode first = null;
-            double firstPos = double.MaxValue;
             foreach (var n in notes)
             {
                 double pos = BmsConverter.ReadDouble(n?["startPosition"], double.NaN);
-                if (double.IsNaN(pos)) continue;
+                if (double.IsNaN(pos) || double.IsInfinity(pos) || pos < 0) continue;
                 if (first == null || pos < firstPos) { first = n; firstPos = pos; }
             }
-            if (first != null) kept.Add(JsonNode.Parse(first.ToJsonString()));
+            if (first != null)
+            {
+                kept.Add(JsonNode.Parse(first.ToJsonString()));
+                double endPos = BmsConverter.ReadDouble(root["endPosition"], 0);
+                if (endPos < firstPos + 2) root["endPosition"] = Math.Ceiling(firstPos) + 2;
+            }
         }
         root["notes"] = kept;
         // 기반 곡의 HideUI/ShowUI 같은 연출 이벤트는 커스텀 곡에 맞지 않으므로 제거

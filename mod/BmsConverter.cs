@@ -229,6 +229,8 @@ internal static class BmsConverter
         if (headerOnly) return chart;
 
         int width = chart.Wav.Count > 0 ? Math.Max(2, chart.Wav.Keys.Max(k => k.Length)) : 2;
+        if (chart.LnObj != null && chart.LnObj.Length > width)
+            chart.LnObj = chart.LnObj[..width];
         int objectIndex = 0;
         foreach (var (measure, channel, data) in dataLines)
         {
@@ -337,7 +339,15 @@ internal static class BmsConverter
                 if (lastShort.Remove(channel, out var idx))
                 {
                     var prev = notes[idx];
-                    if (pos > prev.start) notes[idx] = (prev.start, pos, prev.key);
+                    if (pos > prev.start)
+                    {
+                        notes[idx] = (prev.start, pos, prev.key);
+                        if (openHold.TryGetValue(channel, out var held) && held.pos >= prev.start && held.pos <= pos)
+                        {
+                            openHold.Remove(channel);
+                            unpaired++;
+                        }
+                    }
                     else unpaired++;
                 }
                 continue;

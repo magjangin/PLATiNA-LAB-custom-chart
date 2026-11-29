@@ -247,6 +247,20 @@ internal static class PureLogicTests
             Console.WriteLine($"   [FAIL BmsExtHoldName] hold_start/hold-end 롱노트 인식 실패: count={extNotes.Count}");
             failed++;
         }
+
+        // 28차: #LNOBJ 소문자/여분 길이 정규화 + 대문자 채널 데이터 매칭
+        var lnObjCasePath = Path.Combine(tmp, "lnobj_case.bms");
+        File.WriteAllText(lnObjCasePath, string.Join('\n',
+            "#BPM 120",
+            "#LNOBJ 0a0",
+            "#WAV01 ShortNote.wav",
+            "#00111:010A"));
+        var lnObjNotes = BmsConverter.Convert(BmsConverter.Parse(lnObjCasePath), null, new[] { "11" }, null)["notes"]!.AsArray();
+        if (lnObjNotes.Count != 1 || lnObjNotes[0]!["endPosition"] == null)
+        {
+            Console.WriteLine($"   [FAIL BmsLnObjCase] #LNOBJ 정규화 롱노트 변환 실패: count={lnObjNotes.Count}");
+            failed++;
+        }
         return failed;
     }
 
@@ -419,12 +433,24 @@ internal static class PureLogicTests
             failed++;
         }
 
-        // 3) 손상된/빈 파일은 예외 없이 null 반환
+        // 3) 손상된/빈 파일 및 비표준 버전 OggS 헤더는 안전하게 처리
         var badPath = Path.Combine(tmp, "corrupt.bin");
         File.WriteAllBytes(badPath, new byte[] { 0, 1, 2, 3, 4 });
         if (MediaDuration.Ogg(badPath) != null || MediaDuration.Mp4(badPath) != null)
         {
             Console.WriteLine("   [FAIL MediaDuration] 손상된 파일에서 null이 아닌 값 반환");
+            failed++;
+        }
+
+        // 첫 페이지 버전 바이트가 0이 아니면 serial 추출을 생략해도 유효 마지막 페이지로 정상 계산
+        var oggBadVerPath = Path.Combine(tmp, "test_badver_head.ogg");
+        var oggBadVer = (byte[])ogg.Clone();
+        oggBadVer[4] = 99;
+        File.WriteAllBytes(oggBadVerPath, oggBadVer);
+        var badVerSec = MediaDuration.Ogg(oggBadVerPath);
+        if (badVerSec == null || Math.Abs(badVerSec.Value - 2.0) > 0.001)
+        {
+            Console.WriteLine($"   [FAIL MediaDuration.Ogg] 비표준 첫 페이지 버전 방어 실패: {badVerSec}");
             failed++;
         }
 
