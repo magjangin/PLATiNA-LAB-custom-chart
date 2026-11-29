@@ -656,6 +656,22 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 26차 항목.
 
+## 27차 (2026-11-29): 음수 초기 타임스탬프 전수 정리·BMS 숫자 무할당·오프라인 리플렉션 폴백 강화 → v1.4.8
+
+대상: 전수 파일 감사(`mod/` 29개, `tools/` 6개, 문서 7개). 시간 측정 스로틀(`CurtainBypassPatches`, `OfflineMode`), `BmsConverter` 숫자 파싱·무할당화·`#LNOBJ` 비교, `CustomCharts.Sanitize` 문자열 할당 제거, `SteamBypassPatches` 오프라인 프로필/보상 맵 업데이트 내성, `CustomSongs`·`PlayOverlay` 방어/캐시.
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[PureLogic]` 신규 `ReadDouble`/`PositionAfterSeconds` 방어 테스트 포함, `[Guarded]` 88·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Reflect]` 39·`[GuardKey]` IsDisabled 76 / Fail 69 / Guarded 80·`[Fingerprint]` 전 항목 실패 0). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C27-1 | `CurtainBypassPatches`, `OfflineMode` (타이머 초기값) | `s_lastScanTick`·`s_lastBlockedErrorTick`·`WarnThrottled`에 `long.MinValue / 2` 음수 초기값이 남아 산술 차이 패턴이 부호 있는 정수 오버플로/언더플로에 취약 | 초기값을 `0`으로 통일하고 `last > 0 && now - last < ...`로 미초기화 상태를 명시 분리 |
+| C27-2 | `BmsConverter` `TryDouble`·`PositionAfterSeconds`·`Convert` (데이터 내성) | `TryDouble`이 `NaN`/`Infinity`를 자체 걸러내지 않고, `PositionAfterSeconds`가 음수/`NaN` 키를 허용하며, `#LNOBJ` 비교가 대소문자 일치(`==`)에만 의존 | `TryDouble`에 `NaN`/`Infinity` 차단 추가, `PositionAfterSeconds`에 `p >= 0` 필터링, `#LNOBJ` 비교에 `OrdinalIgnoreCase` 적용 |
+| C27-3 | `BmsConverter.ReadDouble`·`CustomCharts.Sanitize` (병목·할당 제거) | `ReadDouble`이 모든 숫자 노드에 `ToJsonString()`을 할당하고, `Sanitize`가 정상 키에도 매번 `StringBuilder`를 생성 | `TryGetValue<double/int/long>` 무할당 우선 경로 및 `IndexOfAny` 정상 키 무할당 단락 추가 |
+| C27-4 | `SteamBypassPatches` (`UserSurface.GetUserProfile`·`RewardManager.Load`) (업데이트 내성) | `UserProfile.Nickname`/`PlayerCode`와 `RewardManager._newRewardMap`을 직접 대입만으로 처리해 업데이트 시 폴백 경로가 없음 | `[Guarded]` 직접 경로 + `UpdateResilience` 리플렉션 폴백으로 분리하여 하네스 `[Reflect]` 검증에 편입 |
+| C27-5 | `CustomSongs.IsCustomSong`·`PlayOverlay.ShapeSprite` (단락·캐시) | 등록 곡 0개일 때 `IsCustomSong` 단락 보강 및 `ShapeSprite` 캐시 한도(64) 초과 시 일괄 파괴 빈도 완화 | `s_byId.Count == 0` 단락 추가, `s_shapeSprites` 상한을 128로 상향 |
+| C27-6 | 하네스·문서 (`PureLogicTests`, `PROGRESS`, `AGENTS`, `chart_format`) | `ReadDouble` 신규 경로와 `PositionAfterSeconds` 비정상 키 방어 회귀 테스트 및 27차 통계/문서 최신화 필요 | `PureLogicTests` 회귀 케이스 추가 및 전 문서 v1.4.8·최신 하네스 수치 동기화 |
+
+확인 항목 (인게임): AGENTS.md §7의 27차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

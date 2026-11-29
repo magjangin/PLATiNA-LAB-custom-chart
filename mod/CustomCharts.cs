@@ -156,10 +156,12 @@ internal static class CustomCharts
     }
 
     // Path.GetInvalidFileNameChars()는 호출마다 새 배열을 만든다 → 한 번만 받아 둔다
-    private static readonly HashSet<char> s_invalidFileNameChars = new(Path.GetInvalidFileNameChars());
+    private static readonly char[] s_invalidFileNameCharsArray = Path.GetInvalidFileNameChars();
+    private static readonly HashSet<char> s_invalidFileNameChars = new(s_invalidFileNameCharsArray);
 
     private static string Sanitize(string s)
     {
+        if (string.IsNullOrEmpty(s) || s.IndexOfAny(s_invalidFileNameCharsArray) < 0) return s;
         var sb = new System.Text.StringBuilder(s.Length);
         foreach (var c in s)
             sb.Append(s_invalidFileNameChars.Contains(c) ? '_' : c);

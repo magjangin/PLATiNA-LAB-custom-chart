@@ -253,15 +253,18 @@ internal static class BmsConverter
     private static bool IsRolledBranch(string arg, int roll) => int.TryParse(arg.Trim(), out var branch) && branch == roll;
 
     /// <summary>
-    /// JSON 숫자를 내부 형식(int/double/JsonElement/문자열)과 무관하게 읽는다.
+    /// JSON 숫자를 내부 형식(double/int/long/JsonElement/문자열)과 무관하게 읽는다.
     /// JsonValue.GetValue&lt;double&gt;()는 int로 만든 값(예: ["position"] = 1)에서 InvalidOperationException을 던진다.
+    /// 정상 숫자 노드에서는 ToJsonString() 문자열 할당을 피하는 빠른 경로를 우선 사용한다.
     /// </summary>
     internal static double ReadDouble(JsonNode node, double fallback)
     {
         if (node is not JsonValue v) return fallback;
+        if (v.TryGetValue<double>(out var d)) return !double.IsNaN(d) && !double.IsInfinity(d) ? d : fallback;
+        if (v.TryGetValue<int>(out var i)) return i;
+        if (v.TryGetValue<long>(out var l)) return l;
         var text = v.TryGetValue<string>(out var str) ? str : v.ToJsonString();
-        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && !double.IsNaN(d) && !double.IsInfinity(d)
-            ? d : fallback;
+        return TryDouble(text, out var parsed) ? parsed : fallback;
     }
 
     private static int CompareObjects(BmsObject a, BmsObject b)
@@ -329,7 +332,7 @@ internal static class BmsConverter
                 else openLnType[channel] = (pos, lane);
                 continue;
             }
-            if (bms.LnObj != null && o.Value == bms.LnObj)
+            if (bms.LnObj != null && string.Equals(o.Value, bms.LnObj, StringComparison.OrdinalIgnoreCase))
             {
                 if (lastShort.Remove(channel, out var idx))
                 {
@@ -472,7 +475,7 @@ internal static class BmsConverter
             {
                 // 값의 내부 형식(int/double/JsonElement)과 무관하게 읽는다 (ReadDouble 설명 참고)
                 double b = ReadDouble(kv.Value, 0);
-                if (double.TryParse(kv.Key, NumberStyles.Float, CultureInfo.InvariantCulture, out var p) && b > 0)
+                if (TryDouble(kv.Key, out var p) && p >= 0 && b > 0)
                     changes.Add((p, b));
             }
             changes.Sort((a, c) => a.pos.CompareTo(c.pos));
@@ -539,5 +542,5 @@ internal static class BmsConverter
         string.Equals(System.IO.Path.GetFileName(file), musicFileName, StringComparison.OrdinalIgnoreCase);
 
     private static bool TryDouble(string s, out double v) =>
-        double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v);
+        double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && !double.IsNaN(v) && !double.IsInfinity(v);
 }
