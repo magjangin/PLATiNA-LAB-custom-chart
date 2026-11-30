@@ -90,12 +90,29 @@ internal static class BmsConverter
     /// 예전에는 부분 문자열이라 over의 별칭 "ex"가 "next_hard.bms"에, plus의 "sp"가 "space.bms"에 걸렸다.
     /// 한글·중국어 별칭은 낱말 경계가 없으므로 부분 문자열로 찾는다.
     /// </summary>
+    private static bool HasBmsExtension(string path)
+    {
+        var ext = System.IO.Path.GetExtension(path.AsSpan());
+        foreach (var candidate in Extensions)
+            if (ext.Equals(candidate, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
     public static string FindFor(string folder, string difficulty)
     {
-        var files = Directory.GetFiles(folder)
-            .Where(f => Extensions.Contains(System.IO.Path.GetExtension(f).ToLowerInvariant()))
-            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) return null;
+        List<string> files;
+        try
+        {
+            files = Directory.EnumerateFiles(folder)
+                .Where(HasBmsExtension)
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+        catch
+        {
+            return null;
+        }
 
         foreach (var alias in GetDifficultyAliases(difficulty))
             foreach (var f in files)

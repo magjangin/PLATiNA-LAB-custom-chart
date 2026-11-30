@@ -294,9 +294,9 @@ internal static class PlayOverlay
     /// <summary>TMP 기본 폰트가 없으면 씬에 있는 게임 텍스트의 폰트를 빌린다 (3초 쿨다운으로 프레임 드랍 방지).</summary>
     private static TMP_FontAsset FindFont()
     {
-        if (s_font != null && !s_font.WasCollected) return s_font;
+        if (s_font is not null && !s_font.WasCollected) return s_font;
         s_font = TryGetDefaultFont();
-        if ((s_font == null || s_font.WasCollected) && Time.time >= s_nextFontSearchTime)
+        if ((s_font is null || s_font.WasCollected) && Time.time >= s_nextFontSearchTime)
         {
             s_nextFontSearchTime = Time.time + 3.0f;
             // 1. 언어 설정(LocalizeTMPFont) 컴포넌트의 폰트 우선 탐색 (CJK/중국어 글리프 보장)
@@ -307,12 +307,12 @@ internal static class PlayOverlay
             }
 
             // 2. 일반 텍스트 폰트 폴백 (LocalizeTMPFont가 바뀌어 JIT 실패해도 이 폴백에 도달한다)
-            if ((s_font == null || s_font.WasCollected) && !HookGuard.IsDisabled("PlayOverlay.AnyTMPFont"))
+            if ((s_font is null || s_font.WasCollected) && !HookGuard.IsDisabled("PlayOverlay.AnyTMPFont"))
             {
                 try { s_font = TryFindAnyTmpFont(); }
                 catch (Exception e) { HookGuard.Fail("PlayOverlay.AnyTMPFont", e); }
             }
-            if (s_font == null) WarnOnce("[PlayOverlay] TMP 폰트를 찾지 못함 — 글자가 안 보일 수 있음");
+            if (s_font is null) WarnOnce("[PlayOverlay] TMP 폰트를 찾지 못함 — 글자가 안 보일 수 있음");
         }
         return s_font;
     }
@@ -473,6 +473,7 @@ internal static class PlayOverlay
         bool layoutChanged = !s_barLayoutValid || s_barLayout != layout;
         if (layoutChanged)
         {
+            ClearShapeSpritesIfFull();
             s_barLayout = layout;
             s_barLayoutValid = true;
             s_label.fontSize = 16f * k;
@@ -748,25 +749,28 @@ internal static class PlayOverlay
 
     // ================= 모양 스프라이트 =================
 
+    private static void ClearShapeSpritesIfFull()
+    {
+        if (s_shapeSprites.Count <= 128) return;
+        s_barLayoutValid = false;
+        foreach (var kvp in s_shapeSprites)
+        {
+            if (kvp.Value is not null && !kvp.Value.WasCollected)
+            {
+                if (kvp.Value.texture is not null && !kvp.Value.texture.WasCollected)
+                    UnityEngine.Object.Destroy(kvp.Value.texture);
+                UnityEngine.Object.Destroy(kvp.Value);
+            }
+        }
+        s_shapeSprites.Clear();
+    }
+
     /// <summary>shape: 1 = 알약 캡슐, 2 = 삼각/다이아몬드. 크기별로 캐시.</summary>
     private static Sprite ShapeSprite(int shape, int w, int h)
     {
         if (w < 2 || h < 2) return null;
-        if (s_shapeSprites.TryGetValue((shape, w, h), out var cached) && cached != null) return cached;
-        if (s_shapeSprites.Count > 128)
-        {
-            // 판정바 틀·범위가 쓰던 스프라이트도 파괴되므로 다음 프레임에 다시 설정하게 한다
-            s_barLayoutValid = false;
-            foreach (var kvp in s_shapeSprites)
-            {
-                if (kvp.Value != null)
-                {
-                    if (kvp.Value.texture != null) UnityEngine.Object.Destroy(kvp.Value.texture);
-                    UnityEngine.Object.Destroy(kvp.Value);
-                }
-            }
-            s_shapeSprites.Clear();
-        }
+        if (s_shapeSprites.TryGetValue((shape, w, h), out var cached) && cached is not null && !cached.WasCollected) return cached;
+        ClearShapeSpritesIfFull();
         try
         {
             var tex = new Texture2D(w, h, TextureFormat.ARGB32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };

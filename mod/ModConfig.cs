@@ -44,7 +44,7 @@ internal static class ModConfig
 
     public static string FilePath => Path.Combine(MelonEnvironment.GameRootDirectory, "SaveCustomKey", "config.txt");
 
-    private static long s_lastWriteTicks = long.MinValue;
+    private static (long Ticks, long Length) s_lastStamp = (long.MinValue, -1);
 
     private static readonly HashSet<string> s_warned = new(StringComparer.OrdinalIgnoreCase);
 
@@ -135,8 +135,9 @@ DiagnosticLogs=0
                 File.WriteAllText(path, DefaultText, new System.Text.UTF8Encoding(true));
                 Core.Log.Msg($"[Config] 기본 설정 파일 생성: {path}");
             }
-            long ticks = File.GetLastWriteTimeUtc(path).Ticks;
-            if (ticks == s_lastWriteTicks) return;
+            var fi = new FileInfo(path);
+            var stamp = (fi.LastWriteTimeUtc.Ticks, fi.Length);
+            if (stamp == s_lastStamp) return;
 
             // 먼저 끝까지 읽고 나서 초기화한다. 편집기가 저장하는 중이라 읽기가 실패하면(공유 위반 등) 이전 값을 그대로 둔다.
             // (예전에는 초기화 뒤에 읽어서, 읽기 실패 시 로그는 "이전 값 유지"인데 실제로는 기본값 — 예: AutoPlay가 꺼짐 — 이 됐다)
@@ -151,7 +152,7 @@ DiagnosticLogs=0
                 if (eq <= 0) continue;
                 Apply(line[..eq].Trim(), line[(eq + 1)..].Trim());
             }
-            s_lastWriteTicks = ticks;
+            s_lastStamp = stamp;
             if (DiagnosticLogs && Core.Patcher != null) DiagnosticPatches.Apply(Core.Patcher);
             if (Offline.Initialized && OfflineMode != Offline.Enabled)
                 WarnOnce("offline-restart", $"OfflineMode={(OfflineMode ? 1 : 0)}은(는) 게임을 다시 시작해야 적용됩니다 (지금은 {(Offline.Enabled ? 1 : 0)}).");
