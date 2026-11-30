@@ -20,7 +20,7 @@
 - **오프라인 인터롭 하네스:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\interop-harness` (`dotnet run -c Release`, 종료 코드 0 = 통과)
 - **후킹 명세서:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\hooks.md`
 - **차트(PPP JSON) 형식 & 커스텀 차트 사용법:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\chart_format.md`
-- **업데이트 내성 감사 & 감사 이력(1~35차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
+- **업데이트 내성 감사 & 감사 이력(1~36차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
 
 ---
 
@@ -42,7 +42,7 @@
   - **오프라인 필수 패치 (20차):** `ModHealth.s_offlineRequiredPatches`(스팀 SDK 초기화·로그인·인증 토큰·미로그인 팝업·종료)가 빠지면 `OfflineMode=1`일 때만 `[Health] 오프라인 모드 필수 패치 누락` 오류 로그. 커스텀 곡 주입은 끄지 않는다(오프라인 기동 문제와 무관). 하네스 `[Required]`가 이름을 대조한다.
   - **로그 규칙 (20차):** 오프라인에서는 모든 API 호출이 실패해 우회 훅이 연달아 불린다. 더미 응답 성공 로그는 `Offline.LogOnce`, 오류 팝업 차단 경고는 `Offline.WarnThrottled`(키당 10초)로 남긴다 — 새 오프라인 훅도 이 둘을 쓴다.
   - **공식 곡 보유 판정 (Rationale):** 오프라인에서는 서버 보유 정보가 없어 원본이 KeyNotFound를 던진다. decf3b7은 모든 공식 곡을 무조건 해금해 **미보유 유료 DLC까지 열었다** → 소유자 결정(2026-11-25)으로 제거. 온라인(`OfflineMode=0`)에서 `IsAvailable/IsNotOwned/IsLock` 원본 결과를 Postfix로 `SongOwnership`에 기록하고, 오프라인에서는 기록만 재현(없으면 잠김). 미보유 곡을 여는 기능은 공개 릴리즈에 넣지 않는다.
-  - 곡 ID는 `CustomSongs.ReadSongIdCached`(백킹 필드 IL2CPP 문자열 포인터 캐시 + 내용 재비교, 21차부터 lock 없는 `ConcurrentDictionary`)로 읽는다 — 판정 게터는 곡마다 반복 호출되는 핫패스. `IsCustomSong`의 접두사 일치 경로도 이 캐시를 쓴다(게터 금지).
+  - 곡 ID와 커스텀 여부는 `CustomSongs.TryCheckCustomOrReadId`(백킹 필드 IL2CPP 문자열 포인터 캐시 + 내용 재비교, 21차부터 lock 없는 `ConcurrentDictionary`, 36차부터 1회 네이티브 조회 통합)로 읽는다 — 판정 게터는 곡마다 반복 호출되는 핫패스. `IsCustomSong`도 같은 내부 경로를 쓴다(게터 금지).
 - **진단 패치 (`mod/DiagnosticPatches.cs`):** 로그 전용 패치는 `DiagnosticLogs=1`일 때만 수동 적용.
 - **패치 적용 (`mod/SafePatcher.cs`, 17차):** `[assembly: HarmonyDontPatchAll]`로 MelonLoader 자동 `PatchAll`을 끄고, `Core.OnInitializeMelon`에서 `[HarmonyPatch]` 클래스마다 `CreateClassProcessor(t).Patch()`를 따로 try/catch로 적용한다. 새 `[HarmonyPatch]` 클래스는 별도 등록 없이 자동 수집된다. 하네스 `[SafePatch]`가 자동 PatchAll이 꺼져 있는지 검사한다.
 - **오버레이 성능 규칙 (`mod/PlayOverlay.cs`, 17차):** 매 프레임 경로에서 `Mathf.*`, `new Color/Rect/Vector2`, `Rect.x` 등 Unity 값 형식 헬퍼와 Unity `== null`을 쓰지 않는다(전부 IL2CPP 호출). `Rgba`/`Vec2`/`Box`(필드 직접 대입)와 `MathF`·`Math`를 쓰고, 화면 크기·오버레이 생존은 30프레임마다 확인한다. `Build()` 실패 시 루트를 파괴하고, 120프레임 연속 오류면 그 실행 동안 오버레이를 끈다(21차, `s_broken`) — 매 프레임 예외·GameObject 누수 방지.
@@ -109,6 +109,7 @@
 ---
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 36차(v1.5.7) 인게임 확인: `PlayAssist.ApplyAutoPlay`(`IsScorable` 격리), `BmsConverter`(`PitchNote.wav` 채널 무관·`#WAVCMD`/`#WAVVOL` 필터), `PlayOverlay`(스프라이트 여유 정리·`+0.0 ms` FAST/SLOW·유휴 `Time.time` 단락), `CustomSong.Load` 빈 값 가드, `CustomMedia` 깨진 클립 미캐시, `CustomSongs.TryCheckCustomOrReadId` 선곡 스크롤, `ModHealth` 오버로드별 필수 패치 정상 확인.
 - 35차(v1.5.6) 인게임 확인: Build `26909943` (Unity `6000.3.28f1`) 실인터롭 기준 `[HookGuard] LoginProcedure.Db.UserId`·`UserNickname` 오류 없이 101개 전부 통과, `OfflineMode=1`에서 `RuntimeDatabase.UserId`(`UserId(Guid)`) 및 `UserNickname`(`Il2CppR3.ReactiveProperty<string>`) 설정 정상 동작 확인.
 - 34차(v1.5.5) 인게임 확인: 커스텀 곡/오버라이드 재도전 시 `CustomCharts.Process` 지연 읽기 캐시 히트 정상 동작, `ModConfig` 핫리로드 이중 스탬프 반영, `PlayAssist.ReadTimingOffset` 로그 및 `PlayOverlay` 모양 스프라이트 깜빡임 없음 확인.
 - 33차(v1.5.4) 인게임 확인: 판정바 첫 노트 이후 대기 구간 단락(`s_activeTickCount`), 재도전 시 이전 틱 즉시 소멸 및 `-0.0 ms` 미표시, 커스텀 곡 결과 화면 `ComputeAccuracy`/`ComputeMastery`/`FillSnapshot` 정상 동작.
@@ -126,7 +127,7 @@
 - 21차(v1.4.2) 인게임 확인: 선곡 화면에서 커스텀 곡 잠금·보유 표시가 이전과 같은지(`IsCustomSong` 캐시 경로), 커버 파일 교체가 1초 안에 반영되는지, 판정바·키뷰어 정상 표시와 `[PlayOverlay] … 연속 오류` 로그가 없는지.
 - 20차(v1.4.1) 인게임 확인: `OfflineMode=1` 시작 로그 `[Health] 오프라인 모드 필수 패치 정상 (7종)`, 선곡 스크롤 중 `[Curtain]` 스캔이 씬 전환 직후에만 도는지, `[SteamBypass]` 로그가 `(이후 같은 로그 생략)`·`(직전 10초간 … 생략)`으로 줄었는지. `File.Replace` 폴백은 일반 NTFS에서는 타지 않는다(경고 로그가 없어야 정상).
 - 19차(v1.4.0) 인게임 확인: `OfflineMode=0` + 스팀에서 로그인·공식 곡 기록 전송·메뉴 종료가 원본대로인지, 선곡 화면 후 종료 시 `song_ownership.json` 생성, 선곡 스크롤 체감 속도. `OfflineMode=1`에서 보유 곡만 열림·미보유 잠김·결과 화면·커튼·메뉴 종료. **소유자의 config.txt에는 `OfflineMode` 키가 없으므로 기본 0(온라인)** — 오프라인 사본은 기록을 만든 뒤 `OfflineMode=1`을 추가해야 한다.
-- 최신 빌드 인게임 실기 확인: `[HookGuard]`(54개 메서드), 11차 백킹 프로퍼티 폴백(직접 경로가 정상이면 호출되지 않음 — 회귀 없음만 확인), 12차 `song_ids.json` 교체 저장(`.bak` 생성) 및 곡 번호 유지, `[Native]` 자체 검증, 커스텀 곡 잠금/플레이/결과, 오토 플레이(`IsScorable` 안전장치 포함), 판정바·키뷰어·올 퍼펙트.
+- 최신 빌드 인게임 실기 확인: `[HookGuard]`(101개 메서드), 11차 백킹 프로퍼티 폴백(직접 경로가 정상이면 호출되지 않음 — 회귀 없음만 확인), 12차 `song_ids.json` 교체 저장(`.bak` 생성) 및 곡 번호 유지, `[Native]` 자체 검증, 커스텀 곡 잠금/플레이/결과, 오토 플레이(`IsScorable` 안전장치 포함), 판정바·키뷰어·올 퍼펙트.
 - 17차(v1.3.0) 인게임 확인: 시작 로그 `[SafePatcher] 패치 클래스 N개 모두 적용` + `[Health] 필수 패치 정상`, 판정바·키뷰어 표시가 이전과 같은지(색·위치·틱 페이드, 창 크기 변경 후 30프레임 안에 재배치), `music.wav`만 있는 곡의 BGM·길이 연장.
 - 16차(v1.2.1) 인게임 확인: 오토 플레이 중 설정 저장 후에도 오토 플레이 유지(Save Finalizer), `#ELSE` 분기가 있는 BMS 변환 결과.
 - 14차(v1.2.0) 인게임 확인: 일반 곡 잠금 표시 회귀 없음(`IsCustomId`가 등록 ID까지 확인), `OverlayScale` 배치, WAV 음원 곡 끝까지 재생, `#RANDOM` BMS 변환 경고. 오토 플레이를 공식 곡에도 켤 수 있는 범위는 소유자가 "애매하다"며 보류 — 기록 보호는 `IsScorable` 안전장치만 의존(인게임 미확인).

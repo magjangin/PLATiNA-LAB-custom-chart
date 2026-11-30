@@ -64,8 +64,8 @@ internal static class SongInfo_IsAvailable_Patch
     private static bool Prefix(SongInfo __instance, ref bool __result, out string __state)
     {
         __state = null;
-        if (CustomSongs.IsCustomSong(__instance)) { __result = true; return false; }
-        return SongOwnership.Prefix(CustomSongs.ReadSongIdCached(__instance), SongOwnershipStore.Available, ref __result, out __state);
+        if (CustomSongs.TryCheckCustomOrReadId(__instance, out var songId)) { __result = true; return false; }
+        return SongOwnership.Prefix(songId, SongOwnershipStore.Available, ref __result, out __state);
     }
 
     private static void Postfix(bool __result, string __state) => SongOwnership.Record(__state, SongOwnershipStore.Available, __result);
@@ -77,8 +77,8 @@ internal static class SongInfo_IsNotOwned_Patch
     private static bool Prefix(SongInfo __instance, ref bool __result, out string __state)
     {
         __state = null;
-        if (CustomSongs.IsCustomSong(__instance)) { __result = false; return false; }
-        return SongOwnership.Prefix(CustomSongs.ReadSongIdCached(__instance), SongOwnershipStore.NotOwned, ref __result, out __state);
+        if (CustomSongs.TryCheckCustomOrReadId(__instance, out var songId)) { __result = false; return false; }
+        return SongOwnership.Prefix(songId, SongOwnershipStore.NotOwned, ref __result, out __state);
     }
 
     private static void Postfix(bool __result, string __state) => SongOwnership.Record(__state, SongOwnershipStore.NotOwned, __result);
@@ -95,9 +95,9 @@ internal static class SongInfo_IsLock_Patch
         if (HookGuard.IsDisabled(Hook)) return true;
         try
         {
-            if (CustomSongs.IsCustomSong(__instance)) { __result = CustomSongs.EncryptedFalse(); return false; }
+            if (CustomSongs.TryCheckCustomOrReadId(__instance, out var songId)) { __result = CustomSongs.EncryptedFalse(); return false; }
             bool locked = false;
-            if (SongOwnership.Prefix(CustomSongs.ReadSongIdCached(__instance), SongOwnershipStore.Lock, ref locked, out __state)) return true;
+            if (SongOwnership.Prefix(songId, SongOwnershipStore.Lock, ref locked, out __state)) return true;
             __result = CustomSongs.EncryptedOf(locked);
             return false;
         }

@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json.Nodes;
 using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;

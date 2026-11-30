@@ -22,7 +22,8 @@ internal static class ModHealth
         "InGameSurface.RequestGameStart",
         "InGameSurface.RenewGameSession",
         "InGameSurface.SendGameEnd",
-        "PatternParser.Parse",
+        "PatternParser.Parse(PatternPlayer,Stream)",
+        "PatternParser.Parse(Stream)",
         "SongListBuilder.BuildNameBanners",
         "SongInfo.IsAvailable",
         "SongInfo.IsNotOwned",
@@ -44,7 +45,8 @@ internal static class ModHealth
         "LoginProcedure.LoginAndLoadProfile",
         "Platform.GetAuthToken",
         "ErrorDialogCollection.ShowNotLoggedInDialogAndRestart",
-        "Application.Quit",
+        "Application.Quit()",
+        "Application.Quit(Int32)",
     };
 
     private static readonly object s_lock = new();
@@ -121,10 +123,13 @@ internal static class ModHealth
         try
         {
             var patched = new HashSet<string>();
-            int locate = 0;
+            int locate = 0, total = 0;
             foreach (var m in Core.Patcher.GetPatchedMethods())
             {
-                patched.Add($"{m.DeclaringType?.Name}.{m.Name}");
+                total++;
+                var baseName = $"{m.DeclaringType?.Name}.{m.Name}";
+                patched.Add(baseName);
+                patched.Add($"{baseName}({string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name))})");
                 if (m.Name == "Locate") locate++;
             }
 
@@ -141,7 +146,7 @@ internal static class ModHealth
 
             if (missing.Count == 0)
             {
-                Core.Log.Msg($"[Health] 필수 패치 정상 ({s_requiredPatches.Length}종 + Locate {locate}건, 전체 {patched.Count}개 메서드)");
+                Core.Log.Msg($"[Health] 필수 패치 정상 ({s_requiredPatches.Length}종 + Locate {locate}건, 전체 {total}개 메서드)");
                 return;
             }
             DisableCustomSongs($"필수 패치 누락 {string.Join(", ", missing)}");

@@ -199,7 +199,7 @@ DiagnosticLogs=0
                 if (ulong.TryParse(value, out _)) OfflineUserId = value;
                 else WarnOnce($"val:{key}={value}", $"'{key}'의 값 '{value}'은(는) 숫자(스팀 ID 64비트)여야 합니다. 기본값을 사용합니다.");
                 break;
-            case "overlayscale":OverlayScale = Float(key, value, OverlayScale, 0.5f, 4f); break;
+            case "overlayscale": OverlayScale = Float(key, value, OverlayScale, 0.5f, 4f); break;
             case "enablejudgmentbar": EnableJudgmentBar = Bool(key, value, EnableJudgmentBar); break;
             case "judgmentbarvertical": JudgmentBarVertical = Bool(key, value, JudgmentBarVertical); break;
             case "judgmentbarshape": JudgmentBarShape = Int(key, value, JudgmentBarShape, 0, 2); break;

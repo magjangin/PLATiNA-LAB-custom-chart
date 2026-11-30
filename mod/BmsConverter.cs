@@ -237,10 +237,10 @@ internal static class BmsConverter
             else if (key == "PLAYLEVEL" && TryPlayLevel(arg, out var lv)) chart.PlayLevel = lv;
             else if (headerOnly) continue;
             else if (key == "LNOBJ") chart.LnObj = arg.Trim('"').Trim().ToUpperInvariant();
-            else if (key.StartsWith("WAV") && key.Length > 3)
+            else if (key.StartsWith("WAV") && key.Length > 3 && key != "WAVCMD" && key != "WAVVOL")
             {
                 var wavKey = key[3..].Trim();
-                if (wavKey.Length > 0) chart.Wav[wavKey] = arg.Trim('"').Trim();
+                if (IsValidWavSlotId(wavKey)) chart.Wav[wavKey] = arg.Trim('"').Trim();
             }
             else if (key.StartsWith("BPM") && key.Length > 3 && TryDouble(arg, out var b) && b >= 0.1 && b <= 100000)
             {
@@ -284,6 +284,14 @@ internal static class BmsConverter
     private static bool IsDirective(string line, string directive) =>
         line.StartsWith(directive, StringComparison.OrdinalIgnoreCase)
         && (line.Length == directive.Length || line[directive.Length] is ' ' or '\t');
+
+    private static bool IsValidWavSlotId(string key)
+    {
+        if (key.Length is not (2 or 3)) return false;
+        foreach (char c in key)
+            if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z'))) return false;
+        return true;
+    }
 
     private static bool IsRolledBranch(string arg, int roll) => int.TryParse(arg.Trim(), out var branch) && branch == roll;
 
@@ -344,7 +352,10 @@ internal static class BmsConverter
         }
         if (lanes == null || lanes.Count == 0)
         {
-            var used = bms.Objects.Select(o => NoteChannel(o.Channel)).ToHashSet();
+            var used = bms.Objects
+                .Where(o => !(wavRoles.TryGetValue(o.Value, out var wi) && (wi.isMusic || wi.role == Role.Pitch)))
+                .Select(o => NoteChannel(o.Channel))
+                .ToHashSet();
             lanes = DefaultChannelOrder.Where(used.Contains).ToList();
             if (lanes.Count > 4)
                 Core.Log.Warning($"[BMS] {log}: 노트 채널 {lanes.Count}개 ({string.Join(",", lanes)}) → 앞 4개만 사용. info.txt `lanes = ..`로 지정 가능");
@@ -364,11 +375,12 @@ internal static class BmsConverter
             var hasWav = wavRoles.TryGetValue(o.Value, out var wavInfo);
             if (hasWav && wavInfo.isMusic) continue;
             var channel = NoteChannel(o.Channel);
-            if (!laneOf.TryGetValue(channel, out var lane)) { ignored++; continue; }
             double pos = o.Position;
+            bool inLane = laneOf.TryGetValue(channel, out var lane);
 
             if (channel != o.Channel) // 51~59 / 61~69: LNTYPE 1 시작·끝 쌍
             {
+                if (!inLane) { ignored++; continue; }
                 if (openLnType.Remove(channel, out var s))
                 {
                     if (pos > s.pos) notes.Add((s.pos, pos, lane));
@@ -379,6 +391,7 @@ internal static class BmsConverter
             }
             if (bms.LnObj != null && string.Equals(o.Value, bms.LnObj, StringComparison.OrdinalIgnoreCase))
             {
+                if (!inLane) { ignored++; continue; }
                 if (lastShort.Remove(channel, out var idx))
                 {
                     var prev = notes[idx];
@@ -397,6 +410,13 @@ internal static class BmsConverter
             }
 
             var role = hasWav ? wavInfo.role : Role.Short;
+            if (role == Role.Pitch)
+            {
+                notes.Add((pos, null, PitchKey));
+                continue;
+            }
+            if (!inLane) { ignored++; continue; }
+
             switch (role)
             {
                 case Role.HoldStart:
@@ -414,9 +434,6 @@ internal static class BmsConverter
                         else { notes.Add((start.pos, null, start.lane)); unpaired++; }
                     }
                     else unpaired++;
-                    break;
-                case Role.Pitch:
-                    notes.Add((pos, null, PitchKey));
                     break;
                 default:
                     lastShort[channel] = notes.Count;
