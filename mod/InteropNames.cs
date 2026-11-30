@@ -58,6 +58,7 @@ internal static class InteropNames
         new(@"PrivateImplementationDetails", Opts),             // <PrivateImplementationDetails>
         new(@"^__StaticArrayInitTypeSize", Opts),
         new(@"^MethodInfoStoreGeneric_", Opts),                 // 인터롭이 만든 제네릭 메서드 정보 저장소
+        new(@"^_.+_[0-9A-Fa-f]{64,}__", Opts),                  // <FileName>HEX64+__Type (C# file-scoped 타입, 예: Il2CppR3 _LiveList_<65hex>__...)
     };
 
     /// <summary>

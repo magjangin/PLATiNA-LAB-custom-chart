@@ -205,6 +205,34 @@ static class P
             failed++;
             Console.WriteLine($"   [FAIL Fingerprint] GameAssembly.dll {dll.Length}바이트 ≠ ModHealth.TestedGameAssemblySize {size}");
         }
+        if (dll.Exists)
+        {
+            var cfgPath = Path.Combine(Game, "MelonLoader", "Dependencies", "Il2CppAssemblyGenerator", "Config.cfg");
+            if (File.Exists(cfgPath))
+            {
+                var hashMatch = Regex.Match(File.ReadAllText(cfgPath), @"GameAssemblyHash\s*=\s*""([0-9A-Fa-f]{128})""");
+                if (hashMatch.Success)
+                {
+                    using var fs = File.OpenRead(dll.FullName);
+                    using var sha = System.Security.Cryptography.SHA512.Create();
+                    var actualHash = Convert.ToHexString(sha.ComputeHash(fs));
+                    if (!string.Equals(hashMatch.Groups[1].Value, actualHash, StringComparison.OrdinalIgnoreCase))
+                    {
+                        failed++;
+                        Console.WriteLine("   [FAIL Fingerprint] Il2CppAssemblies가 최신 GameAssembly.dll과 불일치 (Config.cfg GameAssemblyHash ≠ 실제 SHA-512) — 게임을 한 번 실행해 인터롭을 재생성하세요");
+                    }
+                }
+            }
+            else
+            {
+                var mainInterop = new FileInfo(Path.Combine(Interop, "Il2CppPlatinaLab.Main.dll"));
+                if (mainInterop.Exists && mainInterop.LastWriteTimeUtc < dll.LastWriteTimeUtc)
+                {
+                    failed++;
+                    Console.WriteLine("   [FAIL Fingerprint] Il2CppPlatinaLab.Main.dll 수정 시각이 GameAssembly.dll보다 오래됨 — 게임을 한 번 실행해 인터롭을 재생성하세요");
+                }
+            }
+        }
         if (s_strictLocateCount >= 0 && s_strictLocateCount != locate)
         {
             failed++;

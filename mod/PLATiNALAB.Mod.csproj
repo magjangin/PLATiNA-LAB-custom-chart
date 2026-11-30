@@ -69,6 +69,10 @@
       <HintPath>$(Il2CppAssemblies)\Il2CppUniTask.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="Il2CppR3">
+      <HintPath>$(Il2CppAssemblies)\Il2CppR3.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="Il2Cppmscorlib">
       <HintPath>$(Il2CppAssemblies)\Il2Cppmscorlib.dll</HintPath>
       <Private>False</Private>

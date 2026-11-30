@@ -5,6 +5,17 @@
 
 ## [Unreleased]
 
+## [1.5.6] - 2026-11-30
+
+### 수정 (빌드 26909943 / Unity 6000.3.28f1 실인터롭 대응)
+- `PLATiNALAB.Mod.csproj`에 새로 추가된 `Il2CppR3.dll` 참조를 연결해 `RuntimeDatabase.UserNickname`(`Il2CppR3.ReactiveProperty<string>`) 컴파일 및 바인딩을 복구했다 (`CS0012` / `LoginProcedure.Db.UserNickname` `MissingMethodException` 해소).
+- `SteamBypassPatches`의 `LoginProcedure.Db.UserId` 직접 경로(`SetDbUserIdDirect`)와 리플렉션 폴백(`SetReactiveValue`)이 `RuntimeDatabase.UserId`의 새 타입인 `RuntimeDatabaseEntry<Il2CppPlatinaLab.Main.User.UserId>`에 맞춰 결정적 `Guid` 기반 `UserId(Il2CppSystem.Guid)` 값을 생성해 설정하도록 수정했다 (`CS0029` / `MissingMethodException` 해소).
+- `InteropNames`의 `s_typePatterns`에 C# `file`-scoped 타입 패턴(`^_.+_[0-9A-Fa-f]{64,}__`)을 추가해 `Il2CppR3`의 `_LiveList_<65hex>__RingBufferOrListExtensions`가 `[이름 패턴]` 단독 검사에서도 누락 없이 판별되도록 보완했다.
+
+### 검증 (업데이트 재발 방지)
+- 오프라인 하네스 `[Fingerprint]` 검사에 `MelonLoader\Dependencies\Il2CppAssemblyGenerator\Config.cfg`의 `GameAssemblyHash`와 실제 `GameAssembly.dll` SHA-512 일치 확인을 추가해, 게임 업데이트 후 인터롭 어셈블리가 재생성되지 않은 구버전 상태로 빌드가 잘못 통과하는 문제를 차단했다.
+- `AGENTS.md`, `PROGRESS.md`, `README.md`, `docs/hooks.md`, `docs/update_resilience_audit.md`의 Unity 버전을 `6000.3.28f1` 및 35차(v1.5.6) 기준으로 동기화했다.
+
 ## [1.5.5] - 2026-11-30
 
 ### 성능
