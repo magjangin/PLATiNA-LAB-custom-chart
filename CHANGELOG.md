@@ -5,6 +5,26 @@
 
 ## [Unreleased]
 
+## [1.5.7] - 2026-11-30
+
+### 수정 (버그 및 안정성)
+- `PlayAssist.ApplyAutoPlay`: `ReadIsScorable()`을 독립 `try/catch`로 분리해 바인딩 실패 시 `HookGuard.Fail(IsScorableHook, e)`를 기록한 뒤 `RestoreAutoPlay()`가 정상 실행되도록 수정했다 (`Extra.AutoPlay`가 켜진 채 남는 문제 방지).
+- `BmsConverter`: `Role.Pitch`(`PitchNote.wav`)를 레인 채널 조회(`laneOf.TryGetValue`)보다 먼저 처리해 채널과 무관하게 인식되도록 수정하고, 피치 전용 채널은 자동 레인 검출에서 제외했다. 또한 `#WAV*` 키에서 `#WAVCMD`·`#WAVVOL` 등 지시어를 제외하고 2·3자리 영숫자 슬롯 ID만 허용해 슬라이스 폭이 잘못 커지는 문제를 차단했다.
+- `PlayOverlay`: `ClearShapeSpritesIfFull(int reserve = 0)`로 판정바 레이아웃 배치 시 4개 여유분을 사전 확보해 배치 도중 방금 만든 스프라이트가 파괴되는 현상을 막고, `FAST`/`SLOW` 라벨 부호를 클램프된 `displayMs`와 일치시켜 `+0.0 ms ... (SLOW)` 표시를 제거했다.
+- `CustomSong.Load`: `info.txt`의 `title`/`artist`/`bpm`/`patterner` 빈 값(`string.IsNullOrWhiteSpace`)을 무시하도록 가드해 기본값 덮어쓰기와 BMS 헤더 폴백 차단을 방지했다.
+- `CustomMedia`: `SetClipData` 실패(`!okBytes || !okFormat`) 시 빈 `HEAudioClip`을 즉시 파괴하고 `null`을 반환해 깨진 클립이 `s_clips`에 캐시되지 않게 했으며, `GetClip` 진입 시 `HookGuard.IsDisabled("CustomMedia.CreateAudioClip")`를 먼저 확인해 불필요한 디스크 읽기를 막았다.
+- `UpdateResilience.SafeGetFieldOrProperty`: 읽기 가능한 프로퍼티가 정상적으로 `null`을 반환한 경우 실패로 간주해 `FindBacking` 리플렉션 폴백을 중복 실행하지 않도록 수정했다.
+- `ModHealth`: `Core.Patcher.GetPatchedMethods()` 기록·검증 시 파라미터 타입을 함께 대조해 오버로드 메서드(`PatternParser.Parse(PatternPlayer,Stream)`/`(Stream)`, `Application.Quit()`/`(Int32)`)를 개별 검증하도록 개선했다.
+
+### 성능 및 정리
+- `CustomSongs.TryCheckCustomOrReadId`를 도입해 `SongInfo.IsAvailable`·`IsNotOwned`·`IsLock`에서 `IsCustomSong`과 `ReadSongIdCached`를 네이티브 필드 1회 조회로 통합했다(선곡 스크롤 핫패스 네이티브 호출 절반 축소).
+- `PlayOverlay.UpdateJudgmentBar`: `s_hasPending` 플래그를 도입해 대기 프레임 조기 단락 뒤로 `Time.time`(IL2CPP 호출)을 이동했다.
+- `SteamBypassPatches`, `CurtainBypassPatches`, `CustomCharts`, `CustomMedia`의 미사용 `using` 지시문을 정리하고 `ModConfig` 공백을 교정했다.
+
+### 검증 및 문서
+- `tools/interop-harness`: `Evaluate(asms)`가 `InteropNames` 누락/오탐 및 람다 판별 실패 시 종료 코드 1을 반환하도록 강화하고, `VerifyFingerprint`의 `Config.cfg` SHA-512 정규식 미매칭 시 경고 후 수정 시각 폴백, `FindModDll() == null` 시 실패(`false`) 반환을 적용했다. `PureLogicTests`에 `#WAVCMD`/`#WAVVOL`·채널 무관 `PitchNote.wav` 회귀 테스트를 추가했다.
+- `PROGRESS.md`, `AGENTS.md`, `docs/chart_format.md`, `docs/update_resilience_audit.md`를 36차 감사(v1.5.7) 기준으로 갱신했다.
+
 ## [1.5.6] - 2026-11-30
 
 ### 수정 (빌드 26909943 / Unity 6000.3.28f1 실인터롭 대응)

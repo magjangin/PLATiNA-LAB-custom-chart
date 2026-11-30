@@ -347,6 +347,36 @@ internal static class PureLogicTests
             Console.WriteLine("   [FAIL BmsFindUpperExt] 대문자 확장자(.BMS/.BME) 탐색 실패");
             failed++;
         }
+
+        // 36차: #WAVCMD/#WAVVOL 지시어가 슬라이스 폭을 3으로 부풀리지 않아야 하며, PitchNote.wav는 채널 무관 인식 + 피치 전용 채널은 자동 레인에서 제외
+        var pitchWavCmdPath = Path.Combine(tmp, "pitch_wavcmd.bms");
+        File.WriteAllText(pitchWavCmdPath, string.Join('\n',
+            "#BPM 120",
+            "#WAV01 ShortNote.wav",
+            "#WAV02 PitchNote.wav",
+            "#WAVCMD 00 01 100",
+            "#WAVVOL 01 80",
+            "#00101:0200",
+            "#00216:0200",
+            "#00111:0100",
+            "#00112:0100",
+            "#00113:0100",
+            "#00114:0100"));
+        var pitchWavCmdChart = BmsConverter.Parse(pitchWavCmdPath);
+        if (pitchWavCmdChart.Wav.Count != 2)
+        {
+            Console.WriteLine($"   [FAIL BmsWavFilter] Wav.Count={pitchWavCmdChart.Wav.Count} (기대 2)");
+            failed++;
+        }
+        var pitchWavCmdPpp = BmsConverter.Convert(pitchWavCmdChart, null, null, null);
+        var pitchWavCmdNotes = pitchWavCmdPpp["notes"]!.AsArray();
+        int pitchCount = pitchWavCmdNotes.Count(n => n!["key"]?.GetValue<int>() == BmsConverter.PitchKey);
+        int laneCount = pitchWavCmdNotes.Count(n => n!["key"]?.GetValue<int>() is >= 1 and <= 4);
+        if (pitchCount != 2 || laneCount != 4)
+        {
+            Console.WriteLine($"   [FAIL BmsPitchAutoLane] pitch={pitchCount} (기대 2), laneNotes={laneCount} (기대 4)");
+            failed++;
+        }
         return failed;
     }
 

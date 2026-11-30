@@ -3,7 +3,6 @@ using Il2CppHighendGames.HEAudio;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppPlatinaLab.Main.Catalog;
-using Il2CppPlatinaLab.Main.InGame;
 using Il2CppPlatinaLab.Main.Select.Preview.Controller;
 using Il2CppPlatinaLab.Main.UI.InGame;
 using UnityEngine;
@@ -93,6 +92,7 @@ internal static class CustomMedia
 
     public static HEAudioClip GetClip(string path)
     {
+        if (HookGuard.IsDisabled(CreateAudioClipHook)) return null;
         long ticks = GetWriteTicks(path);
         lock (s_clipLock)
         {
@@ -110,8 +110,21 @@ internal static class CustomMedia
             EvictClipsIfFull();
         }
 
-        var bytes = File.ReadAllBytes(path);
-        var clip = CreateAudioClip(bytes);
+        byte[] bytes;
+        try { bytes = File.ReadAllBytes(path); }
+        catch (Exception e)
+        {
+            Core.Log.Warning($"[CustomMedia] 음원 파일 읽기 실패 ({path}): {e.Message}");
+            return null;
+        }
+        HEAudioClip clip;
+        try { clip = CreateAudioClip(bytes); }
+        catch (Exception e)
+        {
+            if (!HookGuard.Fail(CreateAudioClipHook, e))
+                Core.Log.Error($"[CustomMedia] HEAudioClip 생성 실패: {e.Message}");
+            return null;
+        }
         if (clip is null) return null;
 
         lock (s_clipLock)
@@ -155,7 +168,9 @@ internal static class CustomMedia
         }
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("CustomMedia.CreateAudioClip")]
+    private const string CreateAudioClipHook = "CustomMedia.CreateAudioClip";
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(CreateAudioClipHook)]
     private static HEAudioClip CreateAudioClip(byte[] bytes)
     {
         var clip = ScriptableObject.CreateInstance(Il2CppType.Of<HEAudioClip>()).Cast<HEAudioClip>();
@@ -163,13 +178,17 @@ internal static class CustomMedia
         // RIFF 헤더면 wav, 아니면 ogg
         var format = bytes.Length > 4 && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
             ? AudioFormat.Wav : AudioFormat.Ogg;
-        SetClipData(clip, bytes, format);
+        if (!SetClipData(clip, bytes, format))
+        {
+            DestroyClip(clip);
+            return null;
+        }
         return clip;
     }
 
     private const string SetClipDataDirectHook = "CustomMedia.SetClipDataDirect";
 
-    private static void SetClipData(HEAudioClip clip, byte[] bytes, AudioFormat format)
+    private static bool SetClipData(HEAudioClip clip, byte[] bytes, AudioFormat format)
     {
         var il2cppBytes = new Il2CppStructArray<byte>(bytes);
         if (!HookGuard.IsDisabled(SetClipDataDirectHook))
@@ -177,7 +196,7 @@ internal static class CustomMedia
             try
             {
                 SetClipDataDirect(clip, il2cppBytes, format);
-                return;
+                return true;
             }
             catch (Exception e)
             {
@@ -188,7 +207,11 @@ internal static class CustomMedia
         bool okBytes = UpdateResilience.SafeSetFieldOrProperty(clip, "bytes", il2cppBytes);
         bool okFormat = UpdateResilience.SafeSetFieldOrProperty(clip, "audioFormat", format);
         if (!okBytes || !okFormat)
+        {
             Core.Log.Warning($"[CustomMedia] HEAudioClip 리플렉션 설정 불완전 (bytes={okBytes}, audioFormat={okFormat})");
+            return false;
+        }
+        return true;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(SetClipDataDirectHook)]

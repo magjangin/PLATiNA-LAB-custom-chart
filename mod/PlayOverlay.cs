@@ -36,6 +36,7 @@ internal static class PlayOverlay
     private struct HitTick { public float OffsetMs; public float Time; public int Judgment; }
     private static readonly object s_lock = new();
     private static readonly List<HitTick> s_pending = new();
+    private static volatile bool s_hasPending;
     private static readonly List<HitTick> s_history = new();
     private static HitTick? s_last;
     private const float Duration = 1.5f;
@@ -113,7 +114,7 @@ internal static class PlayOverlay
 
     public static void Reset()
     {
-        lock (s_lock) { s_pending.Clear(); s_history.Clear(); s_last = null; }
+        lock (s_lock) { s_pending.Clear(); s_hasPending = false; s_history.Clear(); s_last = null; }
         lock (s_keyLock) { s_laneOfKey = null; s_mode = (int)LineModeType.None; s_pressed = Array.Empty<bool>(); s_labels = Array.Empty<string>(); }
         // 곡 시작마다 설정 파일을 다시 읽으므로(색·모양·위치) 그리기 캐시도 비운다
         s_barLayoutValid = false;
@@ -149,6 +150,7 @@ internal static class PlayOverlay
             // 메인 스레드가 비우지 못하는 상황(창 비활성 등)에서도 무한히 쌓이지 않게 오래된 것부터 버린다
             if (s_pending.Count >= MaxPending) s_pending.RemoveAt(0);
             s_pending.Add(new HitTick { OffsetMs = (float)-error, Judgment = (int)judgment, Time = -1f });
+            s_hasPending = true;
         }
     }
 
@@ -422,32 +424,6 @@ internal static class PlayOverlay
                 catch (Exception e) { HookGuard.Fail("PlayOverlay.LoadRanges", e); }
             }
         }
-        float now = Time.time;
-        lock (s_lock)
-        {
-            if (s_pending.Count > 0)
-            {
-                foreach (var p in s_pending)
-                {
-                    var h = p; h.Time = now;
-                    s_history.Add(h);
-                    s_last = h;
-                    s_hitVersion++;
-                    s_historyVersion++;
-                }
-                s_pending.Clear();
-            }
-        }
-        // 기록은 시간순으로 쌓이므로 만료된 것은 앞쪽에 몰려 있다 (예전 RemoveAll 람다는 매 프레임 클로저를 할당했다)
-        int expired = 0;
-        while (expired < s_history.Count && now - s_history[expired].Time > Duration) expired++;
-        if (expired > 0)
-        {
-            if (expired >= s_history.Count) s_history.Clear();
-            else s_history.RemoveRange(0, expired);
-            s_historyVersion++;
-        }
-
         float screenW = s_screenW, screenH = s_screenH;
         bool vertical = ModConfig.JudgmentBarVertical;
         int trackShape = ModConfig.JudgmentBarShape;
@@ -473,7 +449,7 @@ internal static class PlayOverlay
         bool layoutChanged = !s_barLayoutValid || s_barLayout != layout;
         if (layoutChanged)
         {
-            ClearShapeSpritesIfFull();
+            ClearShapeSpritesIfFull(4);
             s_barLayout = layout;
             s_barLayoutValid = true;
             s_label.fontSize = 16f * k;
@@ -485,8 +461,38 @@ internal static class PlayOverlay
             SetRect(s_center, vertical ? new Box(cx - barW / 2f - 2f, cy - 1f, barW + 4f, 2f) : new Box(cx - 1f, cy - barH / 2f - 2f, 2f, barH + 4f), White);
         }
 
-        // 활성 틱·라벨·미해제 틱 이미지가 모두 없으면 매 프레임 루프를 건너뛴다 (33차: s_ticks 풀 크기가 아닌 활성 틱 수 기준)
-        if (!layoutChanged && s_history.Count == 0 && s_activeTickCount == 0 && !s_labelShown) return;
+        // 활성 틱·라벨·미해제 틱 이미지·대기 판정이 모두 없으면 Time.time(IL2CPP 호출)도 건너뛴다 (33·36차)
+        if (!layoutChanged && !s_hasPending && s_history.Count == 0 && s_activeTickCount == 0 && !s_labelShown) return;
+
+        float now = Time.time;
+        if (s_hasPending)
+        {
+            lock (s_lock)
+            {
+                if (s_pending.Count > 0)
+                {
+                    foreach (var p in s_pending)
+                    {
+                        var h = p; h.Time = now;
+                        s_history.Add(h);
+                        s_last = h;
+                        s_hitVersion++;
+                        s_historyVersion++;
+                    }
+                    s_pending.Clear();
+                }
+                s_hasPending = false;
+            }
+        }
+        // 기록은 시간순으로 쌓이므로 만료된 것은 앞쪽에 몰려 있다 (예전 RemoveAll 람다는 매 프레임 클로저를 할당했다)
+        int expired = 0;
+        while (expired < s_history.Count && now - s_history[expired].Time > Duration) expired++;
+        if (expired > 0)
+        {
+            if (expired >= s_history.Count) s_history.Clear();
+            else s_history.RemoveRange(0, expired);
+            s_historyVersion++;
+        }
 
         const int MaxVisibleTicks = 32;
         int activeCount = Math.Min(s_history.Count, MaxVisibleTicks);
@@ -534,7 +540,7 @@ internal static class PlayOverlay
             {
                 s_labelVersion = s_hitVersion;
                 float displayMs = MathF.Abs(last.OffsetMs) < 0.05f ? 0f : last.OffsetMs;
-                string text = $"{(displayMs >= 0 ? "+" : "")}{displayMs:F1} ms · {JudgeName(last.Judgment)} ({(last.OffsetMs >= 0 ? "FAST" : "SLOW")})";
+                string text = $"{(displayMs >= 0 ? "+" : "")}{displayMs:F1} ms · {JudgeName(last.Judgment)} ({(displayMs >= 0 ? "FAST" : "SLOW")})";
                 bool labelLeft = vertical && right;
                 float labelW = 320f * k, labelH = 24f * k;
                 var rect = vertical
@@ -749,9 +755,9 @@ internal static class PlayOverlay
 
     // ================= 모양 스프라이트 =================
 
-    private static void ClearShapeSpritesIfFull()
+    private static void ClearShapeSpritesIfFull(int reserve = 0)
     {
-        if (s_shapeSprites.Count <= 128) return;
+        if (s_shapeSprites.Count + reserve <= 128) return;
         s_barLayoutValid = false;
         foreach (var kvp in s_shapeSprites)
         {

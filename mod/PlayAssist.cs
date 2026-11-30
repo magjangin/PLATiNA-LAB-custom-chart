@@ -43,12 +43,23 @@ internal static class PlayAssist
         try
         {
             if (!TryEnableAutoPlayDirect(out savedName)) return;
-            scorable = ReadIsScorable();
         }
         catch (Exception e)
         {
             if (!HookGuard.Fail(AutoPlayHook, e))
                 Core.Log.Error($"[AutoPlay] 적용 실패로 끕니다: {e.Message}");
+            RestoreAutoPlay();
+            return;
+        }
+
+        try
+        {
+            scorable = ReadIsScorable();
+        }
+        catch (Exception e)
+        {
+            if (!HookGuard.Fail(IsScorableHook, e))
+                Core.Log.Error($"[AutoPlay] IsScorable 확인 실패로 끕니다: {e.Message}");
             RestoreAutoPlay();
             return;
         }

@@ -104,14 +104,31 @@ internal sealed class CustomSong
                 {
                     case "곡제목": case "제목": case "title":
                     case "歌名": case "曲名": case "标题":
-                        song.Title = TextSanitizer.Sanitize(value); hasTitle = true; break;
+                        if (!string.IsNullOrWhiteSpace(value))
+                        {
+                            var sanitized = TextSanitizer.Sanitize(value);
+                            if (!string.IsNullOrWhiteSpace(sanitized)) { song.Title = sanitized; hasTitle = true; }
+                        }
+                        break;
                     case "아티스트": case "artist":
                     case "曲师": case "作曲": case "艺术家": case "作者":
-                        song.Artist = TextSanitizer.Sanitize(value); hasArtist = true; break;
-                    case "bpm": song.Bpm = value; break;
+                        if (!string.IsNullOrWhiteSpace(value))
+                        {
+                            var sanitized = TextSanitizer.Sanitize(value);
+                            if (!string.IsNullOrWhiteSpace(sanitized)) { song.Artist = sanitized; hasArtist = true; }
+                        }
+                        break;
+                    case "bpm":
+                        if (!string.IsNullOrWhiteSpace(value)) song.Bpm = value;
+                        break;
                     case "패턴제작자": case "채보": case "patterner":
                     case "谱师": case "谱面": case "谱面制作者": case "作谱":
-                        song.Patterner = TextSanitizer.Sanitize(value); break;
+                        if (!string.IsNullOrWhiteSpace(value))
+                        {
+                            var sanitized = TextSanitizer.Sanitize(value);
+                            if (!string.IsNullOrWhiteSpace(sanitized)) song.Patterner = sanitized;
+                        }
+                        break;
                     case "레인": case "lanes":
                     case "轨道": case "键位": case "按键":
                         song.Lanes.Clear();
@@ -147,14 +164,14 @@ internal sealed class CustomSong
         // info.txt에 없는 메타(#TITLE, #ARTIST, #BPM, #PLAYLEVEL)는 같은 폴더 BMS 헤더에서 한 번에 채운다.
         var firstBms = BmsConverter.FindFor(folder, difficulties[0]);
         BmsConverter.BmsChart firstHeader = null;
-        if (firstBms != null && (!hasTitle || !hasArtist || song.Bpm == null || (!levels.ContainsKey(difficulties[0]) && !levels.ContainsKey("level"))))
+        if (firstBms != null && (!hasTitle || !hasArtist || string.IsNullOrWhiteSpace(song.Bpm) || (!levels.ContainsKey(difficulties[0]) && !levels.ContainsKey("level"))))
         {
             firstHeader = TryParseHeader(firstBms);
             if (firstHeader != null)
             {
                 if (!hasTitle && !string.IsNullOrWhiteSpace(firstHeader.Title)) song.Title = firstHeader.Title;
                 if (!hasArtist && !string.IsNullOrWhiteSpace(firstHeader.Artist)) song.Artist = firstHeader.Artist;
-                if (song.Bpm == null && firstHeader.Bpm > 0)
+                if (string.IsNullOrWhiteSpace(song.Bpm) && firstHeader.Bpm > 0)
                     song.Bpm = firstHeader.Bpm.ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
         }
@@ -356,30 +373,51 @@ internal static class CustomSongs
     private const string SongIdHook = "SongInfo.Id";
 
     /// <summary>
-    /// SongInfo 판정 훅(IsLock/IsAvailable 등)용. 이 훅들은 모든 곡에서 자주 불리므로
-    /// 주입 전에는 Id를 읽지 않고, Id 읽기는 별도 메서드로 격리한다 (업데이트로 Id가 바뀌어도 일반 곡 판정은 원본대로).
-    /// 주입 후에는 Id 백킹 필드의 IL2CPP 문자열에서 접두사(hwa_)를 직접 확인한다 (게터 호출·문자열 할당 없음).
+    /// SongInfo 판정 훅(IsHiddenFromDefaultList/IsNewSongMarkTarget)용.
+    /// 주입 전에는 Id를 읽지 않고, 주입 후에는 Id 백킹 필드의 IL2CPP 문자열에서 접두사(hwa_)를 직접 확인한다.
     /// </summary>
-    public static bool IsCustomSong(SongInfo song)
+    public static bool IsCustomSong(SongInfo song) =>
+        Injected && s_byId.Count > 0 && TryReadCustomOrId(song, resolveIfNotCustom: false, out _);
+
+    /// <summary>
+    /// 커스텀 곡 여부 판정과 공식 곡 ID 읽기를 네이티브 필드 1회 조회로 함께 처리한다 (선곡 스크롤 핫패스).
+    /// 커스텀 곡이면 true, 공식 곡이면 false와 함께 캐시된 songId를 돌려준다.
+    /// </summary>
+    public static bool TryCheckCustomOrReadId(SongInfo song, out string songId) =>
+        TryReadCustomOrId(song, resolveIfNotCustom: true, out songId);
+
+    private static bool TryReadCustomOrId(SongInfo song, bool resolveIfNotCustom, out string songId)
     {
-        if (!Injected || s_byId.Count == 0 || song is null || HookGuard.IsDisabled(SongIdHook)) return false;
+        songId = null;
+        if (song is null || HookGuard.IsDisabled(SongIdHook)) return false;
+        bool checkCustom = Injected && s_byId.Count > 0;
         try
         {
             if (s_songIdField.TryReadPointer(song.Pointer, out var idPtr))
             {
                 if (!s_songIdField.NeedsSelfCheck)
                 {
-                    // 접두사가 안 맞는 대부분의 곡은 여기서 할당 없이 끝난다. 접두사가 맞을 때만 등록 여부를 확인한다.
-                    if (!NativeStrings.StartsWith(idPtr, IdPrefix)) return false;
-                    // 이미 읽은 idPtr을 그대로 넘겨 TryReadPointer(il2cpp_object_get_class) 중복 호출을 피한다 (28차)
-                    return IsCustomId(ResolveSongIdFromPtr(idPtr));
+                    if (checkCustom && NativeStrings.StartsWith(idPtr, IdPrefix))
+                    {
+                        var id = ResolveSongIdFromPtr(idPtr);
+                        if (IsCustomId(id)) return true;
+                        songId = id;
+                        return false;
+                    }
+                    if (resolveIfNotCustom) songId = ResolveSongIdFromPtr(idPtr);
+                    return false;
                 }
                 // 접두사 판정만 비교하면 일반 곡(모두 false)으로는 잘못된 오프셋을 못 잡는다 → 문자열 전체를 비교
                 var managed = ReadSongId(song);
                 s_songIdField.ReportCheck(NativeStrings.EqualsManaged(idPtr, managed), $"'{managed}'");
-                return IsCustomId(managed);
+                if (checkCustom && IsCustomId(managed)) return true;
+                songId = managed;
+                return false;
             }
-            return IsCustomId(ReadSongId(song));
+            var fallback = ReadSongId(song);
+            if (checkCustom && IsCustomId(fallback)) return true;
+            songId = fallback;
+            return false;
         }
         catch (Exception e)
         {
@@ -412,33 +450,6 @@ internal static class CustomSongs
         if (s_idByNativeString.Count >= 8192) s_idByNativeString.Clear(); // 카탈로그 재생성이 반복돼도 무한히 자라지 않게
         s_idByNativeString[idPtr] = id;
         return id;
-    }
-
-    /// <summary>
-    /// 공식 곡 소유 기록(SongOwnership)용 곡 ID 읽기. 선곡 화면은 곡마다 판정 게터를 여러 번 부르므로
-    /// 게터(il2cpp_runtime_invoke + 문자열 할당) 대신 백킹 필드의 IL2CPP 문자열 포인터로 캐시한다.
-    /// 같은 포인터라도 내용을 다시 비교(할당 없음)해, 객체가 해제된 뒤 주소가 재사용돼도 다른 곡 ID를 돌려주지 않는다.
-    /// 자체 검증(처음 32건)이 끝나기 전이나 필드를 못 찾으면 게터를 쓴다.
-    /// </summary>
-    public static string ReadSongIdCached(SongInfo song)
-    {
-        if (song is null || HookGuard.IsDisabled(SongIdHook)) return null;
-        try
-        {
-            if (!s_songIdField.TryReadPointer(song.Pointer, out var idPtr)) return ReadSongId(song);
-            if (s_songIdField.NeedsSelfCheck)
-            {
-                var managed = ReadSongId(song);
-                s_songIdField.ReportCheck(NativeStrings.EqualsManaged(idPtr, managed), $"'{managed}'");
-                return managed;
-            }
-            return ResolveSongIdFromPtr(idPtr);
-        }
-        catch (Exception e)
-        {
-            HookGuard.Fail(SongIdHook, e, required: true);
-            return null;
-        }
     }
 
     public static void Scan()
