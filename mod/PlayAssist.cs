@@ -204,7 +204,7 @@ internal static class PlayAssist
                     if (s_logged < 5)
                     {
                         s_logged++;
-                        Core.Log.Msg($"[JudgmentBar] 판정 {judgment} error={error} offsetMs={judgeResult.TimingOffsetMilliseconds}");
+                        Core.Log.Msg($"[JudgmentBar] 판정 {judgment} error={error} offsetMs={ReadTimingOffset(judgeResult)}");
                     }
                     PlayOverlay.RegisterHit(error, judgment);
                 }
@@ -214,6 +214,20 @@ internal static class PlayAssist
         }
 
         private const string SetPerfectHook = "PlayAssist.SetPerfectDirect";
+        private const string TimingOffsetHook = "PlayAssist.ReadTimingOffset";
+
+        private static double ReadTimingOffset(JudgeResult judgeResult)
+        {
+            if (!HookGuard.IsDisabled(TimingOffsetHook))
+            {
+                try { return ReadTimingOffsetDirect(judgeResult); }
+                catch (Exception e) { HookGuard.Fail(TimingOffsetHook, e); }
+            }
+            return UpdateResilience.SafeGetFieldOrProperty(judgeResult, "TimingOffsetMilliseconds", double.NaN);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining), Guarded(TimingOffsetHook)]
+        private static double ReadTimingOffsetDirect(JudgeResult judgeResult) => judgeResult.TimingOffsetMilliseconds;
 
         /// <summary>
         /// 1차: 프로퍼티 세터 직접 호출. 2차(세터가 없어졌거나 실패): 이름 기반 리플렉션.

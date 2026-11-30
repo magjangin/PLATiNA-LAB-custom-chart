@@ -20,7 +20,7 @@
 - **오프라인 인터롭 하네스:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\interop-harness` (`dotnet run -c Release`, 종료 코드 0 = 통과)
 - **후킹 명세서:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\hooks.md`
 - **차트(PPP JSON) 형식 & 커스텀 차트 사용법:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\chart_format.md`
-- **업데이트 내성 감사 & 감사 이력(1~33차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
+- **업데이트 내성 감사 & 감사 이력(1~34차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
 
 ---
 
@@ -109,6 +109,7 @@
 ---
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 34차(v1.5.5) 인게임 확인: 커스텀 곡/오버라이드 재도전 시 `CustomCharts.Process` 지연 읽기 캐시 히트 정상 동작, `ModConfig` 핫리로드 이중 스탬프 반영, `PlayAssist.ReadTimingOffset` 로그 및 `PlayOverlay` 모양 스프라이트 깜빡임 없음 확인.
 - 33차(v1.5.4) 인게임 확인: 판정바 첫 노트 이후 대기 구간 단락(`s_activeTickCount`), 재도전 시 이전 틱 즉시 소멸 및 `-0.0 ms` 미표시, 커스텀 곡 결과 화면 `ComputeAccuracy`/`ComputeMastery`/`FillSnapshot` 정상 동작.
 - 32차(v1.5.3) 인게임 확인: 커스텀 곡 `Inject`(`CollectBasePatterns`) 정상 주입, 결과 화면 `SendGameEnd`(`EnsureSectionRecordsDirect`) 정상 동작, `CustomCharts` 튜플 스탬프 핫리로드 정상 반영, 소수점 `#PLAYLEVEL` BMS 정상 표시.
 - 31차(v1.5.2) 인게임 확인: BGA 포함 커스텀 곡 `BGAPlayer.SetClip`(`GetVideoPlayerDirect`) 정상 재생, 결과 화면 `SendGameEnd`(`ReadFinalScoreDirect`) 점수 표시, 192분할 이상 고밀도 BMS 정상 플레이.
