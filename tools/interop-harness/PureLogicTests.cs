@@ -319,6 +319,17 @@ internal static class PureLogicTests
             Console.WriteLine($"   [FAIL BmsLevelMeter] level={lvlMeterChart.PlayLevel} (기대 10) meters={lvlMeterChart.MeterChanges.Count} (기대 0)");
             failed++;
         }
+
+        // 33차: 음수 마디(#-0111:01) 무시 + 중복 lanes(16, 16, 11, 12) 레인 소실 방지
+        var negLanePath = Path.Combine(tmp, "neg_measure_dup_lanes.bms");
+        File.WriteAllText(negLanePath, "#BPM 120\n#WAV01 ShortNote.wav\n#-0111:01\n#00116:01\n#00111:01\n#00112:01\n");
+        var negLanePpp = BmsConverter.Convert(BmsConverter.Parse(negLanePath), null, new[] { "16", "16", "11", "12" }, null);
+        var negLaneNotes = negLanePpp["notes"]!.AsArray();
+        if (negLaneNotes.Count != 3 || negLaneNotes[0]!["key"]?.GetValue<int>() != 1 || negLaneNotes[1]!["key"]?.GetValue<int>() != 2 || negLaneNotes[2]!["key"]?.GetValue<int>() != 3)
+        {
+            Console.WriteLine($"   [FAIL BmsNegDupLanes] notes={negLaneNotes.ToJsonString()}");
+            failed++;
+        }
         return failed;
     }
 

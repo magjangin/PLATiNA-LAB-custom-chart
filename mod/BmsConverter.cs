@@ -204,7 +204,7 @@ internal static class BmsConverter
             if (skipping) continue;
 
             // #mmmcc:data — 채널 데이터 (오브젝트 폭은 헤더를 다 읽은 뒤 정한다)
-            if (line.Length > 7 && line[6] == ':' && int.TryParse(line.AsSpan(1, 3), out var measure))
+            if (line.Length > 7 && line[6] == ':' && int.TryParse(line.AsSpan(1, 3), NumberStyles.None, CultureInfo.InvariantCulture, out var measure))
             {
                 dataLines?.Add((measure, InternChannel(line.AsSpan(4, 2)), StripWhitespace(line[7..].Trim())));
                 continue;
@@ -318,7 +318,7 @@ internal static class BmsConverter
         }
 
         // 레인 채널
-        var lanes = laneChannels?.Where(c => c.Length == 2).Select(c => c.ToUpperInvariant()).ToList();
+        var lanes = laneChannels?.Where(c => c.Length == 2).Select(c => c.ToUpperInvariant()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (lanes != null && lanes.Count > 4)
         {
             // 게임은 4라인(FourLines) 패턴이라 key 5 이상은 유효하지 않다

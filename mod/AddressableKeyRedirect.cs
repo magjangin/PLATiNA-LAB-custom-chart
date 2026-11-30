@@ -169,7 +169,7 @@ internal static class AddressableKeyRedirect
             __0 = new Il2CppSystem.Object(newPtr);
             ModHealth.Mark("Locate");
             bool first;
-            lock (s_logLock) first = s_loggedRedirects.Add(s);
+            lock (s_logLock) first = s_loggedRedirects.Count < 1024 && s_loggedRedirects.Add(s);
             if (first) Core.Log.Msg($"[KeyRedirect] '{s}' -> '{redirected}'");
         }
         catch (Exception e) { HookGuard.Fail(Hook, e); }

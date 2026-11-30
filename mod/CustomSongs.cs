@@ -445,6 +445,7 @@ internal static class CustomSongs
         // 새 폴더를 추가하거나 앞의 폴더를 지워도 기존 곡의 hwa_NNN·PatternIndex가 밀리지 않게 한다.
         var idMap = LoadSongIdMap();
         var usedNumbers = new HashSet<int>();
+        var reservedNumbers = new HashSet<int>(idMap.Values);
         int nextNumber = idMap.Count > 0 ? idMap.Values.Max() + 1 : 1;
         bool mapDirty = false;
         foreach (var folder in folders)
@@ -452,8 +453,9 @@ internal static class CustomSongs
             var name = Path.GetFileName(folder);
             if (!idMap.TryGetValue(name, out var number) || !usedNumbers.Add(number))
             {
-                number = nextNumber++;
+                number = FindAvailableSongNumber(usedNumbers, reservedNumbers, ref nextNumber);
                 usedNumbers.Add(number);
+                reservedNumbers.Add(number);
                 idMap[name] = number;
                 mapDirty = true;
             }
@@ -589,6 +591,20 @@ internal static class CustomSongs
             }
         }
         MarkInjected(patterns.Pointer, patterns.Count);
+    }
+
+    private static int FindAvailableSongNumber(HashSet<int> used, HashSet<int> reserved, ref int nextNumber)
+    {
+        if (nextNumber is >= 1 and <= 99999)
+        {
+            int n = nextNumber++;
+            if (!used.Contains(n)) return n;
+        }
+        for (int candidate = 1; candidate <= 99999; candidate++)
+            if (!reserved.Contains(candidate) && !used.Contains(candidate)) return candidate;
+        for (int candidate = 1; candidate <= 99999; candidate++)
+            if (!used.Contains(candidate)) return candidate;
+        return nextNumber++;
     }
 
     private static IntPtr s_injectedList;

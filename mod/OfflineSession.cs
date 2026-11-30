@@ -200,11 +200,25 @@ internal static class InGameSurface_SendGameEnd_Patch
 
         // 서버 응답에 들어 있던 정확도/P.A.T.C.H.를 게임의 계산식으로 직접 구한다 (없으면 결과 화면이 0%, 랭크 C로 나옴)
         int accuracy = 0, mastery = 0;
-        try { accuracy = ComputeAccuracy(request); }
-        catch (Exception e) { Core.Log.Warning($"[OfflineSession] 정확도 계산 실패 (0으로 진행): {e.Message}"); }
+        if (!HookGuard.IsDisabled(ComputeAccuracyHook))
+        {
+            try { accuracy = ComputeAccuracy(request); }
+            catch (Exception e)
+            {
+                if (!HookGuard.Fail(ComputeAccuracyHook, e))
+                    Core.Log.Warning($"[OfflineSession] 정확도 계산 실패 (0으로 진행): {e.Message}");
+            }
+        }
 
-        try { mastery = ComputeMastery(patternInfo, accuracy); }
-        catch (Exception e) { Core.Log.Warning($"[OfflineSession] P.A.T.C.H. 계산 실패 (0으로 진행): {e.Message}"); }
+        if (!HookGuard.IsDisabled(ComputeMasteryHook))
+        {
+            try { mastery = ComputeMastery(patternInfo, accuracy); }
+            catch (Exception e)
+            {
+                if (!HookGuard.Fail(ComputeMasteryHook, e))
+                    Core.Log.Warning($"[OfflineSession] P.A.T.C.H. 계산 실패 (0으로 진행): {e.Message}");
+            }
+        }
 
         if (response?.PlayResult is not null)
         {
@@ -213,13 +227,14 @@ internal static class InGameSurface_SendGameEnd_Patch
             Core.Log.Msg($"[OfflineSession] 로컬 판정 계산: accuracy={accuracy} mastery={mastery} (PlayResult 설정 acc={acc}, mastery={mas})");
         }
 
-        try
+        if (!HookGuard.IsDisabled(FillSnapshotHook))
         {
-            FillSnapshot(snapshot, finalScore, accuracy, mastery);
-        }
-        catch (Exception e)
-        {
-            Core.Log.Warning($"[OfflineSession] GameEndResultSnapShot 기록 예외 (기본값 진행): {e.Message}");
+            try { FillSnapshot(snapshot, finalScore, accuracy, mastery); }
+            catch (Exception e)
+            {
+                if (!HookGuard.Fail(FillSnapshotHook, e))
+                    Core.Log.Warning($"[OfflineSession] GameEndResultSnapShot 기록 예외 (기본값 진행): {e.Message}");
+            }
         }
 
         var emptyFeatureList = new Il2CppSystem.Collections.Generic.List<Il2CppPlatinaLab.Main.Common.FeatureId>();
@@ -292,24 +307,36 @@ internal static class InGameSurface_SendGameEnd_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("OfflineSession.CreateEmptySectionRecords")]
     private static Il2CppReferenceArray<SectionRecord> CreateEmptySectionRecords() => new(0);
 
+    private const string ComputeAccuracyHook = "OfflineSession.ComputeAccuracy";
+    private const string ComputeMasteryHook = "OfflineSession.ComputeMastery";
+    private const string FillSnapshotHook = "OfflineSession.FillSnapshot";
+    private const string ResponseArraysHook = "OfflineSession.ResponseArrays";
+
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("OfflineSession.CreateEndGameResponse")]
     private static EndGameResponse CreateEndGameResponse()
     {
         var response = new EndGameResponse();
         response.PlayResult = new PlayResult();
-        try { SetEmptyResponseArrays(response); }
-        catch (Exception e) { Core.Log.Warning($"[OfflineSession] EndGameResponse 빈 배열 초기화 실패: {e.Message}"); }
+        if (!HookGuard.IsDisabled(ResponseArraysHook))
+        {
+            try { SetEmptyResponseArrays(response); }
+            catch (Exception e)
+            {
+                if (!HookGuard.Fail(ResponseArraysHook, e))
+                    Core.Log.Warning($"[OfflineSession] EndGameResponse 빈 배열 초기화 실패: {e.Message}");
+            }
+        }
         return response;
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("OfflineSession.ResponseArrays")]
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(ResponseArraysHook)]
     private static void SetEmptyResponseArrays(EndGameResponse response)
     {
         response.GrantedItems = new Il2CppReferenceArray<Il2CppPlatinaLab.DataModel.ItemBase>(0);
         response.UpdatedAchievements = new Il2CppReferenceArray<UserAchievementState>(0);
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("결과 스냅샷 기록(FillSnapshot)")]
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(FillSnapshotHook)]
     private static void FillSnapshot(GameEndResultSnapShot snapshot, int finalScore, int accuracy, int mastery)
     {
         var zeroAccuracy = Il2CppPlatinaLab.Main.Common.Types.Accuracy.CreateFrom(0);
@@ -321,11 +348,11 @@ internal static class InGameSurface_SendGameEnd_Patch
         snapshot.RecordTotalMastery(snapshot.PlayedGameMode, zeroMastery, zeroMastery);
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("정확도 계산(ComputeAccuracy)")]
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(ComputeAccuracyHook)]
     private static int ComputeAccuracy(GameEndResult request) =>
         request?.Judge == null ? 0 : Il2CppPlatinaLab.Main.Mastery.Utility.AccuracyV2Formula.GetAccuracyV2(request.Judge, request.WasPaused).Total;
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("P.A.T.C.H. 계산(ComputeMastery)")]
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(ComputeMasteryHook)]
     private static int ComputeMastery(PatternInfo patternInfo, int accuracy)
     {
         var m = Il2CppPlatinaLab.Main.Mastery.Utility.MasteryV2Formula.CalcFromPatternInfo(patternInfo, accuracy);
