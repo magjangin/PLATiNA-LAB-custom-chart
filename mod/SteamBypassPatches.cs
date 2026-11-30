@@ -1,5 +1,3 @@
-using System;
-using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Il2CppCysharp.Threading.Tasks;
 using Il2CppHighendGames.GamePlatform;
@@ -15,7 +13,6 @@ using Il2CppPlatinaLab.Main.Select.PersonalAgendaToastBoard;
 using Il2CppPlatinaLab.Main.Story;
 using Il2CppPlatinaLab.Main.Tutorial;
 using Il2CppSteamworks;
-using Il2CppSystem.Collections.Generic;
 
 namespace PLATiNALAB.Mod;
 

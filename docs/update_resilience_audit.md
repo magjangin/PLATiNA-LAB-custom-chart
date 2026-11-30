@@ -795,6 +795,22 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 35차 항목.
 
+## 36차 (2026-11-30): 오토플레이/BMS/오버레이/미디어/리플렉션/헬스/하네스 개선 → v1.5.7
+
+대상: 전수 코드·하네스 감사(`mod/` 29개, `tools/` 6개, 문서 6개). `PlayAssist` `ReadIsScorable` 예외 격리, `BmsConverter` `PitchNote`/키 필터 수정, `PlayOverlay` 스프라이트 여유·부호 일관성·유휴 `Time.time` 단락, `CustomSong` 빈 메타 가드, `CustomMedia` 깨진 클립 파괴·`IsDisabled` 단락, `UpdateResilience` 정상 `null` 폴백 차단, `ModHealth` 오버로드별 필수 패치 구분, `CustomSongs.TryCheckCustomOrReadId` 네이티브 읽기 통합, 하네스 `Evaluate`/폴백/DLL 누락 실패 강화.
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[이름 패턴]`·`[패턴+모양]`·`[전체]` 누락 0·오탐 0, 람다 47/47·621/621, `[PureLogic]` 신규 `#WAVCMD`/`#WAVVOL`·피치 자동레인 테스트 포함 실패 0, `[Guarded]` 101·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Required]` 필수 11종 + 오프라인 필수 8종·`[Layout]` 393·`[Body]` 588·`[Reflect]` 52·`[GuardKey]` IsDisabled 95 / Fail 90 / Guarded 94 / 보고 전용 10·`[Fingerprint]` 실패 0·`[Offline]` 44). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C36-1 | `PlayAssist.ApplyAutoPlay` | `ReadIsScorable()`가 `AutoPlayHook` `try/catch` 안에 있어 `IsScorable` 바인딩 실패 시 `AutoPlayHook`이 꺼져 `RestoreAutoPlay()`가 `Extra.AutoPlay`를 되돌리지 못함 | `ReadIsScorable()`를 `IsScorableHook` `try/catch`로 분리 후 `RestoreAutoPlay()` 호출 |
+| C36-2 | `BmsConverter` (`Parse`·`Convert`) | `#WAVCMD`/`#WAVVOL` 등 지시어가 슬라이스 폭을 3으로 부풀림; `Role.Pitch`가 레인 검사 뒤에 있어 비레인 채널 피치 노트가 무시되고 피치 전용 채널이 자동 레인에 포함됨 | 2·3자리 영숫자 슬롯 ID 필터링(`WAVCMD`/`WAVVOL` 제외); `Role.Pitch`를 `!inLane`보다 먼저 처리하고 자동 레인 대상에서 피치 전용 채널 제외 |
+| C36-3 | `PlayOverlay.UpdateJudgmentBar`·`ClearShapeSpritesIfFull` | 레이아웃 배치 중 4개 스프라이트 생성 시 캐시 초기화로 방금 만든 스프라이트가 파괴될 수 있음; `displayMs`가 `0f`일 때 `(SLOW)`가 붙을 수 있음; 유휴 프레임에서도 `Time.time` 호출 | `ClearShapeSpritesIfFull(reserve: 4)` 적용, `FAST`/`SLOW` 부호를 `displayMs` 기준으로 통일, `s_hasPending` 도입 후 `Time.time`을 조기 단락 뒤로 이동 |
+| C36-4 | `CustomSong.Load`·`CustomMedia` (`GetClip`·`CreateAudioClip`) | `info.txt` 빈 값이 기본값·BMS 폴백을 덮어씀; `SetClipData` 실패 시 빈 `HEAudioClip`이 `s_clips`에 캐시됨; `GetClip`이 `IsDisabled` 확인 전에 디스크를 읽음 | `!string.IsNullOrWhiteSpace` 가드 추가; `!okBytes \|\| !okFormat` 시 `DestroyClip` 후 `null` 반환 및 `GetClip` 진입 시 `HookGuard.IsDisabled` 확인 |
+| C36-5 | `UpdateResilience`·`ModHealth`·`CustomSongPatches` | 프로퍼티가 정상적으로 `null`을 반환해도 `FindBacking`을 재실행함; `PatternParser.Parse`/`Application.Quit` 오버로드가 구분되지 않음; 선곡 스크롤마다 `SongInfo.Id` 네이티브 필드를 2회 읽음 | `TryGetRaw` 분리 + `TryCast`의 `null` 허용 타입 성공 처리; `ModHealth`·하네스에 파라미터 타입 시그니처 비교 추가; `CustomSongs.TryCheckCustomOrReadId`로 1회 조회 통합 |
+| C36-6 | `tools/interop-harness/Program.cs`·정리·문서 | `Evaluate` 실패·`FindModDll() == null`이 종료 코드 0으로 통과하고 `Config.cfg` 정규식 미매칭 시 fallback이 빠짐; 미사용 `using` 및 공백 잔존 | `Evaluate` 반환값 및 `FindModDll() == null` 실패 반영, SHA-512 미매칭 시 경고 후 시각 비교 폴백, `PureLogicTests` 회귀 추가, `using`/문서 v1.5.7 동기화 |
+
+확인 항목 (인게임): AGENTS.md §7의 36차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

@@ -1,9 +1,9 @@
 # PLATiNA LAB 차트(PPP) 형식 & 커스텀 차트 사용법
 
-초기 덤프 실측: 2026-10-30, `FourLines_Easy` (`Build 25981392`), 현재 검증 기준: `Build 26909943` (v1.5.5).
+초기 덤프 실측: 2026-10-30, `FourLines_Easy` (`Build 25981392`), 현재 검증 기준: `Build 26909943` (v1.5.7).
 
 ## 사용법
-1. 원하는 곡을 한 번 플레이 → `UserData\PLATiNALAB\ChartDump\{패턴키}.json` 생성 (MelonLoader 로그에 `원본 차트: {패턴키}` 출력)
+1. `UserData\MelonPreferences.cfg`의 `[PLATiNALAB]` 섹션에서 `DumpCharts = true`로 설정한 뒤 원하는 곡을 한 번 플레이 → `UserData\PLATiNALAB\ChartDump\{패턴키}.json` 생성 (MelonLoader 로그에 `원본 차트: {패턴키}` 출력)
 2. 그 파일을 복사해서 수정 → `UserData\PLATiNALAB\CustomCharts\{패턴키}.json` 으로 저장
 3. 같은 곡/난이도를 플레이하면 교체됨 (로그: `커스텀 차트 적용`). 파일은 매 플레이마다 다시 읽으므로 게임 재시작 불필요.
    - 원래대로 돌리려면 CustomCharts의 파일을 지우거나 이름을 바꾼다.
@@ -61,7 +61,7 @@
 - 레인: `info.txt`에 `lanes = 16,11,12,13`처럼 레인 1~4 순서의 채널을 적는다 (5개 이상 적으면 앞 4개만 쓰고 경고). 없으면 쓰인 채널을 BMSE 화면 순서(16, 11, 12, 13, 14, 15, 18, 19)로 앞에서 4개.
 - 곡 음원(`music.ogg`)을 가리키는 오브젝트 위치가 BGM 시작 위치가 된다(채널 무관). 없으면 position 1.
 - 오브젝트 ID는 2자리·3자리 모두 지원(`#WAV` 키 길이로 판단).
-- `#RANDOM`/`#IF`/`#ELSEIF`/`#ELSE`/`#ENDIF`(`#IFEND`)는 항상 **1번 분기**만 변환한다 (경고 로그, 중첩 `#IF` 미지원). `#ELSE`는 앞 분기가 골라지지 않았을 때만 들어간다.
+- `#RANDOM`/`#IF`/`#ELSEIF`/`#ELSE`/`#ENDIF`(`#IFEND`)는 항상 **1번 분기**만 변환하며, `#SETRANDOM N`은 지정된 `N`번 분기(유효하지 않으면 1번 분기)만 변환한다 (경고 로그, 중첩 `#IF` 미지원). `#ELSE`는 앞 분기가 골라지지 않았을 때만 들어간다.
 - 같은 위치·같은 레인에 겹친 노트는 하나로 합친다 (경고 로그). 단노트와 롱노트 시작이 겹치면 롱노트(더 긴 쪽)를 남긴다.
 - `#BPM`이 0 이하이면 무시하고 기본 130을 쓴다.
 - 곡 끝(`endPosition`)은 음원·영상 길이 + 1초까지 늘리며, 이때 BPM 변속(`bpms`)을 구간별로 반영한다 (STOP·박자 변경은 반영하지 못한다).
