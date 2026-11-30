@@ -44,10 +44,11 @@ internal static class UpdateResilience
         var type = target.GetType();
 
         var prop = FindProperty(type, memberName);
-        if (prop != null && prop.CanRead && TryGet(prop, target, out T value)) return value;
+        if (prop != null && prop.CanRead && TryGetRaw(prop, target, out var raw))
+            return TryCast(raw, out T value) ? value : defaultValue;
 
         var backing = FindBacking(type, memberName, write: false);
-        return backing != null && TryGet(backing, target, out value) ? value : defaultValue;
+        return backing != null && TryGetRaw(backing, target, out raw) && TryCast(raw, out T bval) ? bval : defaultValue;
     }
 
     /// <summary>
@@ -77,20 +78,20 @@ internal static class UpdateResilience
         return false;
     }
 
-    private static bool TryGet<T>(MemberInfo member, object target, out T value)
+    private static bool TryGetRaw(MemberInfo member, object target, out object raw)
     {
         try
         {
-            object raw = member switch
+            raw = member switch
             {
                 PropertyInfo p => p.GetValue(target),
                 FieldInfo f => f.GetValue(target),
                 _ => null,
             };
-            return TryCast(raw, out value);
+            return true;
         }
         catch { }
-        value = default;
+        raw = null;
         return false;
     }
 
@@ -111,26 +112,28 @@ internal static class UpdateResilience
 
     private static bool TryCast<T>(object raw, out T value)
     {
-        if (raw is T direct) { value = direct; return true; }
-        if (raw != null)
+        if (raw == null)
         {
-            var underlying = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
-            try
-            {
-                if (underlying.IsEnum)
-                {
-                    object parsed = raw is string s ? Enum.Parse(underlying, s, ignoreCase: true) : Enum.ToObject(underlying, raw);
-                    value = (T)parsed;
-                    return true;
-                }
-                if (raw is IConvertible && typeof(IConvertible).IsAssignableFrom(underlying))
-                {
-                    value = (T)Convert.ChangeType(raw, underlying, CultureInfo.InvariantCulture);
-                    return true;
-                }
-            }
-            catch { }
+            value = default;
+            return !typeof(T).IsValueType || Nullable.GetUnderlyingType(typeof(T)) != null;
         }
+        if (raw is T direct) { value = direct; return true; }
+        var underlying = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+        try
+        {
+            if (underlying.IsEnum)
+            {
+                object parsed = raw is string s ? Enum.Parse(underlying, s, ignoreCase: true) : Enum.ToObject(underlying, raw);
+                value = (T)parsed;
+                return true;
+            }
+            if (raw is IConvertible && typeof(IConvertible).IsAssignableFrom(underlying))
+            {
+                value = (T)Convert.ChangeType(raw, underlying, CultureInfo.InvariantCulture);
+                return true;
+            }
+        }
+        catch { }
         value = default;
         return false;
     }

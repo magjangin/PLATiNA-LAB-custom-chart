@@ -29,10 +29,11 @@ static class P
         };
         var asms = Directory.GetFiles(Interop, "*.dll").Select(f => { try { return AssemblyLoadContext.Default.LoadFromAssemblyPath(f); } catch { return null; } }).Where(a => a != null).ToList();
         if (args.Length > 0 && args[0] == "explore") { Explore(asms); return 0; }
-        Evaluate(asms);
+        bool evalOk = Evaluate(asms);
         bool textOk = VerifyTextSanitizer();
         bool pureOk = PureLogicTests.RunAll();
-        return VerifyModAssembly(asms) && textOk && pureOk ? 0 : 1;
+        bool modOk = VerifyModAssembly(asms);
+        return evalOk && modOk && textOk && pureOk ? 0 : 1;
     }
 
     /// <summary>곡 제목·아티스트 정규화 회귀 검사 (따옴표를 축약형으로 오인해 붙이던 문제 포함).</summary>
@@ -89,7 +90,7 @@ static class P
         foreach (var kv in memberNames.OrderByDescending(k => k.Value).Take(40)) Console.WriteLine($"{kv.Value,6} {kv.Key}");
     }
 
-    static void Evaluate(List<Assembly> asms)
+    static bool Evaluate(List<Assembly> asms)
     {
         var sets = new (string, InteropNames.Signals)[] {
             ("이름 패턴", InteropNames.Signals.NamePattern),
@@ -125,17 +126,26 @@ static class P
         }
         Console.WriteLine("멤버 모양 신호 종류별(O=판별): " + string.Join(", ", kinds.Select(k => $"{k.Key} {k.Value}")));
         Console.WriteLine($"어셈블리 {asms.Count}개, 타입 {total}개, 컴파일러 생성 타입(정답) {positives}개");
-        foreach (var (label, _) in sets)
+        bool ok = asms.Count > 0 && positives > 0;
+        foreach (var (label, sig) in sets)
         {
             Console.WriteLine($"[{label}] 누락 {miss[label].Count}, 오탐 {fp[label].Count}");
             foreach (var m in miss[label].Take(6)) Console.WriteLine("   누락 " + m);
             foreach (var m in fp[label].Take(12)) Console.WriteLine("   오탐 " + m);
+            if (fp[label].Count > 0) ok = false;
+            if (sig != InteropNames.Signals.MemberShape && miss[label].Count > 0) ok = false;
         }
 
         // 람다 본문 메서드 (Unity.Addressables, Il2CppPlatinaLab.Main): 이름에 _b__/_g__가 있는 메서드가 모두 판별되는지
         foreach (var an in new[] { "Unity.Addressables", "Il2CppPlatinaLab.Main" })
         {
-            var a = asms.First(x => x.GetName().Name == an);
+            var a = asms.FirstOrDefault(x => x.GetName().Name == an);
+            if (a == null)
+            {
+                Console.WriteLine($"   [FAIL Evaluate] 어셈블리 '{an}' 없음");
+                ok = false;
+                continue;
+            }
             int lambdas = 0, caught = 0;
             foreach (var t in InteropNames.SafeGetTypes(a))
             foreach (var m in t.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
@@ -145,6 +155,7 @@ static class P
                 if (InteropNames.IsCompilerGenerated(m)) caught++;
             }
             Console.WriteLine($"{an}: 람다/로컬 함수 이름 메서드 {lambdas}개 중 {caught}개 판별");
+            if (lambdas == 0 || caught != lambdas) ok = false;
         }
 
         // AddressableKeyRedirect 엄격 조건 재현
@@ -166,6 +177,7 @@ static class P
         }
         Console.WriteLine($"Locate 엄격 조건 {found.Count}건 (컴파일러 생성 제외 {skipped}): {string.Join(", ", found)}");
         s_strictLocateCount = found.Count;
+        return ok;
     }
 
     static int s_strictLocateCount = -1;
@@ -208,11 +220,13 @@ static class P
         if (dll.Exists)
         {
             var cfgPath = Path.Combine(Game, "MelonLoader", "Dependencies", "Il2CppAssemblyGenerator", "Config.cfg");
+            bool hashChecked = false;
             if (File.Exists(cfgPath))
             {
                 var hashMatch = Regex.Match(File.ReadAllText(cfgPath), @"GameAssemblyHash\s*=\s*""([0-9A-Fa-f]{128})""");
                 if (hashMatch.Success)
                 {
+                    hashChecked = true;
                     using var fs = File.OpenRead(dll.FullName);
                     using var sha = System.Security.Cryptography.SHA512.Create();
                     var actualHash = Convert.ToHexString(sha.ComputeHash(fs));
@@ -222,8 +236,12 @@ static class P
                         Console.WriteLine("   [FAIL Fingerprint] Il2CppAssemblies가 최신 GameAssembly.dll과 불일치 (Config.cfg GameAssemblyHash ≠ 실제 SHA-512) — 게임을 한 번 실행해 인터롭을 재생성하세요");
                     }
                 }
+                else
+                {
+                    Console.WriteLine($"   [WARN Fingerprint] Config.cfg에서 GameAssemblyHash(SHA-512)를 찾지 못해 파일 수정 시각 비교로 폴백합니다 ({cfgPath})");
+                }
             }
-            else
+            if (!hashChecked)
             {
                 var mainInterop = new FileInfo(Path.Combine(Interop, "Il2CppPlatinaLab.Main.dll"));
                 if (mainInterop.Exists && mainInterop.LastWriteTimeUtc < dll.LastWriteTimeUtc)
@@ -262,8 +280,8 @@ static class P
         var modPath = FindModDll();
         if (modPath == null)
         {
-            Console.WriteLine("모드 DLL 없음 — [Guarded]/[HarmonyPatch] 검증 건너뜀");
-            return true;
+            Console.WriteLine("   [FAIL ModAssembly] 모드 DLL 없음 — 먼저 `dotnet build mod\\PLATiNALAB.Mod.csproj -c Release`로 빌드하세요");
+            return false;
         }
         Console.WriteLine($"모드 검증 대상: {modPath}");
         var modAsm = AssemblyLoadContext.Default.LoadFromAssemblyPath(modPath);
@@ -728,11 +746,16 @@ static class P
         PatchedKeys.Add($"{targetType.Name}.{(methodType == 1 ? "get_" : methodType == 2 ? "set_" : "")}{methodName}");
 
         const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        void RecordResolved(MethodInfo m)
+        {
+            if (m == null) return;
+            PatchedKeys.Add($"{targetType.Name}.{m.Name}({string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name))})");
+        }
         if (methodType == 1) // Getter
         {
             var prop = targetType.GetProperty(methodName, any);
             resolved = prop?.GetGetMethod(true) ?? targetType.GetMethod("get_" + methodName, any);
-            if (resolved != null) { error = null; return true; }
+            if (resolved != null) { RecordResolved(resolved); error = null; return true; }
             error = $"{targetType.FullName}.{methodName} (Getter) 없음";
             return false;
         }
@@ -740,19 +763,19 @@ static class P
         {
             var prop = targetType.GetProperty(methodName, any);
             resolved = prop?.GetSetMethod(true) ?? targetType.GetMethod("set_" + methodName, any);
-            if (resolved != null) { error = null; return true; }
+            if (resolved != null) { RecordResolved(resolved); error = null; return true; }
             error = $"{targetType.FullName}.{methodName} (Setter) 없음";
             return false;
         }
         if (argTypes != null)
         {
             resolved = targetType.GetMethod(methodName, any, null, argTypes, null);
-            if (resolved != null) { error = null; return true; }
+            if (resolved != null) { RecordResolved(resolved); error = null; return true; }
             error = $"{targetType.FullName}.{methodName}({string.Join(", ", argTypes.Select(t => t?.Name ?? "?"))}) 없음";
             return false;
         }
         var matches = targetType.GetMethods(any).Where(m => m.Name == methodName).ToArray();
-        if (matches.Length == 1) { resolved = matches[0]; error = null; return true; }
+        if (matches.Length == 1) { resolved = matches[0]; RecordResolved(resolved); error = null; return true; }
         error = matches.Length == 0
             ? $"{targetType.FullName}.{methodName} 없음"
             : $"{targetType.FullName}.{methodName} 오버로드 {matches.Length}개 (AmbiguousMatch 위험)";

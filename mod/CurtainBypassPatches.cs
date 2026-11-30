@@ -1,5 +1,3 @@
-using System;
-using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppPlatinaLab.Main.Catalog.Scheme.Song;
@@ -8,7 +6,6 @@ using Il2CppPlatinaLab.Main.InGame.Score.Schema;
 using Il2CppPlatinaLab.Main.Result;
 using Il2CppPlatinaLab.Main.SceneLoader.Curtain;
 using Il2CppPlatinaLab.Main.Select.DetailViewer;
-using UnityEngine;
 
 namespace PLATiNALAB.Mod;
 
