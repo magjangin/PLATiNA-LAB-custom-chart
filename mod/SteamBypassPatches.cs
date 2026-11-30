@@ -275,7 +275,11 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbUserIdHook)]
-    private static void SetDbUserIdDirect(RuntimeDatabase db) { if (db.UserId is not null) db.UserId.Value = Offline.UserId; }
+    private static void SetDbUserIdDirect(RuntimeDatabase db)
+    {
+        if (db.UserId is not null)
+            db.UserId.Value = new Il2CppPlatinaLab.Main.User.UserId(new Il2CppSystem.Guid(BuildOfflineUserGuidString()));
+    }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbNicknameHook)]
     private static void SetDbNicknameDirect(RuntimeDatabase db) { if (db.UserNickname is not null) db.UserNickname.Value = Offline.Nickname; }
@@ -289,13 +293,49 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbProfileLoadedHook)]
     private static void SetDbProfileLoadedDirect(RuntimeDatabase db) { if (db.IsUserProfileLoaded is not null) db.IsUserProfileLoaded.Value = true; }
 
+    private static string BuildOfflineUserGuidString()
+    {
+        if (Guid.TryParse(Offline.UserId, out var parsed)) return parsed.ToString("D");
+        var hash = System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes("platinalab-offline:" + (Offline.UserId ?? "")));
+        var bytes = new byte[16];
+        Array.Copy(hash, bytes, 16);
+        return new Guid(bytes).ToString("D");
+    }
+
     private static void SetReactiveValue(object reactive, object value)
     {
         if (reactive == null) return;
         try
         {
             var prop = reactive.GetType().GetProperty("Value");
-            if (prop != null && prop.CanWrite) prop.SetValue(reactive, value);
+            if (prop != null && prop.CanWrite)
+            {
+                if (value is string s && prop.PropertyType != typeof(string) && prop.PropertyType != typeof(object))
+                {
+                    foreach (var ctor in prop.PropertyType.GetConstructors())
+                    {
+                        var ps = ctor.GetParameters();
+                        if (ps.Length != 1) continue;
+                        var pt = ps[0].ParameterType;
+                        if (pt == typeof(string))
+                        {
+                            value = ctor.Invoke(new object[] { s });
+                            break;
+                        }
+                        if (pt.Name == "Guid")
+                        {
+                            var guidObj = pt.GetConstructor(new[] { typeof(string) })?.Invoke(new object[] { BuildOfflineUserGuidString() });
+                            if (guidObj != null)
+                            {
+                                value = ctor.Invoke(new object[] { guidObj });
+                                break;
+                            }
+                        }
+                    }
+                }
+                prop.SetValue(reactive, value);
+            }
         }
         catch (Exception e)
         {
