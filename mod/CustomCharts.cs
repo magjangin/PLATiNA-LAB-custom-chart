@@ -212,28 +212,36 @@ internal static class CustomCharts
         }
     }
 
+    /// <summary>
+    /// 필요할 때만 원본 스트림을 관리 바이트 배열로 읽는다(지연 읽기).
+    /// 반환값이 false면 읽기에 실패했으나 원본 스트림을 처음으로 되감았으므로 호출부가 original을 그대로 돌려줄 수 있다.
+    /// </summary>
+    private static bool TryEnsureOriginalBytes(Il2CppSystem.IO.Stream original, ref byte[] bytes, ref bool attempted)
+    {
+        if (attempted) return bytes != null;
+        attempted = true;
+        bytes = ReadAll(original);
+        if (bytes != null) return true;
+        // 예전에는 빈 배열로 이어가서, 오버라이드가 없는 일반 곡도 빈 차트 스트림으로 바뀌었다.
+        // 원본을 처음으로 되감을 수 있으면 원본 그대로 돌려준다.
+        if (TryRewind(original)) return false;
+        bytes = Array.Empty<byte>();
+        return true;
+    }
+
     /// <summary>원본 스트림을 덤프하고, 커스텀 파일이 있으면 교체된 스트림을 돌려준다.</summary>
     public static Il2CppSystem.IO.Stream Process(string key, Il2CppSystem.IO.Stream original)
     {
         if (original == null) return original;
         var song = CustomSongs.ByKey(key);
+        var customPath = key != null ? Path.Combine(CustomDir, key + ".json") : null;
 
         // 일반 곡: 덤프도 꺼져 있고 교체할 커스텀 차트도 없으면 원본 스트림을 그대로 돌려준다.
-        // 예전에는 모든 곡의 차트 JSON을 통째로 읽어 관리 배열로 복사한 뒤 새 MemoryStream으로 다시 감쌌다.
-        if (song == null && !DumpEnabled && (key == null || !File.Exists(Path.Combine(CustomDir, key + ".json"))))
+        if (song == null && !DumpEnabled && (customPath == null || !File.Exists(customPath)))
             return original;
 
-        byte[] bytes = ReadAll(original);
-        if (bytes == null)
-        {
-            // 예전에는 빈 배열로 이어가서, 오버라이드가 없는 일반 곡도 빈 차트 스트림으로 바뀌었다.
-            // 원본을 처음으로 되감을 수 있으면 원본 그대로 돌려준다 (커스텀 곡은 기반 차트 없이 변환할 수 없다).
-            if (TryRewind(original)) return original;
-            bytes = Array.Empty<byte>();
-        }
-
-        var name = key ?? $"unknown_{bytes.Length}";
-        var customPath = Path.Combine(CustomDir, name + ".json");
+        byte[] bytes = null;
+        bool attempted = false;
 
         if (song != null)
         {
@@ -245,6 +253,7 @@ internal static class CustomCharts
                 {
                     var stamp = StampOf(bms, song.Song.MusicPath, song.Song.VideoPath);
                     if (TryGetCache(s_bmsCache, bms, stamp, out var cachedData)) return ToStream(cachedData);
+                    if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
 
                     var music = song.Song.MusicPath != null ? Path.GetFileName(song.Song.MusicPath) : "music.ogg";
                     var baseObj = JsonNode.Parse(bytes) as JsonObject;
@@ -263,6 +272,7 @@ internal static class CustomCharts
             // chart.json이 없으면 기반 차트에서 첫 노트만 남긴 템플릿을 만들어 둔다
             if (!File.Exists(song.ChartPath))
             {
+                if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
                 try
                 {
                     File.WriteAllBytes(song.ChartPath, CustomSongs.MakeFirstNoteChart(bytes));
@@ -275,6 +285,7 @@ internal static class CustomCharts
             {
                 var stamp = StampOf(song.ChartPath, song.Song.MusicPath, song.Song.VideoPath);
                 if (TryGetCache(s_jsonCache, song.ChartPath, stamp, out var cachedData)) return ToStream(cachedData);
+                if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
 
                 var chart = CustomSongs.PrepareChart(File.ReadAllBytes(song.ChartPath), bytes, song.Song);
                 StoreCache(s_jsonCache, song.ChartPath, stamp, chart);
@@ -284,12 +295,15 @@ internal static class CustomCharts
             catch (Exception e)
             {
                 Core.Log.Error($"[CustomCharts] {song.ChartPath} 읽기/파싱 실패, 기반 차트 사용: {e.Message}");
+                if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
                 return ToStream(bytes);
             }
         }
         else if (DumpEnabled)
         {
-            var dumpPath = Path.Combine(DumpDir, name + ".json");
+            if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
+            var dumpName = key ?? $"unknown_{bytes.Length}";
+            var dumpPath = Path.Combine(DumpDir, dumpName + ".json");
             try
             {
                 if (!File.Exists(dumpPath)) File.WriteAllBytes(dumpPath, bytes);
@@ -297,7 +311,7 @@ internal static class CustomCharts
             catch (Exception e) { Core.Log.Warning($"[CustomCharts] 덤프 실패: {e.Message}"); }
         }
 
-        if (key != null && File.Exists(customPath))
+        if (customPath != null && File.Exists(customPath))
         {
             try
             {
@@ -306,12 +320,12 @@ internal static class CustomCharts
 
                 var custom = File.ReadAllBytes(customPath);
                 StoreCache(s_jsonCache, customPath, stamp, custom);
-                Core.Log.Msg($"[CustomCharts] 커스텀 차트 적용: {name} ({custom.Length} bytes)");
+                Core.Log.Msg($"[CustomCharts] 커스텀 차트 적용: {key} ({custom.Length} bytes)");
                 return ToStream(custom);
             }
             catch (Exception e) { Core.Log.Error($"[CustomCharts] 커스텀 차트 읽기 실패, 원본 사용: {e.Message}"); }
         }
-        return ToStream(bytes);
+        return attempted ? ToStream(bytes) : original;
     }
 }
 

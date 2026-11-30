@@ -5,6 +5,25 @@
 
 ## [Unreleased]
 
+## [1.5.5] - 2026-11-30
+
+### 성능
+- `CustomCharts.Process`에 원본 스트림 지연 읽기(`TryEnsureOriginalBytes`)를 도입해, BMS/JSON 캐시 히트 시나 `DumpCharts=false` 상태에서 기존 곡 커스텀 차트(`CustomCharts\*.json`)를 적용할 때 불필요한 IL2CPP `MemoryStream` 생성·전체 바이트 복사 비용을 제거했다.
+- `BmsConverter.FindFor`에서 `Directory.EnumerateFiles` + `ReadOnlySpan<char>` 대소문자 무시 확장자 비교(`HasBmsExtension`)를 적용해 폴더 내 키음 파일마다 임시 확장자 문자열을 할당하던 비용을 없앴다.
+
+### 수정 (버그 및 안정성)
+- `BmsConverter.FindFor`에 폴더 존재 여부 확인 및 예외 가드를 추가해, 실행 중 곡 폴더가 이동·삭제되어도 `DirectoryNotFoundException`으로 중단되지 않도록 보강했다.
+- `CustomSong.Load`에서 `TryParseHeader` 예외 격리를 추가해, 같은 폴더의 손상·잠금 상태인 `.bms` 헤더 때문에 정상적인 `info.txt` 곡까지 목록에서 누락되지 않도록 방어했다.
+- `ModConfig.Load`의 변경 감지를 `(LastWriteTimeUtc.Ticks, Length)` 이중 스탬프 비교로 개선해 같은 초 내 재저장이나 저해상도 파일시스템 타임스탬프 환경에서도 설정 핫리로드를 놓치지 않게 했다.
+- `PlayOverlay`에서 `ClearShapeSpritesIfFull()`을 레이아웃 배치 전에 호출해 사용 중 스프라이트 파괴로 인한 깜빡임을 막고, `FindFont`·`ShapeSprite`의 `!= null`을 `is not null && !WasCollected`로 통일했다.
+
+### 변경 (업데이트 내성)
+- `PlayAssist`의 `PatternPlayer.ProcessJudgeResult` 로깅 전용 프로퍼티 `JudgeResult.TimingOffsetMilliseconds`를 `[Guarded("PlayAssist.ReadTimingOffset")]` + `UpdateResilience` 리플렉션 폴백으로 분리해, 해당 로깅 프로퍼티가 바뀌어도 판정바·올 퍼펙트 훅 본체가 꺼지지 않도록 격리했다(하네스 `[Guarded]` 100 → 101 · `[Reflect]` 51 → 52).
+
+### 문서 및 검증
+- 하네스 `PureLogicTests`에 `BmsConverter.FindFor` 미존재 폴더 `null` 반환 및 대문자 확장자(`.BMS`, `.BME`) 탐색 회귀 테스트를 추가했다.
+- `PROGRESS.md`, `AGENTS.md`, `docs/update_resilience_audit.md`, `docs/chart_format.md`를 34차 감사(v1.5.5) 및 최신 하네스 수치로 동기화했다.
+
 ## [1.5.4] - 2026-11-30
 
 ### 수정 (버그 및 안정성)

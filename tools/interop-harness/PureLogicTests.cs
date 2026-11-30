@@ -330,6 +330,23 @@ internal static class PureLogicTests
             Console.WriteLine($"   [FAIL BmsNegDupLanes] notes={negLaneNotes.ToJsonString()}");
             failed++;
         }
+
+        // 34차: FindFor 미존재 폴더 안전 반환(null) + 대문자 확장자(.BMS/.BME) 탐색
+        if (BmsConverter.FindFor(Path.Combine(tmp, "missing_folder"), "easy") != null)
+        {
+            Console.WriteLine("   [FAIL BmsFindMissingFolder] 미존재 폴더에서 null이 아닌 값 반환");
+            failed++;
+        }
+        var upperDir = Path.Combine(tmp, "upper_ext");
+        Directory.CreateDirectory(upperDir);
+        File.WriteAllText(Path.Combine(upperDir, "song_hard.BMS"), "");
+        File.WriteAllText(Path.Combine(upperDir, "song_easy.BME"), "");
+        if (Path.GetFileName(BmsConverter.FindFor(upperDir, "hard") ?? "") != "song_hard.BMS" ||
+            Path.GetFileName(BmsConverter.FindFor(upperDir, "easy") ?? "") != "song_easy.BME")
+        {
+            Console.WriteLine("   [FAIL BmsFindUpperExt] 대문자 확장자(.BMS/.BME) 탐색 실패");
+            failed++;
+        }
         return failed;
     }
 

@@ -149,11 +149,14 @@ internal sealed class CustomSong
         BmsConverter.BmsChart firstHeader = null;
         if (firstBms != null && (!hasTitle || !hasArtist || song.Bpm == null || (!levels.ContainsKey(difficulties[0]) && !levels.ContainsKey("level"))))
         {
-            firstHeader = BmsConverter.ParseHeader(firstBms);
-            if (!hasTitle && !string.IsNullOrWhiteSpace(firstHeader.Title)) song.Title = firstHeader.Title;
-            if (!hasArtist && !string.IsNullOrWhiteSpace(firstHeader.Artist)) song.Artist = firstHeader.Artist;
-            if (song.Bpm == null && firstHeader.Bpm > 0)
-                song.Bpm = firstHeader.Bpm.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            firstHeader = TryParseHeader(firstBms);
+            if (firstHeader != null)
+            {
+                if (!hasTitle && !string.IsNullOrWhiteSpace(firstHeader.Title)) song.Title = firstHeader.Title;
+                if (!hasArtist && !string.IsNullOrWhiteSpace(firstHeader.Artist)) song.Artist = firstHeader.Artist;
+                if (song.Bpm == null && firstHeader.Bpm > 0)
+                    song.Bpm = firstHeader.Bpm.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
         }
 
         for (int i = 0; i < difficulties.Count && i < 10; i++)
@@ -169,7 +172,7 @@ internal sealed class CustomSong
                 var bmsPath = BmsConverter.FindFor(folder, d);
                 var hdr = bmsPath == null ? null :
                     string.Equals(bmsPath, firstBms, StringComparison.OrdinalIgnoreCase) && firstHeader != null ? firstHeader :
-                    BmsConverter.ParseHeader(bmsPath);
+                    TryParseHeader(bmsPath);
                 lv = hdr != null && hdr.PlayLevel > 0 ? hdr.PlayLevel : 1;
             }
             song.Charts.Add(new CustomChart
@@ -181,6 +184,16 @@ internal sealed class CustomSong
             });
         }
         return song;
+    }
+
+    private static BmsConverter.BmsChart TryParseHeader(string path)
+    {
+        try { return BmsConverter.ParseHeader(path); }
+        catch (Exception e)
+        {
+            Core.Log.Warning($"[CustomSongs] BMS 헤더 읽기 실패 ({Path.GetFileName(path)}): {e.Message}");
+            return null;
+        }
     }
 
     public static string NormalizeDifficulty(string d) => BmsConverter.NormalizeDifficulty(d);

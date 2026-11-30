@@ -764,6 +764,22 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 33차 항목.
 
+## 34차 (2026-11-30): 차트 스트림 지연 복사·확장자 스팬·BMS 헤더 격리·설정 이중 스탬프·판정 로깅 격리 → v1.5.5
+
+대상: 전수 파일 감사(`mod/` 29개, `tools/` 6개, 문서 7개). `CustomCharts` 원본 스트림 지연 읽기, `BmsConverter.FindFor` 존재 가드/스팬 확장자 비교, `CustomSong.Load` `TryParseHeader` 격리, `ModConfig` 이중 스탬프, `PlayOverlay` 캐시 정리 순서/참조 비교, `PlayAssist` 로깅 프로퍼티 격리.
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[PureLogic]` 신규 `FindFor` 미존재 폴더/대문자 확장자 테스트 포함, `[Guarded]` 101·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Reflect]` 52·`[GuardKey]` IsDisabled 95 / Fail 88 / Guarded 94 / 보고 전용 11·`[Fingerprint]` 전 항목 실패 0). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C34-1 | `CustomCharts.Process` (병목·불필요 복사) | 캐시 히트·기존 곡 오버라이드 시에도 매번 원본 스트림을 `ReadAll`로 IL2CPP→관리 배열 복사 | `TryEnsureOriginalBytes` 지연 읽기로 캐시 미스/덤프 시에만 복사 |
+| C34-2 | `BmsConverter.FindFor`·`CustomSong.Load` (안정성·할당) | 폴더 삭제 시 `DirectoryNotFoundException`, 확장자마다 문자열 할당; 손상 `.bms` 헤더가 곡 전체 로드를 중단 | `Directory.Exists`/예외 가드·`HasBmsExtension` 스팬 비교; `TryParseHeader` 격리 |
+| C34-3 | `ModConfig.Load` (핫리로드 정확도) | `LastWriteTimeUtc.Ticks`만 비교해 동일 초 내 재저장·FAT32 환경에서 변경 감지 누락 가능 | `(Ticks, Length)` 이중 스탬프 비교로 개선 |
+| C34-4 | `PlayOverlay` (`FindFont`·`ShapeSprite`) (깜빡임·참조 비교) | `SetRect` 도중 캐시 일괄 정리 시 방금 만든 스프라이트 파괴 가능; `!= null` IL2CPP 호출 잔존 | `ClearShapeSpritesIfFull` 배치 전 호출 및 `is not null && !WasCollected` 통일 |
+| C34-5 | `PlayAssist.ProcessJudgeResult` (업데이트 내성) | 로깅용 `TimingOffsetMilliseconds`가 `Handle` 본체에 묶여 있어 바뀌면 판정바·올 퍼펙트 전체가 꺼짐 | `PlayAssist.ReadTimingOffset` `[Guarded]` + `UpdateResilience` 폴백으로 분리 |
+| C34-6 | 하네스·문서 (`PureLogicTests`, `PROGRESS`, `AGENTS`, `chart_format`) | `FindFor` 미존재 폴더/대문자 확장자 회귀 테스트와 34차 통계 반영 필요 | 회귀 테스트 추가 및 전 문서 v1.5.5·최신 하네스 수치 동기화 |
+
+확인 항목 (인게임): AGENTS.md §7의 34차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
