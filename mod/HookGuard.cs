@@ -48,7 +48,7 @@ internal static class HookGuard
             }
             return true;
         }
-        if (s_warned.TryAdd($"{hook}|{root.GetType().FullName}|{root.Message}", 0))
+        if (s_warned.Count < 512 && s_warned.TryAdd($"{hook}|{root.GetType().FullName}|{root.Message}", 0))
             Core.Log.Warning($"[HookGuard] {hook} 처리 중 예외 (훅 유지, 같은 예외는 다시 표시하지 않음): {root.GetType().Name}: {root.Message}");
         return false;
     }

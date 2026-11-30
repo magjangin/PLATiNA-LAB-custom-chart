@@ -50,6 +50,8 @@ static class P
             ("the 'S' rank", "the 'S' rank"),
             ("  double   space  ", "double space"),
             ("どりーむもーど", "どりーむもーど"),
+            ("Hello\u3000\u3000World\u200B", "Hello World"),
+            ("'", "'"),
         };
         int failed = 0;
         foreach (var (input, expected) in cases)

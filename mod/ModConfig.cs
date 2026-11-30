@@ -50,7 +50,7 @@ internal static class ModConfig
 
     private static void WarnOnce(string key, string msg)
     {
-        if (s_warned.Add(key)) Core.Log.Warning($"[Config] {msg}");
+        if (s_warned.Count < 256 && s_warned.Add(key)) Core.Log.Warning($"[Config] {msg}");
     }
 
     private const string DefaultText = @"# PLATiNA LAB 모드 설정 파일 (SaveCustomKey/config.txt)

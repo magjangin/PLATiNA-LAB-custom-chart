@@ -99,6 +99,7 @@ internal static class PlayOverlay
     private static int s_frame;
     private static bool s_built;                          // s_root를 만들었는지 (관리 플래그, 매 프레임 Unity == null 대신)
     private static readonly List<bool> s_tickEnabled = new(); // 틱 Image.enabled를 관리 쪽에서 기억 (게터도 IL2CPP 호출)
+    private static int s_activeTickCount;
     private static bool s_labelShown;
 
     /// <summary>
@@ -127,6 +128,17 @@ internal static class PlayOverlay
             if (s_labelShadow is not null && !s_labelShadow.WasCollected) s_labelShadow.enabled = false;
         }
         s_labelShown = false;
+        if (s_built && s_activeTickCount > 0)
+        {
+            for (int i = 0; i < s_ticks.Count && i < s_tickEnabled.Count; i++)
+            {
+                if (!s_tickEnabled[i]) continue;
+                var tick = s_ticks[i];
+                if (tick is not null && !tick.WasCollected) tick.enabled = false;
+                s_tickEnabled[i] = false;
+            }
+        }
+        s_activeTickCount = 0;
     }
 
     /// <summary>게임 루프 스레드에서 호출. error = 게임 단위(ms), 음수 = FAST.</summary>
@@ -140,10 +152,10 @@ internal static class PlayOverlay
         }
     }
 
-    /// <summary>같은 경고는 한 번만 남긴다 (매 프레임 도는 코드라 로그 스팸 방지).</summary>
+    /// <summary>같은 경고는 한 번만 남긴다 (매 프레임 도는 코드라 로그 스팸 및 집합 무한 증가 방지).</summary>
     private static void WarnOnce(string message)
     {
-        if (s_warned.Add(message)) Core.Log.Warning(message);
+        if (s_warned.Count < 256 && s_warned.Add(message)) Core.Log.Warning(message);
     }
 
     /// <summary>Core.OnUpdate (메인 스레드).</summary>
@@ -225,6 +237,7 @@ internal static class PlayOverlay
         s_built = true;
         s_ticks.Clear();
         s_tickEnabled.Clear();
+        s_activeTickCount = 0;
         s_keys.Clear();
         s_keyLayoutValid = false;
         s_barLayoutValid = false;
@@ -471,8 +484,8 @@ internal static class PlayOverlay
             SetRect(s_center, vertical ? new Box(cx - barW / 2f - 2f, cy - 1f, barW + 4f, 2f) : new Box(cx - 1f, cy - barH / 2f - 2f, 2f, barH + 4f), White);
         }
 
-        // 활성 틱·라벨·미해제 틱 이미지가 모두 없으면 매 프레임 루프를 건너뛴다 (28차)
-        if (!layoutChanged && s_history.Count == 0 && s_ticks.Count == 0 && !s_labelShown) return;
+        // 활성 틱·라벨·미해제 틱 이미지가 모두 없으면 매 프레임 루프를 건너뛴다 (33차: s_ticks 풀 크기가 아닌 활성 틱 수 기준)
+        if (!layoutChanged && s_history.Count == 0 && s_activeTickCount == 0 && !s_labelShown) return;
 
         const int MaxVisibleTicks = 32;
         int activeCount = Math.Min(s_history.Count, MaxVisibleTicks);
@@ -511,6 +524,7 @@ internal static class PlayOverlay
             tick.color = c; // 틱은 스프라이트 없는 사각형 (NewImage 기본값)
             if (!s_tickEnabled[i]) { tick.enabled = true; s_tickEnabled[i] = true; }
         }
+        s_activeTickCount = activeCount;
 
         if (s_last is HitTick last && now - last.Time < Duration)
         {
@@ -518,7 +532,8 @@ internal static class PlayOverlay
             if (s_labelVersion != s_hitVersion || layoutChanged)
             {
                 s_labelVersion = s_hitVersion;
-                string text = $"{(last.OffsetMs >= 0 ? "+" : "")}{last.OffsetMs:F1} ms · {JudgeName(last.Judgment)} ({(last.OffsetMs >= 0 ? "FAST" : "SLOW")})";
+                float displayMs = MathF.Abs(last.OffsetMs) < 0.05f ? 0f : last.OffsetMs;
+                string text = $"{(displayMs >= 0 ? "+" : "")}{displayMs:F1} ms · {JudgeName(last.Judgment)} ({(last.OffsetMs >= 0 ? "FAST" : "SLOW")})";
                 bool labelLeft = vertical && right;
                 float labelW = 320f * k, labelH = 24f * k;
                 var rect = vertical
@@ -652,6 +667,7 @@ internal static class PlayOverlay
             "Backspace" => "BS",
             _ => name.Length <= 4 ? name.ToUpperInvariant() : name[..4].ToUpperInvariant(),
         };
+        if (s_keyLabelCache.Count >= 256) s_keyLabelCache.Clear();
         s_keyLabelCache[code] = label;
         return label;
     }

@@ -5,6 +5,24 @@
 
 ## [Unreleased]
 
+## [1.5.4] - 2026-11-30
+
+### 수정 (버그 및 안정성)
+- `PlayOverlay.UpdateJudgmentBar`에서 대기 프레임 조기 단락이 `s_ticks.Count == 0`을 조건으로 삼아 첫 노트 이후 풀 크기가 0이 되지 않아 영영 단락되지 않던 버그를 수정했다(`s_activeTickCount` 기준). 또한 `Reset()` 시 이전 곡에 켜져 있던 틱 이미지까지 즉시 끄도록 동기화하고, 판정 오차 라벨에서 `-0.0 ms`가 출력되지 않도록 `0.05 ms` 미만 값을 `0`으로 정규화했다.
+- `BmsConverter.Parse`에서 `NumberStyles.None`을 적용해 `#-0111:01` 같은 음수 마디 번호 유입을 차단하고, `Convert`에서 `info.txt` `lanes`의 중복 채널(`16, 16, 11, 12`)을 제거해 뒤쪽 레인이 덮어써져 소실되던 버그를 수정했다.
+- `CustomSongs.Scan`에서 곡 번호가 상한(`99999`)에 도달해도 `1..99999`의 미사용 빈 번호를 찾아 할당하도록 보강했다.
+
+### 변경 (업데이트 내성)
+- `OfflineSession`의 `ComputeAccuracy`, `ComputeMastery`, `FillSnapshot`, `SetEmptyResponseArrays` 4개 보조 경로에 `HookGuard.IsDisabled` 단락과 `HookGuard.Fail` 보고를 연결해, 업데이트로 해당 API가 바뀌어도 매 플레이 종료마다 반복 예외가 나지 않도록 격리했다(하네스 `[GuardKey]` IsDisabled 90 → 94 · Fail 83 → 87, 보고 전용 `[Guarded]` 15 → 11).
+
+### 성능 및 메모리 관리
+- `HookGuard`, `ModConfig`, `PlayOverlay`, `AddressableKeyRedirect`, `CustomMedia`, `CustomSongPatches`, `OfflineMode`의 정적 로그·경고·키 라벨 캐시 컬렉션에 안전한 크기 상한(256~1024)을 적용해 장시간 실행 시 메모리 무한 증가를 차단했다.
+- `CustomMedia`의 `BGAPlayer_SetClip_Patch`와 `GetClip`·`GetCover` 캐시 조회에서 `UnityEngine.Object`의 `== null`/`!= null`(`op_Equality`/`op_Inequality` IL2CPP 호출)을 관리 참조 비교(`is null`/`is not null`)로 교체했다.
+
+### 문서 및 검증
+- 하네스 `PureLogicTests`에 음수 마디 무시 및 중복 `lanes` 채널 중복 제거 회귀 테스트를 추가하고, `VerifyTextSanitizer`에 전각/제로폭 공백 및 단독 아포스트로피 케이스(총 12건)를 추가했다.
+- `PROGRESS.md`, `AGENTS.md`, `docs/update_resilience_audit.md`, `docs/chart_format.md`를 33차 감사(v1.5.4) 및 최신 하네스 수치로 동기화했다.
+
 ## [1.5.3] - 2026-11-29
 
 ### 수정 (버그 및 안정성)
