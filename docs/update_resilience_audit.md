@@ -780,6 +780,21 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 34차 항목.
 
+## 35차 (2026-11-30): Build 26909943 (Unity 6000.3.28f1) 실인터롭 대응 & 하네스 SHA-512 검증 추가 → v1.5.6
+
+대상: 게임 Build `26909943`(Unity `6000.3.28f1`) 실제 실행으로 재생성된 `Il2CppAssemblies`(165개 어셈블리, 32,368개 타입) 기준 빌드/바인딩 실패 원인 해소 및 재발 방지.
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[이름 패턴]` 누락 0·오탐 0, `[Guarded]` 101개 실패 0, `[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Reflect]` 52·`[GuardKey]` IsDisabled 95 / Fail 88 / Guarded 94 / 보고 전용 11·`[Fingerprint]` `GameAssemblyHash` SHA-512 포함 실패 0). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C35-1 | `mod/PLATiNALAB.Mod.csproj`·`SteamBypassPatches` (`SetDbNicknameDirect`) | Unity `6000.3.28f1` 빌드에서 `RuntimeDatabase.UserNickname`이 `Il2CppR3.ReactiveProperty<string>`으로 변경되고 `Il2CppR3.dll`이 추가되어 `CS0012` 및 런타임 `MissingMethodException` 발생 | `Il2CppR3.dll` 참조 추가 및 새 인터롭 기준 재컴파일 |
+| C35-2 | `SteamBypassPatches` (`SetDbUserIdDirect`·`SetReactiveValue`) | `RuntimeDatabase.UserId`가 `string`에서 `UserId(Il2CppSystem.Guid)`로 변경되어 `CS0029` 및 런타임 `MissingMethodException` 발생 | `BuildOfflineUserGuidString` 추가해 `UserId(new Il2CppSystem.Guid(...))` 대입 및 리플렉션 폴백의 `Guid` 래핑 지원 |
+| C35-3 | `InteropNames.s_typePatterns` | 새 `Il2CppR3.dll`의 C# `file`-scoped 타입(`_LiveList_<65hex>__...`) 1건이 `[이름 패턴]`에서 누락 | `^_.+_[0-9A-Fa-f]{64,}__` 정규식 추가 (누락 0·오탐 0) |
+| C35-4 | `tools/interop-harness/Program.cs` (`VerifyFingerprint`) | 게임 업데이트 후 MelonLoader를 돌리지 않아 구버전 `Il2CppAssemblies`가 남아 있을 때도 하네스가 통과되는 사각지대 | `Config.cfg` `GameAssemblyHash` vs `GameAssembly.dll` SHA-512 일치 검사 추가(미생성 시 실패) |
+| C35-5 | `Core.cs`·문서 (`AGENTS`, `PROGRESS`, `README`, `CHANGELOG`, `hooks`) | Unity 버전 `6000.3.25f1` 표기 잔존 및 `v1.5.6` 반영 필요 | `1.5.6` 버전 업 및 `6000.3.28f1`·35차 하네스 결과 동기화 |
+
+확인 항목 (인게임): AGENTS.md §7의 35차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
