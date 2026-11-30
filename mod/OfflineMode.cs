@@ -64,7 +64,7 @@ internal static class Offline
     /// </summary>
     public static void LogOnce(string key, string message)
     {
-        if (s_logged.TryAdd(key, 0)) Core.Log.Msg(message + " (이후 같은 로그 생략)");
+        if (s_logged.Count < 256 && s_logged.TryAdd(key, 0)) Core.Log.Msg(message + " (이후 같은 로그 생략)");
     }
 
     public static void NoteBlockedError() => Interlocked.Exchange(ref s_lastBlockedErrorTick, Environment.TickCount64);
@@ -81,7 +81,11 @@ internal static class Offline
     {
         const long WindowMs = 10_000;
         // 람다 GetOrAdd는 Il2Cppmscorlib 참조 환경에서 CS0656(NullableAttribute)을 낸다 → TryGetValue + GetOrAdd(값)
-        if (!s_warnState.TryGetValue(key, out var st)) st = s_warnState.GetOrAdd(key, new long[] { 0, 0 });
+        if (!s_warnState.TryGetValue(key, out var st))
+        {
+            if (s_warnState.Count >= 256) s_warnState.Clear();
+            st = s_warnState.GetOrAdd(key, new long[] { 0, 0 });
+        }
         long now = Environment.TickCount64;
         lock (st)
         {

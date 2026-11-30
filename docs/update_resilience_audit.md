@@ -748,6 +748,22 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 32차 항목.
 
+## 33차 (2026-11-30): 오버레이 대기 단락 수정·BMS 음수마디/중복레인 수정·정적 캐시 상한·HookGuard 단락 승격 → v1.5.4
+
+대상: 전수 파일 감사(`mod/` 29개, `tools/` 6개, 문서 7개). `PlayOverlay` 활성 틱 단락/`-0.0 ms` 방지, `BmsConverter` 음수 마디/중복 레인, `CustomSongs` ID 번호 고갈 폴백, 정적 캐시/로그 상한, `CustomMedia` `UnityEngine.Object` 참조 비교화, `OfflineSession` 4개 경로 `HookGuard` 승격.
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[TextSanitizer]` 12건·`[PureLogic]` 음수 마디/중복 레인 테스트 포함, `[Guarded]` 100·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Reflect]` 51·`[GuardKey]` IsDisabled 94 / Fail 87 / Guarded 93 / 보고 전용 11·`[Fingerprint]` 전 항목 실패 0). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C33-1 | `PlayOverlay.UpdateJudgmentBar`·`Reset` (UI 버그) | `s_ticks` 풀 리스트 크기가 0이 되지 않아 첫 노트 이후 대기 단락이 무효화됨; 재도전 시 활성 틱 잔류 및 `-0.0 ms` 표시 가능 | `s_activeTickCount` 도입해 단락·리셋 동기화, `|ms| < 0.05`일 때 `0` 정규화 |
+| C33-2 | `BmsConverter` `Parse`·`Convert`, `CustomSongs.Scan` (파싱/ID 버그) | `#-0111:01` 음수 마디 통과; `lanes` 중복 시 앞 레인 덮어씀; 99999 초과 시 다음 실행에서 ID 불일치 | `NumberStyles.None` 적용; `Distinct` 중복 제거; `1..99999` 빈 번호 폴백 탐색 |
+| C33-3 | `HookGuard`·`ModConfig`·`PlayOverlay`·`AddressableKeyRedirect`·`CustomMedia`·`CustomSongPatches`·`OfflineMode` (메모리) | 정적 로그/경고/라벨 캐시 컬렉션에 상한이 없어 장시간 실행 시 무한 누적 가능 | 컬렉션별 상한(256~1024) 적용 |
+| C33-4 | `CustomMedia` (`GetClip`·`GetCover`·`BGAPlayer.SetClip`) (핫패스) | `UnityEngine.Object`에 `== null`/`!= null`(`il2cpp_runtime_invoke`) 호출 | `is null` / `is not null` 관리 참조 비교로 교체 |
+| C33-5 | `OfflineSession` (`ComputeAccuracy`·`ComputeMastery`·`FillSnapshot`·`SetEmptyResponseArrays`) (업데이트 내성) | 보고 전용 `[Guarded]` 상태라 업데이트로 깨졌을 때 매 곡 종료마다 반복 예외 발생 | `HookGuard.IsDisabled` 단락 및 `HookGuard.Fail` 보고 연결 |
+| C33-6 | 하네스·문서 (`PureLogicTests`, `Program`, `PROGRESS`, `AGENTS`, `chart_format`) | 음수 마디/중복 레인·특수 공백 테스트와 33차 통계 반영 필요 | 회귀 케이스 추가 및 전 문서 v1.5.4·최신 하네스 수치 동기화 |
+
+확인 항목 (인게임): AGENTS.md §7의 33차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

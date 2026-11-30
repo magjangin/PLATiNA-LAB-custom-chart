@@ -96,7 +96,7 @@ internal static class CustomMedia
         long ticks = GetWriteTicks(path);
         lock (s_clipLock)
         {
-            if (s_clips.TryGetValue(path, out var cached) && cached.Ticks == ticks && cached.Clip != null && !cached.Clip.WasCollected)
+            if (s_clips.TryGetValue(path, out var cached) && cached.Ticks == ticks && cached.Clip is not null && !cached.Clip.WasCollected)
             {
                 TouchLru(s_clipLru, cached.Node);
                 return cached.Clip;
@@ -112,11 +112,11 @@ internal static class CustomMedia
 
         var bytes = File.ReadAllBytes(path);
         var clip = CreateAudioClip(bytes);
-        if (clip == null) return null;
+        if (clip is null) return null;
 
         lock (s_clipLock)
         {
-            if (s_clips.TryGetValue(path, out var race) && race.Ticks == ticks && race.Clip != null && !race.Clip.WasCollected)
+            if (s_clips.TryGetValue(path, out var race) && race.Ticks == ticks && race.Clip is not null && !race.Clip.WasCollected)
             {
                 DestroyClip(clip);
                 TouchLru(s_clipLru, race.Node);
@@ -329,7 +329,7 @@ internal static class CustomMedia
         long ticks = GetWriteTicks(path);
         lock (s_coverLock)
         {
-            if (s_covers.TryGetValue(path, out var cached) && cached.Ticks == ticks && cached.Sprite != null && !cached.Sprite.WasCollected)
+            if (s_covers.TryGetValue(path, out var cached) && cached.Ticks == ticks && cached.Sprite is not null && !cached.Sprite.WasCollected)
             {
                 cached.CheckedAt = now;
                 TouchLru(s_coverLru, cached.Node);
@@ -382,7 +382,7 @@ internal static class CustomMedia
         {
             if (s_covers.TryGetValue(path, out var existing))
             {
-                if (existing.Ticks == ticks && existing.Sprite != null && !existing.Sprite.WasCollected)
+                if (existing.Ticks == ticks && existing.Sprite is not null && !existing.Sprite.WasCollected)
                 {
                     DestroySprite(sprite);
                     TouchLru(s_coverLru, existing.Node);
@@ -500,7 +500,7 @@ internal static class SoundData_FromHEAudioClip_Patch
     private static void TryReplace(ref HEAudioClip audioClip, ref Il2CppSystem.Action afterDispose, string baseId, string path)
     {
         var name = audioClip.name ?? "";
-        if (s_seen.TryAdd(name, 0)) Core.Log.Msg($"[CustomMedia] 음원 로드 감지: '{name}'");
+        if (s_seen.Count < 1024 && s_seen.TryAdd(name, 0)) Core.Log.Msg($"[CustomMedia] 음원 로드 감지: '{name}'");
         if (!name.Contains(baseId, StringComparison.Ordinal)) return;
         var customClip = CustomMedia.GetClip(path);
         if (customClip == null) return;
@@ -522,7 +522,7 @@ internal static class BGAPlayer_SetClip_Patch
     private static void Postfix(BGAPlayer __instance, bool isLooping)
     {
         var path = CustomSongs.Current?.Song.VideoPath;
-        if (path == null || __instance == null || HookGuard.IsDisabled(Hook)) return;
+        if (path == null || __instance is null || HookGuard.IsDisabled(Hook)) return;
         try { Apply(__instance, isLooping, path); }
         catch (Exception e)
         {
