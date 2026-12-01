@@ -5,6 +5,19 @@
 
 ## [Unreleased]
 
+## [1.5.9] - 2026-12-01
+
+### 변경 (업데이트 내성 강화)
+- `OfflineSession`의 `CreateRecordDirect`, `ReadMasteryRawDirect`, `CreateEmptySectionRecords`와 `CustomSongPatches`의 `SetTextRenderTypeDirect`를 보고 전용 `[Guarded]`에서 `HookGuard.IsDisabled` 단락·`HookGuard.Fail` 보고 경로로 승격해, 업데이트로 해당 API가 바뀌어도 매 곡 종료·카테고리 UI 갱신마다 예외가 반복되지 않게 격리했다(하네스 `[GuardKey]` IsDisabled 95 → 99 · Fail 90 → 94 · 보고 전용 10 → 6).
+- `CreateEmptySectionRecords`의 반환 타입을 `object`로 전환해 비-`[Guarded]` `EnsureSectionRecords`가 `SectionRecord` 게임 타입에 직접 결합되지 않도록 격리했다.
+
+### 성능 및 스레드 안전성
+- 핫패스(`PatternPlayer.DetermineRunning`, `SongCategoryResourceCollection.GetDataSet`, `InGameSettingManager.Save`, `PatternPlayer.ProcessJudgeResult`, `PatternPlayer.ProcessInputEvent`)의 `UnityEngine.Object` `== null` / `!= null` 비교를 관리 참조 비교(`is null` / `is not null`)로 교체해 불필요한 `il2cpp_runtime_invoke` 호출을 제거했다.
+- `ModHealth.DisableCustomSongs`와 `DiagnosticPatches.Apply`에 `Interlocked.Exchange`를 적용하고 `ModHealth.CheckRequiredPatches`에 `Core.Patcher == null` 방어 가드를 추가했다.
+
+### 문서 및 검증
+- `PROGRESS.md`, `AGENTS.md`, `docs/chart_format.md`, `docs/update_resilience_audit.md`를 38차 감사(v1.5.9) 및 최신 하네스 수치로 동기화했다.
+
 ## [1.5.8] - 2026-12-01
 
 ### 수정 (버그 및 안정성)

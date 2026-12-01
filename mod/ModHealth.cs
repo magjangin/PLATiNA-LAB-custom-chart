@@ -54,8 +54,8 @@ internal static class ModHealth
     private static CustomSong s_playing;
     private static bool s_checked;
 
-    private static volatile bool s_customSongsAllowed = true;
-    public static bool CustomSongsAllowed => s_customSongsAllowed;
+    private static int s_customSongsAllowed = 1;
+    public static bool CustomSongsAllowed => Volatile.Read(ref s_customSongsAllowed) != 0;
 
     /// <summary>
     /// 실행 중 필수 경로가 망가졌을 때(HookGuard가 바인딩 실패 감지) 커스텀 곡 주입을 끈다.
@@ -63,8 +63,7 @@ internal static class ModHealth
     /// </summary>
     public static void DisableCustomSongs(string reason)
     {
-        if (!s_customSongsAllowed) return;
-        s_customSongsAllowed = false;
+        if (Interlocked.Exchange(ref s_customSongsAllowed, 0) == 0) return;
         Core.Log.Error($"[Health] 커스텀 곡 주입을 끕니다: {reason}");
     }
 
@@ -118,7 +117,7 @@ internal static class ModHealth
 
     private static void CheckRequiredPatches()
     {
-        if (s_checked) return;
+        if (s_checked || Core.Patcher == null) return;
         s_checked = true;
         try
         {
