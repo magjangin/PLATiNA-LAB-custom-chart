@@ -215,6 +215,13 @@ internal static class PlayOverlay
         s_root = null;
         s_built = false;
         s_rootActive = s_barActive = s_keyActive = false;
+        s_ticks.Clear();
+        s_tickEnabled.Clear();
+        s_keys.Clear();
+        s_activeTickCount = 0;
+        s_labelShown = false;
+        s_barLayoutValid = false;
+        s_keyLayoutValid = false;
         if (root is not null)
         {
             try { UnityEngine.Object.Destroy(root); } catch { }
@@ -777,9 +784,10 @@ internal static class PlayOverlay
         if (w < 2 || h < 2) return null;
         if (s_shapeSprites.TryGetValue((shape, w, h), out var cached) && cached is not null && !cached.WasCollected) return cached;
         ClearShapeSpritesIfFull();
+        Texture2D tex = null;
         try
         {
-            var tex = new Texture2D(w, h, TextureFormat.ARGB32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+            tex = new Texture2D(w, h, TextureFormat.ARGB32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
             var pixels = new Color[w * h];
             for (int y = 0; y < h; y++)
             {
@@ -799,6 +807,10 @@ internal static class PlayOverlay
         }
         catch (Exception e)
         {
+            if (tex is not null && !tex.WasCollected)
+            {
+                try { UnityEngine.Object.Destroy(tex); } catch { }
+            }
             WarnOnce($"[JudgmentBar] 모양 텍스처 생성 실패, 사각으로 그림: {e.Message}");
             return null;
         }
