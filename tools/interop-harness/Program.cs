@@ -46,6 +46,7 @@ static class P
             ("it ' s", "it's"),
             ("o ' clock", "o'clock"),
             ("Don’t Stop", "Don't Stop"),
+            ("don ʼ t", "don't"),
             ("Rock 'n' Roll", "Rock 'n' Roll"),
             ("He said 'hello' world", "He said 'hello' world"),
             ("the 'S' rank", "the 'S' rank"),

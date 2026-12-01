@@ -10,13 +10,14 @@ namespace PLATiNALAB.Mod;
 internal static class MediaDuration
 {
     private const int MaxCache = 64;
-    private static readonly ConcurrentDictionary<string, (long Ticks, double? Duration)> s_cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, (long Ticks, long Length, double? Duration)> s_cache = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Ogg Vorbis: 마지막 페이지의 granule position / 식별 헤더의 샘플레이트. 대용량 파일 전체 로드 없이 스트림 앞/뒤만 읽는다.</summary>
     public static double? Ogg(string path) => Cached("ogg", path, ReadOgg);
 
     /// <summary>
     /// 음원 길이. RIFF 헤더면 WAV, 아니면 Ogg Vorbis로 읽는다 (CustomMedia.CreateAudioClip과 같은 기준).
+    /// 한 번 연 FileStream을 되감아 그대로 넘겨 이중 파일 오픈 syscall을 피한다.
     /// 읽지 못하면 null — 호출부가 경고해야 곡이 기반 곡 길이에서 조용히 끝나지 않는다.
     /// </summary>
     public static double? Audio(string path) => Cached("audio", path, ReadAudio);
@@ -26,19 +27,29 @@ internal static class MediaDuration
         try
         {
             Span<byte> magic = stackalloc byte[4];
-            using (var fs = File.OpenRead(path))
-                if (fs.Read(magic) == 4 && magic.SequenceEqual("RIFF"u8)) return ReadWav(path);
+            using var fs = File.OpenRead(path);
+            bool isRiff = fs.Read(magic) == 4 && magic.SequenceEqual("RIFF"u8);
+            fs.Position = 0;
+            return isRiff ? ReadWav(fs) : ReadOgg(fs);
         }
-        catch (Exception e) { Core.Log.Warning($"[MediaDuration] 음원 형식 확인 실패: {e.Message}"); return null; }
-        return ReadOgg(path);
+        catch (Exception e) { Core.Log.Warning($"[MediaDuration] 음원 길이 읽기 실패: {e.Message}"); return null; }
     }
 
-    /// <summary>WAV: fmt 청크의 byteRate와 data 청크 크기. data 크기가 0이거나 0xFFFFFFFF(스트리밍 기록)면 파일 끝까지로 본다.</summary>
     private static double? ReadWav(string path)
     {
         try
         {
             using var fs = File.OpenRead(path);
+            return ReadWav(fs);
+        }
+        catch (Exception e) { Core.Log.Warning($"[MediaDuration] wav 길이 읽기 실패: {e.Message}"); return null; }
+    }
+
+    /// <summary>WAV: fmt 청크의 byteRate와 data 청크 크기. data 크기가 0이거나 0xFFFFFFFF(스트리밍 기록)면 파일 끝까지로 본다.</summary>
+    private static double? ReadWav(FileStream fs)
+    {
+        try
+        {
             long len = fs.Length;
             if (len < 44) return null;
             var hdr = new byte[12];
@@ -81,19 +92,23 @@ internal static class MediaDuration
     private static double? Cached(string kind, string path, Func<string, double?> reader)
     {
         if (string.IsNullOrEmpty(path)) return null;
-        long ticks = 0;
-        try { ticks = File.GetLastWriteTimeUtc(path).Ticks; } catch { }
+        long ticks = 0, length = -1;
+        try
+        {
+            var fi = new FileInfo(path);
+            if (!fi.Exists) return null;
+            ticks = fi.LastWriteTimeUtc.Ticks;
+            length = fi.Length;
+        }
+        catch { return null; }
         var key = $"{kind}:{path}";
-        if (ticks != 0 && s_cache.TryGetValue(key, out var cached) && cached.Ticks == ticks)
+        if (s_cache.TryGetValue(key, out var cached) && cached.Ticks == ticks && cached.Length == length)
             return cached.Duration;
 
         var dur = reader(path);
         if (dur is { } d && (d <= 0 || double.IsNaN(d) || double.IsInfinity(d))) dur = null;
-        if (ticks != 0)
-        {
-            if (s_cache.Count >= MaxCache && !s_cache.ContainsKey(key)) s_cache.Clear();
-            s_cache[key] = (ticks, dur);
-        }
+        if (s_cache.Count >= MaxCache && !s_cache.ContainsKey(key)) s_cache.Clear();
+        s_cache[key] = (ticks, length, dur);
         return dur;
     }
 
@@ -102,6 +117,15 @@ internal static class MediaDuration
         try
         {
             using var fs = File.OpenRead(path);
+            return ReadOgg(fs);
+        }
+        catch (Exception e) { Core.Log.Warning($"[MediaDuration] ogg 길이 읽기 실패: {e.Message}"); return null; }
+    }
+
+    private static double? ReadOgg(FileStream fs)
+    {
+        try
+        {
             long fileLen = fs.Length;
             if (fileLen < 64) return null;
 
