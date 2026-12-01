@@ -10,7 +10,7 @@ namespace PLATiNALAB.Mod;
 /// </summary>
 internal static class DiagnosticPatches
 {
-    private static bool s_applied;
+    private static int s_applied;
 
     // 오프라인 하네스([Diag])가 이 테이블을 읽어 게임 인터롭에 대상 타입·메서드가 실제로 존재하는지 함께 검증한다.
     private static readonly (string TypeName, string MethodName, string Prefix, string Postfix)[] s_targets =
@@ -24,8 +24,7 @@ internal static class DiagnosticPatches
 
     public static void Apply(HarmonyLib.Harmony harmony)
     {
-        if (s_applied || harmony == null) return;
-        s_applied = true;
+        if (harmony == null || Interlocked.Exchange(ref s_applied, 1) == 1) return;
 
         foreach (var (typeName, methodName, prefix, postfix) in s_targets)
             TryPatch(harmony, typeName, methodName, prefix, postfix);

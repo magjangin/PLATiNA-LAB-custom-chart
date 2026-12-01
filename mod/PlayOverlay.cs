@@ -590,7 +590,7 @@ internal static class PlayOverlay
         /// <summary>키 입력마다 게임 루프 스레드에서 불린다. 게임 멤버 접근은 HandleInput으로 격리 (HookGuard 설명 참고).</summary>
         private static void Prefix(PatternPlayer __instance, PatternPlayer.InputEvent input)
         {
-            if (!InPlay || !ModConfig.EnableKeyViewer || __instance == null || HookGuard.IsDisabled(Hook)) return;
+            if (!InPlay || !ModConfig.EnableKeyViewer || __instance is null || HookGuard.IsDisabled(Hook)) return;
             try { HandleInput(__instance, input); }
             catch (Exception e)
             {

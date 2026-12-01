@@ -826,6 +826,20 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 37차 항목.
 
+## 38차 (2026-12-01): 보고 전용 `[Guarded]` 4종 단락 승격·핫패스 참조 비교·원자적 상태 전환 → v1.5.9
+
+대상: 업데이트 내성 및 다중 스레드 핫패스 감사(`OfflineSession`, `CustomSongPatches`, `PlayAssist`, `PlayOverlay`, `ModHealth`, `DiagnosticPatches`).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[Guarded]` 101·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Required]` 11+8·`[Layout]` 399·`[Body]` 592·`[Reflect]` 52·`[GuardKey]` IsDisabled 99 / Fail 94 / Guarded 94 / 보고 전용 6·`[Fingerprint]` 실패 0·`[Offline]` 44). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C38-1 | `OfflineSession` (`CreateRecordDirect`·`ReadMasteryRawDirect`·`CreateEmptySectionRecords`) | 보고 전용 상태라 업데이트로 시그니처가 바뀌면 매 플레이 종료마다 반복 예외 발생 | `HookGuard.IsDisabled`/`Fail` 단락 승격; `CreateEmptySectionRecords` `object` 반환으로 비-`[Guarded]` 결합 차단 |
+| C38-2 | `CustomSongPatches.TextResource` (`SetTextRenderTypeDirect`) | 5개 카테고리 슬롯 생성 중 1회 실패해도 매 슬롯마다 예외 반복 | `SetTextRenderTypeDirectHook` `IsDisabled`/`Fail` 단락 연결 |
+| C38-3 | `CustomSongPatches`·`PlayAssist`·`PlayOverlay` 핫패스 5곳 | `DetermineRunning`·`GetDataSet`·`Save`·`ProcessJudgeResult`·`ProcessInputEvent`에 Unity `== null`/`!= null`(`il2cpp_runtime_invoke`) 잔존 | `is null` / `is not null && !WasCollected` 관리 참조 비교로 교체 |
+| C38-4 | `ModHealth`·`DiagnosticPatches` (스레드 안전성) | 다중 스레드 경합 시 중복 비활성화 로그·중복 진단 패치 가능; `Core.Patcher == null` 가드 부재 | `Interlocked.Exchange` 원자적 플래그 전환 및 `Core.Patcher == null` 방어 추가 |
+
+확인 항목 (인게임): AGENTS.md §7의 38차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
