@@ -12,7 +12,7 @@ Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 | 클래스 | 메서드 | 패치 위치 / 파일 | 역할 |
 | :--- | :--- | :--- | :--- |
 | `PatternParser` | **`Parse(PatternPlayer, Stream)`** (**필수**) | Prefix + Finalizer (`CustomCharts.cs`) | 커스텀 곡(BMS/JSON) 및 기존 곡 차트 오버라이드 스트림 교체 |
-| `PatternParser` | `Parse(Stream)` | Prefix (`CustomCharts.cs`) | `Parse(PatternPlayer, Stream)` 경유 외 단독 스트림 파싱 처리 |
+| `PatternParser` | **`Parse(Stream)`** (**필수**) | Prefix (`CustomCharts.cs`) | `Parse(PatternPlayer, Stream)` 경유 외 단독 스트림 파싱 처리 |
 | `IResourceLocator` 구현체 3종 (`DynamicResourceLocator`, `ResourceLocationMap`, `ContentCatalogData+ResourceLocator`) | **`Locate(Object, Type, out IList)`** (**필수**, 동적 패치) | Prefix (`AddressableKeyRedirect.cs`) | 문자열 키의 커스텀 곡 ID(`hwa_NNN`)를 기반 곡 ID로 치환 (UTF-16 네이티브 빠른 경로) |
 
 ---
@@ -88,7 +88,7 @@ Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 
 모든 Prefix/Postfix 첫 줄에서 `Offline.Enabled`(시작 시 한 번 읽은 값)를 확인하고, 꺼져 있으면 게임 원본을 그대로 실행한다. 하네스 `[Offline]`이 빌드된 DLL의 IL에서 이 확인이 있는지, 스팀·플랫폼 타입을 겨냥한 패치에 `[OfflineOnly]`가 붙었는지 검사한다.
 
-오프라인 필수 패치(`ModHealth.s_offlineRequiredPatches`: `SteamAPI.Init`/`InitEx`/`RestartAppIfNecessary`, `LoginProcedure.LoginAndLoadProfile`, `Platform.GetAuthToken`, `ErrorDialogCollection.ShowNotLoggedInDialogAndRestart`, `Application.Quit`)가 빠지면 `OfflineMode=1`일 때 시작 로그에 `[Health] 오프라인 모드 필수 패치 누락`이 남는다 (커스텀 곡 주입은 끄지 않음). 하네스 `[Required]`가 이 이름도 대조한다 (20차).
+오프라인 필수 패치(`ModHealth.s_offlineRequiredPatches`, **8종**: `SteamAPI.Init`/`InitEx`/`RestartAppIfNecessary`, `LoginProcedure.LoginAndLoadProfile`, `Platform.GetAuthToken`, `ErrorDialogCollection.ShowNotLoggedInDialogAndRestart`, `Application.Quit()`/`Quit(Int32)`)가 빠지면 `OfflineMode=1`일 때 시작 로그에 `[Health] 오프라인 모드 필수 패치 누락`이 남는다 (커스텀 곡 주입은 끄지 않음). 하네스 `[Required]`가 이 이름도 대조한다 (20·36차).
 
 | 대상 | 패치 / 파일 | 역할 |
 | :--- | :--- | :--- |
