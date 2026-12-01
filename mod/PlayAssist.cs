@@ -171,7 +171,7 @@ internal static class PlayAssist
 
         private static void Set(InGameSettingManager manager, int value)
         {
-            if (!s_overriding || manager == null || HookGuard.IsDisabled(Hook)) return;
+            if (!s_overriding || manager is null || HookGuard.IsDisabled(Hook)) return;
             try { SetExtraDirect(manager, value); }
             catch (Exception e) { HookGuard.Fail(Hook, e); }
         }
@@ -195,7 +195,7 @@ internal static class PlayAssist
         {
             bool bar = PlayOverlay.InPlay && ModConfig.EnableJudgmentBar;
             bool allPerfect = AllPerfectActive;
-            if ((!bar && !allPerfect) || judgeResult == null || HookGuard.IsDisabled(Hook)) return;
+            if ((!bar && !allPerfect) || judgeResult is null || HookGuard.IsDisabled(Hook)) return;
             try { Handle(judgeResult, bar, allPerfect); }
             catch (Exception e) { HookGuard.Fail(Hook, e); }
         }

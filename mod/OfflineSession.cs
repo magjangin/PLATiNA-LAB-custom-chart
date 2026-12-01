@@ -240,13 +240,17 @@ internal static class InGameSurface_SendGameEnd_Patch
         var emptyFeatureList = new Il2CppSystem.Collections.Generic.List<Il2CppPlatinaLab.Main.Common.FeatureId>();
 
         // 1차: 표준 직접 생성자 호출
-        try
+        if (!HookGuard.IsDisabled(CreateRecordDirectHook))
         {
-            return CreateRecordDirect(request, snapshot, response, emptyFeatureList);
-        }
-        catch (Exception e)
-        {
-            Core.Log.Warning($"[OfflineSession] FreeModePlayRecordV2 직접 생성 실패, 동적 생성자 폴백: {e.Message}");
+            try
+            {
+                return CreateRecordDirect(request, snapshot, response, emptyFeatureList);
+            }
+            catch (Exception e)
+            {
+                HookGuard.Fail(CreateRecordDirectHook, e);
+                Core.Log.Warning($"[OfflineSession] FreeModePlayRecordV2 직접 생성 실패, 동적 생성자 폴백: {e.Message}");
+            }
         }
 
         // 2차: Reflection을 통한 동적 생성자 탐색
@@ -284,6 +288,7 @@ internal static class InGameSurface_SendGameEnd_Patch
     }
 
     private const string EnsureSectionRecordsDirectHook = "OfflineSession.EnsureSectionRecordsDirect";
+    private const string CreateEmptySectionRecordsHook = "OfflineSession.CreateEmptySectionRecords";
 
     private static void EnsureSectionRecords(GameEndResult request)
     {
@@ -293,8 +298,11 @@ internal static class InGameSurface_SendGameEnd_Patch
             try { EnsureSectionRecordsDirect(request); return; }
             catch (Exception e) { HookGuard.Fail(EnsureSectionRecordsDirectHook, e); }
         }
-        if (UpdateResilience.SafeGetFieldOrProperty<object>(request, "SectionRecords") == null)
-            UpdateResilience.SafeSetFieldOrProperty(request, "SectionRecords", CreateEmptySectionRecords());
+        if (UpdateResilience.SafeGetFieldOrProperty<object>(request, "SectionRecords") == null && !HookGuard.IsDisabled(CreateEmptySectionRecordsHook))
+        {
+            try { UpdateResilience.SafeSetFieldOrProperty(request, "SectionRecords", CreateEmptySectionRecords()); }
+            catch (Exception e) { HookGuard.Fail(CreateEmptySectionRecordsHook, e); }
+        }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(EnsureSectionRecordsDirectHook)]
@@ -304,8 +312,8 @@ internal static class InGameSurface_SendGameEnd_Patch
             request.SectionRecords = new Il2CppReferenceArray<SectionRecord>(0);
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("OfflineSession.CreateEmptySectionRecords")]
-    private static Il2CppReferenceArray<SectionRecord> CreateEmptySectionRecords() => new(0);
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(CreateEmptySectionRecordsHook)]
+    private static object CreateEmptySectionRecords() => new Il2CppReferenceArray<SectionRecord>(0);
 
     private const string ComputeAccuracyHook = "OfflineSession.ComputeAccuracy";
     private const string ComputeMasteryHook = "OfflineSession.ComputeMastery";
@@ -352,19 +360,26 @@ internal static class InGameSurface_SendGameEnd_Patch
     private static int ComputeAccuracy(GameEndResult request) =>
         request?.Judge == null ? 0 : Il2CppPlatinaLab.Main.Mastery.Utility.AccuracyV2Formula.GetAccuracyV2(request.Judge, request.WasPaused).Total;
 
+    private const string ReadMasteryRawDirectHook = "OfflineSession.ReadMasteryRawDirect";
+    private const string CreateRecordDirectHook = "OfflineSession.CreateRecordDirect";
+
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(ComputeMasteryHook)]
     private static int ComputeMastery(PatternInfo patternInfo, int accuracy)
     {
         var m = Il2CppPlatinaLab.Main.Mastery.Utility.MasteryV2Formula.CalcFromPatternInfo(patternInfo, accuracy);
-        try { return ReadMasteryRawDirect(m); }
-        catch { return UpdateResilience.SafeGetFieldOrProperty(m, "ScaledRawValue", 0); }
+        if (!HookGuard.IsDisabled(ReadMasteryRawDirectHook))
+        {
+            try { return ReadMasteryRawDirect(m); }
+            catch (Exception e) { HookGuard.Fail(ReadMasteryRawDirectHook, e); }
+        }
+        return UpdateResilience.SafeGetFieldOrProperty(m, "ScaledRawValue", 0);
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("OfflineSession.ReadMasteryRawDirect")]
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(ReadMasteryRawDirectHook)]
     private static int ReadMasteryRawDirect(Il2CppPlatinaLab.Main.Common.Types.Mastery m) =>
         m._ScaledRawValue_k__BackingField;
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("결과 레코드 직접 생성(CreateRecordDirect)")]
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(CreateRecordDirectHook)]
     private static FreeModePlayRecordV2 CreateRecordDirect(GameEndResult request, GameEndResultSnapShot snapshot, EndGameResponse response,
         Il2CppSystem.Collections.Generic.List<Il2CppPlatinaLab.Main.Common.FeatureId> features)
     {

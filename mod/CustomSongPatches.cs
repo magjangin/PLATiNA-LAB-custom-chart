@@ -156,9 +156,9 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
         if (categoryKey != CustomSongs.CategoryTag || __instance is null || HookGuard.IsDisabled(Hook)) return;
         try
         {
-            if (s_dataSet is null || s_dataSet.WasCollected || s_dataSet == null)
+            if (s_dataSet is null || s_dataSet.WasCollected)
                 s_dataSet = CreateOrFallback(__instance);
-            if (s_dataSet != null) __result = s_dataSet;
+            if (s_dataSet is not null && !s_dataSet.WasCollected) __result = s_dataSet;
         }
         catch (Exception e)
         {
@@ -250,16 +250,22 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
         if (v != null) UpdateResilience.SafeSetFieldOrProperty(target, memberName, v);
     }
 
+    private const string SetTextRenderTypeDirectHook = "SongCategoryResourceCollection.SetTextRenderTypeDirect";
+
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("SongCategoryResourceCollection.TextResource")]
     private static CategoryResource TextResource()
     {
         var r = new CategoryResource();
-        try { SetTextRenderTypeDirect(r); }
-        catch { UpdateResilience.SafeSetFieldOrProperty(r, "resourceRenderType", CategoryResource.RenderType.Text); }
+        if (!HookGuard.IsDisabled(SetTextRenderTypeDirectHook))
+        {
+            try { SetTextRenderTypeDirect(r); return r; }
+            catch (Exception e) { HookGuard.Fail(SetTextRenderTypeDirectHook, e); }
+        }
+        UpdateResilience.SafeSetFieldOrProperty(r, "resourceRenderType", CategoryResource.RenderType.Text);
         return r;
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("SongCategoryResourceCollection.SetTextRenderTypeDirect")]
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(SetTextRenderTypeDirectHook)]
     private static void SetTextRenderTypeDirect(CategoryResource r) =>
         r._resourceRenderType = CategoryResource.RenderType.Text;
 }
@@ -297,7 +303,7 @@ internal static class PatternPlayer_DetermineRunning_HoldEnd_Patch
     {
         __state = false;
         // 매 프레임 + 입력 스레드에서 불린다. 커스텀 곡을 시작하지 않았으면 게임 객체를 건드리지 않는다 (일반 곡 빠른 경로).
-        if (CustomSongs.Current == null || __instance == null || HookGuard.IsDisabled(Hook)) return;
+        if (CustomSongs.Current == null || __instance is null || HookGuard.IsDisabled(Hook)) return;
         try { __state = TryHold(__instance); }
         catch (Exception e) { HookGuard.Fail(Hook, e); }
     }

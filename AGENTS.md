@@ -20,7 +20,7 @@
 - **오프라인 인터롭 하네스:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\interop-harness` (`dotnet run -c Release`, 종료 코드 0 = 통과)
 - **후킹 명세서:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\hooks.md`
 - **차트(PPP JSON) 형식 & 커스텀 차트 사용법:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\chart_format.md`
-- **업데이트 내성 감사 & 감사 이력(1~37차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
+- **업데이트 내성 감사 & 감사 이력(1~38차):** `H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`
 
 ---
 
@@ -109,6 +109,7 @@
 ---
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 38차(v1.5.9) 인게임 확인: 결과 화면 `OfflineSession`(`CreateRecordDirect`·`ReadMasteryRawDirect`·`EnsureSectionRecords`) 및 `custom` 카테고리 `TextResource` 정상 동작, 핫패스 5곳(`DetermineRunning`·`GetDataSet`·`Save`·`ProcessJudgeResult`·`ProcessInputEvent`) 회귀 없음 확인.
 - 37차(v1.5.8) 인게임 확인: 동일 초 내 차트·음원·커버 재저장 시 핫리로드(`(Ticks, Length)` 스탬프) 즉시 반영, `MediaDuration.ReadAudio` 1회 스트림 읽기 정상 동작, `JsonMapFile` 동시 저장 무결성 확인.
 - 36차(v1.5.7) 인게임 확인: `PlayAssist.ApplyAutoPlay`(`IsScorable` 격리), `BmsConverter`(`PitchNote.wav` 채널 무관·`#WAVCMD`/`#WAVVOL` 필터), `PlayOverlay`(스프라이트 여유 정리·`+0.0 ms` FAST/SLOW·유휴 `Time.time` 단락), `CustomSong.Load` 빈 값 가드, `CustomMedia` 깨진 클립 미캐시, `CustomSongs.TryCheckCustomOrReadId` 선곡 스크롤, `ModHealth` 오버로드별 필수 패치 정상 확인.
 - 35차(v1.5.6) 인게임 확인: Build `26909943` (Unity `6000.3.28f1`) 실인터롭 기준 `[HookGuard] LoginProcedure.Db.UserId`·`UserNickname` 오류 없이 101개 전부 통과, `OfflineMode=1`에서 `RuntimeDatabase.UserId`(`UserId(Guid)`) 및 `UserNickname`(`Il2CppR3.ReactiveProperty<string>`) 설정 정상 동작 확인.
