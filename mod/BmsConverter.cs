@@ -245,7 +245,7 @@ internal static class BmsConverter
             else if (key.StartsWith("BPM") && key.Length > 3 && TryDouble(arg, out var b) && b >= 0.1 && b <= 100000)
             {
                 var bpmKey = key[3..].Trim();
-                if (bpmKey.Length > 0) chart.BpmTable[bpmKey] = b;
+                if (bpmKey.Length == 2 && IsValidWavSlotId(bpmKey)) chart.BpmTable[bpmKey] = b;
             }
         }
 
@@ -512,12 +512,13 @@ internal static class BmsConverter
         if (unpaired > 0)
             Core.Log.Warning($"[BMS] {log}: 짝이 맞지 않는 롱노트 오브젝트 {unpaired}개 (끝 없는 시작은 단노트로, 시작 없는 끝은 무시)");
 
+        double initialBpm = bms.Bpm > 0 ? bms.Bpm : 130;
         Core.Log.Msg($"[BMS] {log}: 노트 {notes.Count} (롱 {holds}, 피치 {pitches}), 레인 [{string.Join(",", lanes.Select((c, i) => $"{i + 1}={c}"))}], " +
-                     $"bpm {bms.Bpm}, BGM 시작 {bgmPosition}, 무시한 오브젝트 {ignored}");
+                     $"bpm {initialBpm}, BGM 시작 {bgmPosition}, 무시한 오브젝트 {ignored}");
 
         return new JsonObject
         {
-            ["initialBpm"] = bms.Bpm,
+            ["initialBpm"] = initialBpm,
             ["ignoreShifts"] = false,
             ["bars"] = new JsonObject(),
             ["bpms"] = bpms,
@@ -541,17 +542,22 @@ internal static class BmsConverter
         if (double.IsNaN(startPos) || double.IsInfinity(startPos)) startPos = 1;
         if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0) seconds = 0;
 
-        var changes = new List<(double pos, double bpm)>();
+        var changes = new List<(double pos, int order, double bpm)>();
         if (bpms != null)
         {
+            int order = 0;
             foreach (var kv in bpms)
             {
                 // 값의 내부 형식(int/double/JsonElement)과 무관하게 읽는다 (ReadDouble 설명 참고)
                 double b = ReadDouble(kv.Value, 0);
                 if (TryDouble(kv.Key, out var p) && p >= 0 && b > 0)
-                    changes.Add((p, b));
+                    changes.Add((p, order++, b));
             }
-            changes.Sort((a, c) => a.pos.CompareTo(c.pos));
+            changes.Sort((a, c) =>
+            {
+                int cmp = a.pos.CompareTo(c.pos);
+                return cmp != 0 ? cmp : a.order.CompareTo(c.order);
+            });
         }
 
         double bpm = initialBpm > 0 ? initialBpm : 120;
@@ -583,11 +589,11 @@ internal static class BmsConverter
         return ticks;
     }
 
-    /// <summary>LN 채널(5x/6x)을 일반 노트 채널(1x/2x)로.</summary>
-    private static string NoteChannel(string channel) => channel[0] switch
+    /// <summary>LN 채널(5x/6x)을 일반 노트 채널(1x/2x)로 (상수 매핑으로 문자열 할당 제거).</summary>
+    private static string NoteChannel(string channel) => channel switch
     {
-        '5' => "1" + channel[1],
-        '6' => "2" + channel[1],
+        "51" => "11", "52" => "12", "53" => "13", "54" => "14", "55" => "15", "56" => "16", "57" => "17", "58" => "18", "59" => "19",
+        "61" => "21", "62" => "22", "63" => "23", "64" => "24", "65" => "25", "66" => "26", "67" => "27", "68" => "28", "69" => "29",
         _ => channel,
     };
 

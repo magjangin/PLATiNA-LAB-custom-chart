@@ -21,8 +21,10 @@ internal static class Offline
     public static string Nickname { get; private set; } = ModConfig.DefaultOfflineNickname;
     public static string UserId { get; private set; } = ModConfig.DefaultOfflineUserId;
 
-    /// <summary>UserId를 CSteamID 값으로. 숫자가 아니면 0.</summary>
-    public static ulong SteamId64 => ulong.TryParse(UserId, out var v) ? v : 0UL;
+    /// <summary>UserId를 CSteamID 값으로. GUID 등 숫자가 아니면 기본 64비트 스팀 ID를 돌려준다.</summary>
+    public static ulong SteamId64 =>
+        ulong.TryParse(UserId, out var v) ? v
+        : (ulong.TryParse(ModConfig.DefaultOfflineUserId, out var def) ? def : 76561197960265729UL);
 
     public static void Init()
     {

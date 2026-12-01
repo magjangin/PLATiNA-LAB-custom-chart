@@ -5,6 +5,21 @@
 
 ## [Unreleased]
 
+## [1.5.10] - 2026-12-01
+
+### 수정 (버그 및 안정성)
+- `BmsConverter`: `#BPM*` 확장 테이블에서 2자리 슬롯 ID(`bpmKey.Length == 2 && IsValidWavSlotId(bpmKey)`)만 허용해 `#BPMCMD` 등 비슬롯 지시어 유입을 차단하고, `Convert`의 `initialBpm <= 0` 방어(기본 130) 및 `PositionAfterSeconds` 동일 수치 위치(`"2"`/`"2.0"`)의 선언 순 정렬 안정성을 추가했다.
+- `CustomSongs`: `CustomSong.Load`의 `lanes` 파싱 시 길이 2가 아닌 항목·중복 채널을 제거하고, `FindAvailableSongNumber`가 `reserved` 번호를 건너뛰며 순회하도록 개선했으며, `PrepareChart`의 `bgms` 생성 시 `sound` `null` 대신 `""`를 보장했다.
+- `PlayOverlay`: `ShapeSprite`에서 `Sprite.Create` 등 예외 시 생성된 `Texture2D`를 즉시 파괴해 GPU VRAM 누수를 방지하고, `DestroyRoot`에서 `s_ticks`/`s_tickEnabled`/`s_keys`/레이아웃 캐시를 모두 초기화하도록 보강했다.
+- `ModConfig` & `OfflineMode`: `OfflineUserId` 설정에서 35차 `UserId(Guid)` 지원에 맞춰 64비트 스팀 ID와 GUID를 모두 허용하고, `Offline.SteamId64`가 GUID 설정 시에도 `0` 대신 기본 64비트 스팀 ID를 돌려주도록 보강했다.
+
+### 성능
+- `BmsConverter.NoteChannel`: `51~59`/`61~69` → `11~19`/`21~29` 정적 상수 매핑 스위치로 교체해 LNTYPE 1 변환 시 문자열 결합 할당을 제거했다.
+
+### 문서 및 검증
+- `docs/hooks.md`에 `PatternParser.Parse(Stream)` **필수** 표기(11종)와 오프라인 필수 패치 `Application.Quit()`/`Quit(Int32)`(8종)을 반영했다.
+- `PureLogicTests`에 `#BPMCMD` 비슬롯 지시어 필터링·LNTYPE 1 상수 매핑·동일 수치 변속 위치 정렬 회귀 테스트를 추가하고 `PROGRESS.md`, `AGENTS.md`, `docs/chart_format.md`, `docs/update_resilience_audit.md`를 39차 감사(v1.5.10) 기준으로 동기화했다.
+
 ## [1.5.9] - 2026-12-01
 
 ### 변경 (업데이트 내성 강화)

@@ -132,8 +132,12 @@ internal sealed class CustomSong
                     case "레인": case "lanes":
                     case "轨道": case "键位": case "按键":
                         song.Lanes.Clear();
-                        song.Lanes.AddRange(value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                            .Select(x => x.Trim().ToUpperInvariant()));
+                        foreach (var rawLane in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                        {
+                            var lane = rawLane.ToUpperInvariant();
+                            if (lane.Length == 2 && !song.Lanes.Contains(lane, StringComparer.OrdinalIgnoreCase))
+                                song.Lanes.Add(lane);
+                        }
                         break;
                     case "난이도": case "difficulty": case "difficulties":
                     case "难度":
@@ -619,11 +623,10 @@ internal static class CustomSongs
 
     private static int FindAvailableSongNumber(HashSet<int> used, HashSet<int> reserved, ref int nextNumber)
     {
+        while (nextNumber is >= 1 and <= 99999 && (used.Contains(nextNumber) || reserved.Contains(nextNumber)))
+            nextNumber++;
         if (nextNumber is >= 1 and <= 99999)
-        {
-            int n = nextNumber++;
-            if (!used.Contains(n)) return n;
-        }
+            return nextNumber++;
         for (int candidate = 1; candidate <= 99999; candidate++)
             if (!reserved.Contains(candidate) && !used.Contains(candidate)) return candidate;
         for (int candidate = 1; candidate <= 99999; candidate++)
@@ -953,7 +956,7 @@ internal static class CustomSongs
             var bgms = root["bgms"] as JsonArray;
             if (bgms == null || bgms.Count == 0)
             {
-                bgms = new JsonArray { new JsonObject { ["position"] = 1.0, ["sound"] = baseSound, ["column"] = 0 } };
+                bgms = new JsonArray { new JsonObject { ["position"] = 1.0, ["sound"] = baseSound ?? "", ["column"] = 0 } };
                 root["bgms"] = bgms;
             }
             if (baseSound != null)
