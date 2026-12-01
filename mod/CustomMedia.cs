@@ -23,7 +23,7 @@ internal static class CustomMedia
     private const int MaxClipCache = 8;
     private sealed class ClipEntry
     {
-        public long Ticks;
+        public (long Ticks, long Length) Stamp;
         public HEAudioClip Clip;
         public LinkedListNode<string> Node;
     }
@@ -35,29 +35,33 @@ internal static class CustomMedia
     private const int MaxFailedCovers = 128;
     /// <summary>
     /// 같은 커버의 파일 수정 시각(stat)을 다시 확인하는 최소 간격 (21차). GetCoverSprite는 선곡 화면에서 배너마다·갱신마다
-    /// 불려, 커스텀 곡 커버는 호출마다 File.GetLastWriteTimeUtc(디스크 메타데이터 조회)를 했다. 핫리로드는 1초 늦게 반영된다.
+    /// 불려, 커스텀 곡 커버는 호출마다 FileInfo 조회(디스크 메타데이터 조회)를 했다. 핫리로드는 1초 늦게 반영된다.
     /// </summary>
     private const long CoverStatIntervalMs = 1_000;
 
     private sealed class CoverEntry
     {
         public long CheckedAt;
-        public long Ticks;
+        public (long Ticks, long Length) Stamp;
         public Sprite Sprite;
         public LinkedListNode<string> Node;
     }
     private static readonly Dictionary<string, CoverEntry> s_covers = new(StringComparer.OrdinalIgnoreCase);
     private static readonly LinkedList<string> s_coverLru = new();
-    private static readonly Dictionary<string, long> s_failedCovers = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, (long Ticks, long Length)> s_failedCovers = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object s_coverLock = new();
 
     private static volatile bool s_standardLoadImageBroken;
     private static volatile bool s_standardSetUrlBroken;
 
-    private static long GetWriteTicks(string path)
+    private static (long Ticks, long Length) GetFileStamp(string path)
     {
-        try { return File.GetLastWriteTimeUtc(path).Ticks; }
-        catch { return 0; }
+        try
+        {
+            var fi = new FileInfo(path);
+            return fi.Exists ? (fi.LastWriteTimeUtc.Ticks, fi.Length) : (0, -1);
+        }
+        catch { return (0, -1); }
     }
 
     private static void TouchLru(LinkedList<string> lru, LinkedListNode<string> node)
@@ -74,16 +78,16 @@ internal static class CustomMedia
 
     private static void DestroyClip(HEAudioClip clip)
     {
-        if (clip == null || clip.WasCollected) return;
+        if (clip is null || clip.WasCollected) return;
         try { UnityEngine.Object.Destroy(clip); } catch { }
     }
 
     private static void DestroySprite(Sprite sprite)
     {
-        if (sprite == null || sprite.WasCollected) return;
+        if (sprite is null || sprite.WasCollected) return;
         try
         {
-            if (sprite.texture != null && !sprite.texture.WasCollected)
+            if (sprite.texture is not null && !sprite.texture.WasCollected)
                 UnityEngine.Object.Destroy(sprite.texture);
             UnityEngine.Object.Destroy(sprite);
         }
@@ -93,10 +97,11 @@ internal static class CustomMedia
     public static HEAudioClip GetClip(string path)
     {
         if (HookGuard.IsDisabled(CreateAudioClipHook)) return null;
-        long ticks = GetWriteTicks(path);
+        var stamp = GetFileStamp(path);
+        if (stamp.Length < 0) return null;
         lock (s_clipLock)
         {
-            if (s_clips.TryGetValue(path, out var cached) && cached.Ticks == ticks && cached.Clip is not null && !cached.Clip.WasCollected)
+            if (s_clips.TryGetValue(path, out var cached) && cached.Stamp == stamp && cached.Clip is not null && !cached.Clip.WasCollected)
             {
                 TouchLru(s_clipLru, cached.Node);
                 return cached.Clip;
@@ -129,7 +134,7 @@ internal static class CustomMedia
 
         lock (s_clipLock)
         {
-            if (s_clips.TryGetValue(path, out var race) && race.Ticks == ticks && race.Clip is not null && !race.Clip.WasCollected)
+            if (s_clips.TryGetValue(path, out var race) && race.Stamp == stamp && race.Clip is not null && !race.Clip.WasCollected)
             {
                 DestroyClip(clip);
                 TouchLru(s_clipLru, race.Node);
@@ -142,7 +147,7 @@ internal static class CustomMedia
             }
             EvictClipsIfFull();
             var node = s_clipLru.AddLast(path);
-            s_clips[path] = new ClipEntry { Ticks = ticks, Clip = clip, Node = node };
+            s_clips[path] = new ClipEntry { Stamp = stamp, Clip = clip, Node = node };
         }
         return clip;
     }
@@ -349,10 +354,11 @@ internal static class CustomMedia
                 return hot.Sprite;
             }
         }
-        long ticks = GetWriteTicks(path);
+        var stamp = GetFileStamp(path);
+        if (stamp.Length < 0) return null;
         lock (s_coverLock)
         {
-            if (s_covers.TryGetValue(path, out var cached) && cached.Ticks == ticks && cached.Sprite is not null && !cached.Sprite.WasCollected)
+            if (s_covers.TryGetValue(path, out var cached) && cached.Stamp == stamp && cached.Sprite is not null && !cached.Sprite.WasCollected)
             {
                 cached.CheckedAt = now;
                 TouchLru(s_coverLru, cached.Node);
@@ -364,10 +370,10 @@ internal static class CustomMedia
                 RemoveLruNode(s_coverLru, stale.Node);
                 DestroySprite(stale.Sprite);
             }
-            if (s_failedCovers.TryGetValue(path, out var failedTicks) && failedTicks == ticks)
+            if (s_failedCovers.TryGetValue(path, out var failedStamp) && failedStamp == stamp)
                 return null; // 수정되지 않은 실패 파일은 매 프레임 재시도하지 않는다
             if (s_failedCovers.Count >= MaxFailedCovers) s_failedCovers.Clear();
-            s_failedCovers[path] = ticks;
+            s_failedCovers[path] = stamp;
 
             // 캐시 한도 초과 시 가장 오래된 텍스처/스프라이트 메모리 명시적 해제 (GPU VRAM 누수 차단)
             EvictCoversIfFull();
@@ -405,7 +411,7 @@ internal static class CustomMedia
         {
             if (s_covers.TryGetValue(path, out var existing))
             {
-                if (existing.Ticks == ticks && existing.Sprite is not null && !existing.Sprite.WasCollected)
+                if (existing.Stamp == stamp && existing.Sprite is not null && !existing.Sprite.WasCollected)
                 {
                     DestroySprite(sprite);
                     TouchLru(s_coverLru, existing.Node);
@@ -416,7 +422,7 @@ internal static class CustomMedia
             }
             EvictCoversIfFull();
             var node = s_coverLru.AddLast(path);
-            s_covers[path] = new CoverEntry { CheckedAt = now, Ticks = ticks, Sprite = sprite, Node = node };
+            s_covers[path] = new CoverEntry { CheckedAt = now, Stamp = stamp, Sprite = sprite, Node = node };
             s_failedCovers.Remove(path);
             cacheCount = s_covers.Count;
         }
