@@ -840,6 +840,21 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 38차 항목.
 
+## 39차 (2026-12-01): BMS 변환·커스텀 곡·오버레이 VRAM 정리·GUID 오프라인 설정·명세 동기화 → v1.5.10
+
+대상: BMS 변환기·커스텀 곡·오버레이·설정·오프라인 모드·문서 정합성 전수 감사(`BmsConverter`, `CustomSongs`, `PlayOverlay`, `ModConfig`, `OfflineMode`, `PureLogicTests`, `docs/hooks.md`, `AGENTS.md`, `PROGRESS.md`, `CHANGELOG.md`, `docs/chart_format.md`).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[TextSanitizer]` 13건, `[PureLogic]` `#BPMCMD`/LNTYPE 1/변속 정렬 테스트 포함 실패 0, `[Guarded]` 101·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Required]` 11+8·`[Layout]` 399·`[Body]` 591·`[Reflect]` 52·`[GuardKey]` IsDisabled 99 / Fail 94 / Guarded 94 / 보고 전용 6·`[Fingerprint]` 실패 0·`[Offline]` 44). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C39-1 | `BmsConverter` (`Parse`·`Convert`·`PositionAfterSeconds`·`NoteChannel`) | `#BPMCMD` 등 비슬롯 지시어가 `BpmTable`에 유입됨; `NoteChannel`이 LNTYPE 1마다 문자열 할당; `initialBpm <= 0` 방어 및 동치 키 정렬 기준 부재 | 2자리 슬롯 필터(`bpmKey.Length == 2 && IsValidWavSlotId`), 정적 상수 스위치 매핑, `initialBpm` 130 폴백, `(pos, order, bpm)` 안정 정렬 적용 |
+| C39-2 | `CustomSongs` (`CustomSong.Load`·`FindAvailableSongNumber`·`PrepareChart`) | 잘못된 길이/중복 `lanes` 통과; `FindAvailableSongNumber`가 `reserved` 번호를 한 번 건너뛰지 못함; 빈 `bgms` 생성 시 `sound`가 `null` | `lanes` 길이 2·중복 필터, `while` 예약 번호 스킵, `baseSound ?? ""` 적용 |
+| C39-3 | `PlayOverlay` (`ShapeSprite`·`DestroyRoot`) | `Sprite.Create` 예외 시 생성된 `Texture2D` VRAM 누수; `DestroyRoot` 후 리스트/상태 캐시 잔류 | `catch` 내 `Texture2D` 파괴 및 `DestroyRoot` 상태/리스트 초기화 |
+| C39-4 | `ModConfig`·`OfflineMode` (`OfflineUserId`·`SteamId64`) | `UserId(Guid)` 도입 이후에도 `ModConfig`가 64비트 숫자만 허용하고, GUID 설정 시 `SteamId64`가 `0`을 반환 | GUID 형식 허용 추가 및 비숫자 시 기본 64비트 스팀 ID 폴백 반환 |
+| C39-5 | `docs/hooks.md`·하네스·문서 일체 | `PatternParser.Parse(Stream)` 필수 표기 및 `Application.Quit` 8종 표기 누락; 39차 회귀 테스트·문서 동기화 필요 | `hooks.md` 필수 패치 목록 일치, `PureLogicTests` 39차 테스트 추가, 전 문서 v1.5.10 동기화 |
+
+확인 항목 (인게임): AGENTS.md §7의 39차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

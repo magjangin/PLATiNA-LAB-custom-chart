@@ -196,8 +196,8 @@ DiagnosticLogs=0
             case "offlinemode": OfflineMode = Bool(key, value, OfflineMode); break;
             case "offlinenickname": OfflineNickname = Text(key, value, DefaultOfflineNickname, 32); break;
             case "offlineuserid":
-                if (ulong.TryParse(value, out _)) OfflineUserId = value;
-                else WarnOnce($"val:{key}={value}", $"'{key}'의 값 '{value}'은(는) 숫자(스팀 ID 64비트)여야 합니다. 기본값을 사용합니다.");
+                if (ulong.TryParse(value, out _) || Guid.TryParse(value, out _)) OfflineUserId = value;
+                else WarnOnce($"val:{key}={value}", $"'{key}'의 값 '{value}'은(는) 숫자(스팀 ID 64비트) 또는 GUID여야 합니다. 기본값을 사용합니다.");
                 break;
             case "overlayscale": OverlayScale = Float(key, value, OverlayScale, 0.5f, 4f); break;
             case "enablejudgmentbar": EnableJudgmentBar = Bool(key, value, EnableJudgmentBar); break;

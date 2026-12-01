@@ -377,6 +377,35 @@ internal static class PureLogicTests
             Console.WriteLine($"   [FAIL BmsPitchAutoLane] pitch={pitchCount} (기대 2), laneNotes={laneCount} (기대 4)");
             failed++;
         }
+
+        // 39차: #BPMCMD 등 비슬롯 지시어 필터링, LNTYPE 1(51~54) NoteChannel 상수 매핑, 동일 수치 위치("2"/"2.0") 안정 정렬
+        var bpmCmdPath = Path.Combine(tmp, "bpm_cmd_lntype.bms");
+        File.WriteAllText(bpmCmdPath, string.Join('\n',
+            "#BPM 120",
+            "#WAV01 ShortNote.wav",
+            "#BPMCMD 999",
+            "#BPM01 180",
+            "#00151:0100",
+            "#00251:0100"));
+        var bpmCmdChart = BmsConverter.Parse(bpmCmdPath);
+        if (bpmCmdChart.BpmTable.Count != 1 || !bpmCmdChart.BpmTable.ContainsKey("01"))
+        {
+            Console.WriteLine($"   [FAIL BmsBpmFilter] BpmTable.Count={bpmCmdChart.BpmTable.Count} (기대 1)");
+            failed++;
+        }
+        var lnTypeNotes = BmsConverter.Convert(bpmCmdChart, null, new[] { "11", "12", "13", "14" }, null)["notes"]!.AsArray();
+        if (lnTypeNotes.Count != 1 || lnTypeNotes[0]!["endPosition"] == null)
+        {
+            Console.WriteLine($"   [FAIL BmsLnTypeMap] count={lnTypeNotes.Count} (기대 1, 롱노트)");
+            failed++;
+        }
+        var dupBpmPos = new JsonObject { ["2"] = 120, ["2.0"] = 240 };
+        double stablePos = BmsConverter.PositionAfterSeconds(1, 3, 120, dupBpmPos);
+        if (Math.Abs(stablePos - 3) > 1e-9)
+        {
+            Console.WriteLine($"   [FAIL BmsPosStableSort] stablePos={stablePos} (기대 3)");
+            failed++;
+        }
         return failed;
     }
 
