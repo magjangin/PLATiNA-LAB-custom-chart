@@ -5,6 +5,23 @@
 
 ## [Unreleased]
 
+## [1.5.8] - 2026-12-01
+
+### 수정 (버그 및 안정성)
+- `MediaDuration.Cached`: `File.GetLastWriteTimeUtc` 단독 조회로 미존재 파일에 `1601-01-01` non-zero 값이 반환되어 `null`이 영구 캐시되던 버그를 수정했다. `FileInfo.Exists` 및 `(Ticks, Length)` 이중 스탬프를 확인해 미존재 파일은 캐시하지 않고 동일 초 내 크기 변경도 감지한다.
+- `CustomMedia` (`GetClip`·`GetCover`): `(Ticks, Length)` 이중 스탬프와 파일 미존재 조기 반환(`Length < 0`)을 적용해 동일 초 내 커버/음원 교체 감지 누락 및 불필요한 예외를 차단하고, `DestroyClip`/`DestroySprite`를 관리 참조 비교(`is null`/`is not null`)로 통일했다.
+- `CustomCharts`: 차트·음원·영상 핫리로드 스탬프(`StampOf`)를 `(Ticks, Length)` 이중 스탬프로 강화했다.
+- `EncodingHelper`: `DetectEncoding`에서 4바이트 UTF-32 LE/BE BOM 검사를 UTF-16 BOM보다 먼저 수행해 UTF-32 LE 파일이 UTF-16 LE로 오판되던 버그를 수정했고, `ReadAllLinesSafe`의 파일 I/O 실패 시 동일 디스크 파일을 다시 여는 중복 읽기를 제거해 디코딩 예외 시에만 메모리 UTF-8 폴백을 수행하도록 개선했다.
+- `TextSanitizer`: XML 문서에만 적혀 있던 수식 문자 `ʼ`(U+02BC)을 정규식·단일 패스 검사·치환 목록에 실제 반영했다.
+- `JsonMapFile.Write`: `JsonSerializerOptions` 정적 재사용 및 `s_writeLock` 동기화로 `.tmp` 동시 쓰기 경합을 차단했다.
+
+### 성능 (I/O 병목 해결)
+- `MediaDuration.ReadAudio`: `FileStream`을 한 번만 열어 매직 바이트 확인 후 `Position = 0`으로 되감아 `ReadWav(FileStream)` / `ReadOgg(FileStream)`에 그대로 전달해 음원 길이 계산당 이중 파일 오픈 syscall을 제거했다.
+
+### 검증 및 문서
+- 하네스 `VerifyTextSanitizer` 13건 확장(`"don ʼ t"` → `"don't"`) 및 `PureLogicTests`에 `MediaDuration` 미존재 파일·동일 초 크기 변경 갱신, `EncodingHelper` UTF-32 LE BOM 회귀 테스트를 추가했다.
+- `PROGRESS.md`, `AGENTS.md`, `docs/chart_format.md`, `docs/update_resilience_audit.md`를 37차 감사(v1.5.8) 기준으로 동기화했다.
+
 ## [1.5.7] - 2026-11-30
 
 ### 수정 (버그 및 안정성)

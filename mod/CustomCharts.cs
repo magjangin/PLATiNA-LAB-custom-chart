@@ -36,7 +36,7 @@ internal static class CustomCharts
     /// </summary>
     private sealed class CachedChart
     {
-        public (long T1, long T2, long T3) Stamp;
+        public ((long Ticks, long Length) S1, (long Ticks, long Length) S2, (long Ticks, long Length) S3) Stamp;
         public byte[] Data;
     }
     private const int MaxChartCache = 32;
@@ -44,7 +44,11 @@ internal static class CustomCharts
     private static readonly Dictionary<string, CachedChart> s_bmsCache = new();
     private static readonly Dictionary<string, CachedChart> s_jsonCache = new();
 
-    private static bool TryGetCache(Dictionary<string, CachedChart> cache, string key, (long T1, long T2, long T3) stamp, out byte[] data)
+    private static bool TryGetCache(
+        Dictionary<string, CachedChart> cache,
+        string key,
+        ((long Ticks, long Length) S1, (long Ticks, long Length) S2, (long Ticks, long Length) S3) stamp,
+        out byte[] data)
     {
         lock (s_cacheLock)
         {
@@ -54,7 +58,11 @@ internal static class CustomCharts
         return false;
     }
 
-    private static void StoreCache(Dictionary<string, CachedChart> cache, string key, (long T1, long T2, long T3) stamp, byte[] data)
+    private static void StoreCache(
+        Dictionary<string, CachedChart> cache,
+        string key,
+        ((long Ticks, long Length) S1, (long Ticks, long Length) S2, (long Ticks, long Length) S3) stamp,
+        byte[] data)
     {
         lock (s_cacheLock)
         {
@@ -63,15 +71,20 @@ internal static class CustomCharts
         }
     }
 
-    private static long FileTicks(string path)
+    private static (long Ticks, long Length) FileStamp(string path)
     {
-        if (string.IsNullOrEmpty(path)) return 0;
-        try { return File.GetLastWriteTimeUtc(path).Ticks; }
-        catch { return 0; }
+        if (string.IsNullOrEmpty(path)) return (0, -1);
+        try
+        {
+            var fi = new FileInfo(path);
+            return fi.Exists ? (fi.LastWriteTimeUtc.Ticks, fi.Length) : (0, -1);
+        }
+        catch { return (0, -1); }
     }
 
-    private static (long T1, long T2, long T3) StampOf(string p1, string p2 = null, string p3 = null) =>
-        (FileTicks(p1), FileTicks(p2), FileTicks(p3));
+    private static ((long Ticks, long Length) S1, (long Ticks, long Length) S2, (long Ticks, long Length) S3) StampOf(
+        string p1, string p2 = null, string p3 = null) =>
+        (FileStamp(p1), FileStamp(p2), FileStamp(p3));
 
     public static void Init()
     {

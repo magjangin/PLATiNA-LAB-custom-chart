@@ -29,22 +29,35 @@ internal static class EncodingHelper
     public static string[] ReadAllLinesSafe(string path)
     {
         if (!File.Exists(path)) return Array.Empty<string>();
+        byte[] bytes;
         try
         {
-            var bytes = File.ReadAllBytes(path);
-            if (bytes.Length == 0) return Array.Empty<string>();
-            var encoding = DetectEncoding(bytes);
-            using var ms = new MemoryStream(bytes, writable: false);
-            using var reader = new StreamReader(ms, encoding, detectEncodingFromByteOrderMarks: true);
-            var lines = new List<string>();
-            while (reader.ReadLine() is { } line) lines.Add(line);
-            return lines.ToArray();
+            bytes = File.ReadAllBytes(path);
         }
         catch (Exception e)
         {
-            Core.Log.Warning($"[EncodingHelper] {path} 안전 읽기 실패, 기본 UTF-8 시도: {e.Message}");
-            return File.ReadAllLines(path);
+            Core.Log.Warning($"[EncodingHelper] {path} 읽기 실패: {e.Message}");
+            return Array.Empty<string>();
         }
+        if (bytes.Length == 0) return Array.Empty<string>();
+        try
+        {
+            return ReadLinesFromBytes(bytes, DetectEncoding(bytes));
+        }
+        catch (Exception e)
+        {
+            Core.Log.Warning($"[EncodingHelper] {path} 디코딩 실패, 기본 UTF-8 시도: {e.Message}");
+            return ReadLinesFromBytes(bytes, Encoding.UTF8);
+        }
+    }
+
+    private static string[] ReadLinesFromBytes(byte[] bytes, Encoding encoding)
+    {
+        using var ms = new MemoryStream(bytes, writable: false);
+        using var reader = new StreamReader(ms, encoding, detectEncodingFromByteOrderMarks: true);
+        var lines = new List<string>();
+        while (reader.ReadLine() is { } line) lines.Add(line);
+        return lines.ToArray();
     }
 
     /// <summary>
@@ -61,7 +74,11 @@ internal static class EncodingHelper
     {
         if (bytes == null || bytes.Length == 0) return Encoding.UTF8;
 
-        // 1. BOM 검사
+        // 1. BOM 검사 (4바이트 UTF-32를 2바이트 UTF-16 LE보다 먼저 확인)
+        if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
+            return Encoding.UTF32;
+        if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
+            return new UTF32Encoding(bigEndian: true, byteOrderMark: true);
         if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
             return Encoding.UTF8;
         if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)

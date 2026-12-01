@@ -811,6 +811,21 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 36차 항목.
 
+## 37차 (2026-12-01): 파일 스탬프/BOM/I/O 단일 오픈/아포스트로피/맵 쓰기 직렬화 → v1.5.8
+
+대상: 파일·인코딩·미디어·차트 파이프라인 감사(`MediaDuration`, `CustomMedia`, `CustomCharts`, `EncodingHelper`, `TextSanitizer`, `JsonMapFile`, `PureLogicTests`, `Program`).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[TextSanitizer]` 13건, `[PureLogic]` UTF-32 LE BOM·`MediaDuration` 미존재/동일 초 크기 변경 테스트 포함 실패 0, `[Guarded]` 101·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Required]` 11+8·`[Layout]` 395·`[Body]` 592·`[Reflect]` 52·`[GuardKey]` IsDisabled 95 / Fail 90 / Guarded 94 / 보고 전용 10·`[Fingerprint]` 실패 0·`[Offline]` 44). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C37-1 | `MediaDuration` (`Cached`·`ReadAudio`) | 미존재 파일의 `LastWriteTimeUtc`가 non-zero라 `null` 영구 캐시 + 동일 초 크기 변경 미감지; `ReadAudio`가 WAV/OGG 파일을 2번 오픈 | `FileInfo.Exists`·`(Ticks, Length)` 스탬프 적용; `FileStream` 1회 오픈·되감기 전달 |
+| C37-2 | `CustomMedia`·`CustomCharts` | `GetLastWriteTimeUtc.Ticks` 단독 스탬프로 동일 초 덮어쓰기 미감지; `DestroyClip`/`DestroySprite`에 `== null` 잔존 | `(Ticks, Length)` 이중 스탬프·미존재 조기 반환 및 `is null`/`is not null` 통일 |
+| C37-3 | `EncodingHelper` (`DetectEncoding`·`ReadAllLinesSafe`) | 4바이트 UTF-32 LE BOM이 UTF-16 LE BOM에 선점됨; I/O 실패 시 중복 파일 읽기 | UTF-32 LE/BE BOM 우선 검사 및 메모리 바이트 기반 디코딩 폴백 분리 |
+| C37-4 | `TextSanitizer`·`JsonMapFile.Write` | 문서에 명시된 `ʼ`(U+02BC)이 치환 로직에서 누락됨; `.tmp` 쓰기 락 및 옵션 캐시 부재 | `ʼ` 4곳 반영; `s_writeLock` 및 정적 `JsonSerializerOptions` 재사용 |
+| C37-5 | 하네스·문서 (`PureLogicTests`, `Program`, `AGENTS`, `PROGRESS`, `chart_format`) | 신규 엣지 케이스 회귀 테스트와 37차 감사 결과 반영 필요 | 회귀 테스트 3종 추가 및 전 문서 v1.5.8·최신 하네스 수치 동기화 |
+
+확인 항목 (인게임): AGENTS.md §7의 37차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

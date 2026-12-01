@@ -418,6 +418,16 @@ internal static class PureLogicTests
             Console.WriteLine("   [FAIL Encoding:empty] 빈 파일에서 빈 배열이 아닌 값 반환");
             failed++;
         }
+        // 37차: UTF-32 LE BOM이 UTF-16 LE보다 먼저 판별되어야 한다
+        var utf32Path = Path.Combine(tmp, "utf32le.txt");
+        var utf32Enc = new UTF32Encoding(bigEndian: false, byteOrderMark: true);
+        File.WriteAllBytes(utf32Path, utf32Enc.GetPreamble().Concat(utf32Enc.GetBytes("가나다 ABC")).ToArray());
+        var utf32Lines = EncodingHelper.ReadAllLinesSafe(utf32Path);
+        if (utf32Lines.Length != 1 || utf32Lines[0] != "가나다 ABC")
+        {
+            Console.WriteLine($"   [FAIL Encoding:utf32le] '{(utf32Lines.Length > 0 ? utf32Lines[0] : "")}' (기대 '가나다 ABC')");
+            failed++;
+        }
         return failed;
     }
 
@@ -575,6 +585,37 @@ internal static class PureLogicTests
         if (badVerSec == null || Math.Abs(badVerSec.Value - 2.0) > 0.001)
         {
             Console.WriteLine($"   [FAIL MediaDuration.Ogg] 비표준 첫 페이지 버전 방어 실패: {badVerSec}");
+            failed++;
+        }
+
+        // 37차: 미존재 파일은 null 영구 캐시하지 않고, 동일 타임스탬프라도 길이가 바뀌면 캐시를 갱신해야 한다
+        var transientWavPath = Path.Combine(tmp, "transient.wav");
+        if (MediaDuration.Audio(transientWavPath) != null)
+        {
+            Console.WriteLine("   [FAIL MediaDuration] 미존재 파일에서 null이 아닌 값 반환");
+            failed++;
+        }
+        File.WriteAllBytes(transientWavPath, wav);
+        var fixedStamp = File.GetLastWriteTimeUtc(transientWavPath);
+        var firstDur = MediaDuration.Audio(transientWavPath);
+        if (firstDur == null || Math.Abs(firstDur.Value - 2.0) > 0.001)
+        {
+            Console.WriteLine($"   [FAIL MediaDuration] 미존재→생성 후 길이 읽기 실패: {firstDur}");
+            failed++;
+        }
+        var halfWav = new byte[12 + 24 + 8 + 176400];
+        Encoding.ASCII.GetBytes("RIFF").CopyTo(halfWav, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(halfWav.AsSpan(4, 4), (uint)(halfWav.Length - 8));
+        Encoding.ASCII.GetBytes("WAVE").CopyTo(halfWav, 8);
+        Buffer.BlockCopy(wav, 12, halfWav, 12, 24);
+        Encoding.ASCII.GetBytes("data").CopyTo(halfWav, 36);
+        BinaryPrimitives.WriteUInt32LittleEndian(halfWav.AsSpan(40, 4), 176400);
+        File.WriteAllBytes(transientWavPath, halfWav);
+        File.SetLastWriteTimeUtc(transientWavPath, fixedStamp);
+        var updatedDur = MediaDuration.Audio(transientWavPath);
+        if (updatedDur == null || Math.Abs(updatedDur.Value - 1.0) > 0.001)
+        {
+            Console.WriteLine($"   [FAIL MediaDuration] 동일 초 파일 크기 변경 시 캐시 갱신 실패: {updatedDur} (기대 1.0)");
             failed++;
         }
 

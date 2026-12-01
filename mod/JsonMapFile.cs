@@ -12,6 +12,9 @@ internal static class JsonMapFile
 {
     public enum LoadResult { Ok, RecoveredFromBackup, Reset }
 
+    private static readonly JsonSerializerOptions s_writeOptions = new() { WriteIndented = true };
+    private static readonly object s_writeLock = new();
+
     /// <summary>파일이 없으면 빈 맵으로 성공. 내용이 깨졌으면 false. 키가 비었거나 값이 <paramref name="minValue"/> 미만인 항목은 버린다.</summary>
     public static bool TryRead(string path, out Dictionary<string, int> map, out string error, int minValue = int.MinValue)
     {
@@ -59,32 +62,35 @@ internal static class JsonMapFile
 
     public static bool Write(string path, IReadOnlyDictionary<string, int> map, Action<string> warn)
     {
-        try
+        lock (s_writeLock)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var json = JsonSerializer.Serialize(map, new JsonSerializerOptions { WriteIndented = true });
-            var tmp = path + ".tmp";
-            File.WriteAllText(tmp, json);
-            if (!File.Exists(path)) File.Move(tmp, path);
-            else
+            try
             {
-                try { File.Replace(tmp, path, path + ".bak", ignoreMetadataErrors: true); }
-                catch (Exception e) when (e is PlatformNotSupportedException or IOException or UnauthorizedAccessException)
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                var json = JsonSerializer.Serialize(map, s_writeOptions);
+                var tmp = path + ".tmp";
+                File.WriteAllText(tmp, json);
+                if (!File.Exists(path)) File.Move(tmp, path);
+                else
                 {
-                    // File.Replace를 지원하지 않는 볼륨(FAT32·네트워크 드라이브·일부 동기화 폴더)이나 .bak이 잠긴 경우 (20차):
-                    // 백업은 복사로 남기고 본 파일은 덮어쓰기 이동으로 교체한다 (원자성은 약하지만 저장 자체는 성공시킨다).
-                    try { File.Copy(path, path + ".bak", overwrite: true); } catch { /* 백업 실패는 저장을 막지 않는다 */ }
-                    File.Move(tmp, path, overwrite: true);
-                    warn?.Invoke($"{Path.GetFileName(path)}: 교체 저장(File.Replace) 불가 → 덮어쓰기로 저장 ({e.GetType().Name})");
+                    try { File.Replace(tmp, path, path + ".bak", ignoreMetadataErrors: true); }
+                    catch (Exception e) when (e is PlatformNotSupportedException or IOException or UnauthorizedAccessException)
+                    {
+                        // File.Replace를 지원하지 않는 볼륨(FAT32·네트워크 드라이브·일부 동기화 폴더)이나 .bak이 잠긴 경우 (20차):
+                        // 백업은 복사로 남기고 본 파일은 덮어쓰기 이동으로 교체한다 (원자성은 약하지만 저장 자체는 성공시킨다).
+                        try { File.Copy(path, path + ".bak", overwrite: true); } catch { /* 백업 실패는 저장을 막지 않는다 */ }
+                        File.Move(tmp, path, overwrite: true);
+                        warn?.Invoke($"{Path.GetFileName(path)}: 교체 저장(File.Replace) 불가 → 덮어쓰기로 저장 ({e.GetType().Name})");
+                    }
                 }
+                return true;
             }
-            return true;
-        }
-        catch (Exception e)
-        {
-            try { if (File.Exists(path + ".tmp")) File.Delete(path + ".tmp"); } catch { }
-            warn?.Invoke($"{Path.GetFileName(path)} 저장 실패: {e.Message}");
-            return false;
+            catch (Exception e)
+            {
+                try { if (File.Exists(path + ".tmp")) File.Delete(path + ".tmp"); } catch { }
+                warn?.Invoke($"{Path.GetFileName(path)} 저장 실패: {e.Message}");
+                return false;
+            }
         }
     }
 }
