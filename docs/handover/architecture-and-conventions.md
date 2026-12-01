@@ -1,0 +1,38 @@
+# PLATiNA LAB-unity-il2cpp — 아키텍처 & 코딩 규칙
+
+> `AGENTS.md`에서 2026-12-01에 분리한 원문입니다 (내용 무손실, 상대 링크만 `../../` 기준으로 보정). 허브: [AGENTS.md](../../AGENTS.md)
+
+## 3. 아키텍처 & 코딩 규칙
+- **Unity 6 (Metadata v39):** 독립 `Il2CppDumper`/`Cpp2IL`은 v39 미지원. MelonLoader 0.7.3 내장 `Cpp2IL`이 생성한 `Il2CppAssemblies` 및 `dummy_dll`을 기준으로 `ilspycmd`로 분석.
+- **Nullable Context 해제:** `Il2Cppmscorlib` 참조 시 `CS0656` 방지를 위해 `.csproj`에 `<Nullable>disable</Nullable>` 설정.
+- **커스텀 차트 (`mod/CustomCharts.cs`):** `PatternParser.Parse(PatternPlayer, Stream)` Prefix에서 `ref Stream`을 `Il2CppSystem.IO.MemoryStream`으로 교체. 키 = `{GroupId}__{FilePath 파일명}`.
+- **커스텀 곡 (`mod/CustomSongs.cs`, `mod/CustomSongPatches.cs`):**
+  - `hwa\<곡폴더>\`에서 스캔. 곡 번호는 `UserData\PLATiNALAB\song_ids.json`에 폴더명별로 영속화(`hwa_NNN`, `PatternIndex = 990000 + N*10 + i`).
+  - `info.txt`에 없는 메타(`#TITLE`, `#ARTIST`, `#BPM`, `#PLAYLEVEL`)는 BMS 헤더에서 자동 보완.
+  - `CategoryCacheFactory.CreateAll` Postfix에서 `custom` 카테고리 추가, `SongCategoryResourceCollection.GetDataSet`에서 UI 리소스 생성.
+  - `AddressableKeyRedirect`가 Addressables `Locate` 구현체 3종에서 `hwa_NNN` 키를 기반 곡 ID(`s_baseSongId`)로 치환.
+  - `PatternPlayer.DetermineRunning`에서 `DurationMicroSec - 3s`까지 클리어 연출 보류.
+- **미디어 (`mod/CustomMedia.cs`, `mod/MediaDuration.cs`):** 커버(`CoverManager.GetCoverSprite`, LRU 24개, 파일 수정 시각은 커버당 1초에 한 번 확인), BGM/미리듣기(`SoundData.FromHEAudioClip`), BGA(`BGAPlayer.SetClip`). Unity 6 `ReadOnlySpan` 래퍼 이슈는 `MarshalledUnityObject.MarshalNotNull` + `ManagedSpanWrapper` + `*_Injected` icall로 우회 (`AllowUnsafeBlocks`).
+- **BMS 변환 (`mod/BmsConverter.cs`):** `#WAV` 파일명(`ShortNote`, `LongNote 홀드 시작/끝`, `PitchNote`→key 255) + LNTYPE 1(5x/6x) + `#LNOBJ` 지원. `#RANDOM`/`#IF`는 1번 분기 고정(경고). 음원 길이는 `MediaDuration.Audio`(Ogg Vorbis/WAV)로 읽고 못 읽으면 경고. 다국어 인코딩 자동 감지(`EncodingHelper`).
+- **플레이 보조 & 오버레이 (`mod/ModConfig.cs`, `mod/PlayAssist.cs`, `mod/PlayOverlay.cs`):** `SaveCustomKey\config.txt` 핫리로드. 오토 플레이(`Extra.AutoPlay`), 올 퍼펙트(커스텀 곡 전용), uGUI Canvas 판정바·키뷰어.
+- **오프라인 세션 (`mod/OfflineSession.cs`):** 커스텀 곡의 `RequestGameStart`/`RenewGameSession`/`SendGameEnd` 서버 호출 차단 및 로컬 결과(`AccuracyV2Formula`/`MasteryV2Formula`) 생성. `OfflineMode=1`이면 공식 곡도 같은 로컬 경로. `SendGameEnd`는 훅이 꺼져도 `LastStarted`가 커스텀이면 서버로 보내지 않는다.
+- **오프라인 독립 실행 모드 (`mod/OfflineMode.cs`, `SteamBypassPatches.cs`, `CurtainBypassPatches.cs`, 19차):** `config.txt` `OfflineMode=1`(기본 0)일 때만 스팀 SDK·로그인·서버 오류 팝업·스토리 우회와 커튼 정리가 동작한다. 값은 `Offline.Init`이 시작 시 한 번만 읽는다(스팀 초기화가 시작 직후 1회라 핫리로드 불가). `Application.Quit()`/`Quit(int)`은 로그인 전(시작 후 최대 180초 — 로그인 완료 신호 훅이 업데이트로 꺼져도 종료가 영구히 막히지 않게)·오류 차단 후 15초만 막는다(`Offline.ShouldBlockQuit`).
+  - **오프라인 필수 패치 (20차):** `ModHealth.s_offlineRequiredPatches`(스팀 SDK 초기화·로그인·인증 토큰·미로그인 팝업·종료)가 빠지면 `OfflineMode=1`일 때만 `[Health] 오프라인 모드 필수 패치 누락` 오류 로그. 커스텀 곡 주입은 끄지 않는다(오프라인 기동 문제와 무관). 하네스 `[Required]`가 이름을 대조한다.
+  - **로그 규칙 (20차):** 오프라인에서는 모든 API 호출이 실패해 우회 훅이 연달아 불린다. 더미 응답 성공 로그는 `Offline.LogOnce`, 오류 팝업 차단 경고는 `Offline.WarnThrottled`(키당 10초)로 남긴다 — 새 오프라인 훅도 이 둘을 쓴다.
+  - **공식 곡 보유 판정 (Rationale):** 오프라인에서는 서버 보유 정보가 없어 원본이 KeyNotFound를 던진다. decf3b7은 모든 공식 곡을 무조건 해금해 **미보유 유료 DLC까지 열었다** → 소유자 결정(2026-11-25)으로 제거. 온라인(`OfflineMode=0`)에서 `IsAvailable/IsNotOwned/IsLock` 원본 결과를 Postfix로 `SongOwnership`에 기록하고, 오프라인에서는 기록만 재현(없으면 잠김). 미보유 곡을 여는 기능은 공개 릴리즈에 넣지 않는다.
+  - 곡 ID와 커스텀 여부는 `CustomSongs.TryCheckCustomOrReadId`(백킹 필드 IL2CPP 문자열 포인터 캐시 + 내용 재비교, 21차부터 lock 없는 `ConcurrentDictionary`, 36차부터 1회 네이티브 조회 통합)로 읽는다 — 판정 게터는 곡마다 반복 호출되는 핫패스. `IsCustomSong`도 같은 내부 경로를 쓴다(게터 금지).
+- **진단 패치 (`mod/DiagnosticPatches.cs`):** 로그 전용 패치는 `DiagnosticLogs=1`일 때만 수동 적용.
+- **패치 적용 (`mod/SafePatcher.cs`, 17차):** `[assembly: HarmonyDontPatchAll]`로 MelonLoader 자동 `PatchAll`을 끄고, `Core.OnInitializeMelon`에서 `[HarmonyPatch]` 클래스마다 `CreateClassProcessor(t).Patch()`를 따로 try/catch로 적용한다. 새 `[HarmonyPatch]` 클래스는 별도 등록 없이 자동 수집된다. 하네스 `[SafePatch]`가 자동 PatchAll이 꺼져 있는지 검사한다.
+- **오버레이 성능 규칙 (`mod/PlayOverlay.cs`, 17차):** 매 프레임 경로에서 `Mathf.*`, `new Color/Rect/Vector2`, `Rect.x` 등 Unity 값 형식 헬퍼와 Unity `== null`을 쓰지 않는다(전부 IL2CPP 호출). `Rgba`/`Vec2`/`Box`(필드 직접 대입)와 `MathF`·`Math`를 쓰고, 화면 크기·오버레이 생존은 30프레임마다 확인한다. `Build()` 실패 시 루트를 파괴하고, 120프레임 연속 오류면 그 실행 동안 오버레이를 끈다(21차, `s_broken`) — 매 프레임 예외·GameObject 누수 방지.
+- **코드 작성 필수 규칙 (하네스 `[Guarded]`/`[HarmonyPatch]`/`[PatchArgs]`/`[Required]`/`[Layout]`/`[Body]`/`[Diag]`/`[NativeField]`/`[Reflect]`/`[GuardKey]`/`[Mark]`/`[Fingerprint]`/`[SafePatch]`/`[Offline]` 검증):**
+  1. 게임 타입 직접 참조를 `try`로 감쌀 때는 `[MethodImpl(NoInlining), Guarded("...")]` 별도 메서드로 분리 (같은 메서드의 `try`는 JIT 실패를 못 잡음). 게임 멤버를 직접 참조하는 모든 `[NoInlining]` 격리 메서드에도 `[Guarded]` 필수.
+  2. 모드 클래스 필드에 게임 `enum`을 그대로 저장하지 말고 `int`로 저장.
+  3. 게임 `record` 객체(`SongInfo`, `PatternInfo`, `PlayResult` 등)에 `== null`/`!= null` 대신 `is null`/`is not null` 사용 (인터롭 `op_Equality`는 `il2cpp_runtime_invoke`).
+  4. 새 코드를 작성하면 반드시 `dotnet run --project tools/interop-harness -c Release`로 검증 (종료 코드 0).
+  5. 리플렉션 폴백(`UpdateResilience.SafeSetFieldOrProperty`/`SafeGetFieldOrProperty`)의 멤버 이름은 **호출부에 문자열 상수**로 두고, 대상 인자는 **인터롭 타입으로 정적 타입이 잡힌 변수**로 넘긴다 (`object`·배열 순회 금지). 이름을 넘겨받는 헬퍼는 자기 인자를 그대로 전달하면 하네스가 래퍼로 인식한다(`SetSongField`, `CopyMember`). `[Reflect]`가 모드 자신의 `UpdateResilience.CanResolve`로 인터롭에서 찾히는지 확인한다.
+  6. `HookGuard.Fail(키)`로 끄는 키는 반드시 어딘가에서 `HookGuard.IsDisabled(키)`로 단락하고, `IsDisabled` 키는 `[Guarded]` 이름이거나 `Fail` 키여야 한다 (`[GuardKey]`). 키는 `const string`으로 한 곳에 둔다.
+  7. `ModHealth.Mark(키)`를 추가·변경하면 `ReportPlay`의 `s_fired.Contains(키)`와 짝을 맞춘다 (`[Mark]`). 게임 업데이트 후에는 `ModHealth.TestedBuildId`·`TestedGameAssemblySize`·`TestedLocateCount`를 갱신해야 하네스 `[Fingerprint]`가 통과한다 (일부러 실패시켜 갱신을 잊지 않게 함).
+  8. 오프라인 전용 패치 클래스에는 `[OfflineOnly]`를 붙이고 Prefix/Postfix 첫 줄에서 `Offline.Enabled`(종료는 `Offline.ShouldBlockQuit`)를 확인한다. 하네스 `[Offline]`이 IL에서 이 호출을 확인하고, Steamworks·`HighendGames.GamePlatform` 타입을 겨냥한 패치에 `[OfflineOnly]`가 없으면 실패한다.
+
+---
+
