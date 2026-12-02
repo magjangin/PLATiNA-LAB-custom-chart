@@ -44,7 +44,7 @@
 | 음원 | `music.ogg`(Ogg Vorbis) 또는 `music.wav` | 길이를 읽을 수 있어야 곡이 끝까지 재생됩니다. Opus·MP3는 길이를 못 읽어 곡이 중간에 끝날 수 있고, 경고 로그가 남습니다. |
 | 영상(BGA) | `video.mp4` | `moov`가 읽히는 일반 MP4. 길이 미정(fragmented) MP4는 길이를 못 읽습니다. |
 | 커버 | PNG, JPG | — |
-| 차트 | PPP JSON, BMS(`.bms/.bme/.bml/.pms`) | BMS의 박자 변경(`#mmm02`)·STOP은 미지원(4/4로 변환). `#RANDOM`/`#IF`/`#ELSE`는 항상 1번 분기만 변환. |
+| 차트 | PPP JSON, BMS(`.bms/.bme/.bml/.pms`) | BMS의 박자 변경(`#mmm02`)·STOP은 미지원(4/4로 변환). `#RANDOM`/`#IF`/`#ELSE`(중첩 포함)는 항상 1번 분기(`#SETRANDOM N` 지정 시 `N`번 분기)만 변환. |
 | 판정 | 4레인 FourLines | 피치 노트 판정은 인게임 미확인. |
 
 `info.txt`와 곡 폴더 구성을 바꾸면 **게임을 다시 시작**해야 반영됩니다(곡 목록은 시작할 때 한 번 읽습니다). 차트(JSON/BMS)·음원·영상·커버 파일 수정은 재시작 없이 다음 플레이에 반영됩니다.
@@ -115,6 +115,7 @@ patterner : me
     - 롱노트 시작: `LongNote 홀드 시작.wav`, `HoldStart`, `长条开始`, `长按开始`
     - 롱노트 끝: `LongNote 홀드 끝.wav`, `HoldEnd`, `长条结束`, `长按结束`
     - 피치 노트: `PitchNote.wav`, `피치`, `滑音`, `音高`
+  - `#RANDOM`/`#IF`/`#ELSEIF`/`#ELSE`/`#ENDIF`(`#IFEND`)/`#ENDRANDOM`: 중첩 분기를 지원하며 `#RANDOM`은 **1번 분기**(`#SETRANDOM N` 지정 시 `N`번 분기)만 변환합니다.
 
 ## 설정 파일 (SaveCustomKey/config.txt)
 
@@ -144,6 +145,7 @@ KeyViewerPressedColor=#26BFD9D9
 # 오프라인 독립 실행 모드 (기본 0 = 꺼짐, 게임 시작 시에만 읽음)
 OfflineMode=0
 OfflineNickname=PLAYER
+# 64비트 스팀 ID 숫자 또는 GUID 모두 가능
 OfflineUserId=76561197960265729
 
 # 진단용 상세 로그 패치 (기본 0 = 꺼짐, 문제 조사 시에만 1)
@@ -213,4 +215,5 @@ dotnet build mod\PLATiNALAB.Mod.csproj -c Release
 | `docs/update_resilience_audit.md` | 업데이트 내성 감사 기록과 게임 업데이트 후 확인 순서 |
 | `docs/chart_format.md` | 차트(PPP JSON) 형식 및 BMS 변환 규칙 상세 |
 | `docs/hooks.md` | 후킹 대상 메서드 명세서 |
-| `AGENTS.md` | 개발 인수인계 문서 (설계 의도, 감사 기록, 실패 기록) |
+| `docs/handover/` | 아키텍처 규칙(`architecture-and-conventions.md`), 실패 기록(`dead-ends.md`), 실기 확인 목록(`next-steps.md`) |
+| `AGENTS.md` | 개발 인수인계 허브 (대상 빌드, 경로, 핵심 훅, 배포 규칙) |
