@@ -27,7 +27,7 @@ $version = $Matches['v']
 $tag = "v$version"
 Write-Host "버전 $version ($tag)"
 
-if ((git status --porcelain) -ne $null -and $Publish) { throw '작업 트리가 깨끗하지 않습니다. 먼저 커밋하세요.' }
+if (@(git status --porcelain).Count -gt 0 -and $Publish) { throw '작업 트리가 깨끗하지 않습니다. 먼저 커밋하세요.' }
 
 if ($Publish) {
     # gh release create --target main 은 원격 main 에 태그를 단다 → 로컬 HEAD가 원격 main과 같아야 릴리즈 DLL과 태그 소스가 일치한다
@@ -48,9 +48,15 @@ if ($GameRoot) { $buildArgs += "-p:GameRoot=$GameRoot" }
 if ($LASTEXITCODE -ne 0) { throw '빌드 실패' }
 
 $harnessArgs = @('run', '--project', 'tools\interop-harness', '-c', 'Release')
-if ($GameRoot) { $env:PLATINALAB_GAME = $GameRoot }
-& dotnet @harnessArgs
-if ($LASTEXITCODE -ne 0) { throw '하네스 검증 실패 (종료 코드 0이어야 배포할 수 있습니다)' }
+$prevGame = $env:PLATINALAB_GAME
+try {
+    if ($GameRoot) { $env:PLATINALAB_GAME = $GameRoot }
+    & dotnet @harnessArgs
+    if ($LASTEXITCODE -ne 0) { throw '하네스 검증 실패 (종료 코드 0이어야 배포할 수 있습니다)' }
+}
+finally {
+    if ($GameRoot) { $env:PLATINALAB_GAME = $prevGame }
+}
 
 $dll = Join-Path $root 'mod\bin\Release\net6.0\PLATiNALAB.Mod.dll'
 if (-not (Test-Path $dll)) { throw "DLL 없음: $dll" }

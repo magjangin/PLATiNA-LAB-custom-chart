@@ -12,7 +12,7 @@ Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 | 클래스 | 메서드 | 패치 위치 / 파일 | 역할 |
 | :--- | :--- | :--- | :--- |
 | `PatternParser` | **`Parse(PatternPlayer, Stream)`** (**필수**) | Prefix + Finalizer (`CustomCharts.cs`) | 커스텀 곡(BMS/JSON) 및 기존 곡 차트 오버라이드 스트림 교체 |
-| `PatternParser` | **`Parse(Stream)`** (**필수**) | Prefix (`CustomCharts.cs`) | `Parse(PatternPlayer, Stream)` 경유 외 단독 스트림 파싱 처리 |
+| `PatternParser` | **`Parse(Stream)`** (**필수**) | Prefix (`CustomCharts.cs`) | `Parse(PatternPlayer, Stream)` 경유 외 단독 스트림 파싱 처리 (`CustomSongs.Current?.Key` 커스텀 곡 교체 포함) |
 | `IResourceLocator` 구현체 3종 (`DynamicResourceLocator`, `ResourceLocationMap`, `ContentCatalogData+ResourceLocator`) | **`Locate(Object, Type, out IList)`** (**필수**, 동적 패치) | Prefix (`AddressableKeyRedirect.cs`) | 문자열 키의 커스텀 곡 ID(`hwa_NNN`)를 기반 곡 ID로 치환 (UTF-16 네이티브 빠른 경로) |
 
 ---
