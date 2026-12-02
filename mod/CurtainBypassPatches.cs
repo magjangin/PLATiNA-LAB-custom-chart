@@ -62,10 +62,12 @@ internal static class CurtainBypassManager
             for (int i = 0; i < airings.Length; i++)
             {
                 var c = airings[i];
-                if (c is not null && c.gameObject is not null && c.gameObject.activeSelf)
+                if (c is null || c.WasCollected) continue;
+                var go = c.gameObject;
+                if (go is not null && !go.WasCollected && go.activeSelf)
                 {
-                    Core.Log.Msg($"[Curtain] 잔류 AiringCurtain 비활성화: {c.gameObject.name}");
-                    c.gameObject.SetActive(false);
+                    Core.Log.Msg($"[Curtain] 잔류 AiringCurtain 비활성화: {go.name}");
+                    go.SetActive(false);
                     dismissed++;
                 }
             }
@@ -77,10 +79,12 @@ internal static class CurtainBypassManager
             for (int i = 0; i < fadings.Length; i++)
             {
                 var c = fadings[i];
-                if (c is not null && c.gameObject is not null && c.gameObject.activeSelf)
+                if (c is null || c.WasCollected) continue;
+                var go = c.gameObject;
+                if (go is not null && !go.WasCollected && go.activeSelf)
                 {
-                    Core.Log.Msg($"[Curtain] 잔류 FadingCurtain 비활성화: {c.gameObject.name}");
-                    c.gameObject.SetActive(false);
+                    Core.Log.Msg($"[Curtain] 잔류 FadingCurtain 비활성화: {go.name}");
+                    go.SetActive(false);
                     dismissed++;
                 }
             }
@@ -111,10 +115,15 @@ internal static class AiringCurtainController_Leave_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("AiringCurtainController.Leave")]
     private static void HandleLeave(AiringCurtainController instance)
     {
-        if (instance is not null && instance.gameObject is not null)
+        if (instance is null || instance.WasCollected) return;
+        var go = instance.gameObject;
+        if (go is not null && !go.WasCollected)
         {
-            Core.Log.Msg("[Curtain] AiringCurtainController.Leave 감지 -> 비활성화 보장");
-            instance.gameObject.SetActive(false);
+            if (go.activeSelf)
+            {
+                Core.Log.Msg("[Curtain] AiringCurtainController.Leave 감지 -> 비활성화 보장");
+                go.SetActive(false);
+            }
             CurtainBypassManager.MarkSceneChanged();
         }
     }
@@ -142,10 +151,15 @@ internal static class FadingCurtainController_Leave_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("FadingCurtainController.Leave")]
     private static void HandleLeave(FadingCurtainController instance)
     {
-        if (instance is not null && instance.gameObject is not null)
+        if (instance is null || instance.WasCollected) return;
+        var go = instance.gameObject;
+        if (go is not null && !go.WasCollected)
         {
-            Core.Log.Msg("[Curtain] FadingCurtainController.Leave 감지 -> 비활성화 보장");
-            instance.gameObject.SetActive(false);
+            if (go.activeSelf)
+            {
+                Core.Log.Msg("[Curtain] FadingCurtainController.Leave 감지 -> 비활성화 보장");
+                go.SetActive(false);
+            }
             CurtainBypassManager.MarkSceneChanged();
         }
     }

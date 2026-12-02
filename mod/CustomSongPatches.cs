@@ -44,7 +44,8 @@ internal static class PatternInfo_GetPatternFileName_Patch
         try
         {
             if (!CustomSongs.IsCustom(__instance)) return;
-            if (__result != baseName && s_logged.Count < 256 && s_logged.TryAdd(__result ?? "", 0))
+            var resKey = __result ?? "";
+            if (__result != baseName && !s_logged.ContainsKey(resKey) && s_logged.Count < 256 && s_logged.TryAdd(resKey, 0))
                 Core.Log.Msg($"[CustomSongs] GetPatternFileName '{__result}' -> '{baseName}'");
             __result = baseName;
         }
