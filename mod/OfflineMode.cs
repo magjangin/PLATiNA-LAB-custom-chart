@@ -66,7 +66,8 @@ internal static class Offline
     /// </summary>
     public static void LogOnce(string key, string message)
     {
-        if (s_logged.Count < 256 && s_logged.TryAdd(key, 0)) Core.Log.Msg(message + " (이후 같은 로그 생략)");
+        if (!s_logged.ContainsKey(key) && s_logged.Count < 256 && s_logged.TryAdd(key, 0))
+            Core.Log.Msg(message + " (이후 같은 로그 생략)");
     }
 
     public static void NoteBlockedError() => Interlocked.Exchange(ref s_lastBlockedErrorTick, Environment.TickCount64);
@@ -128,7 +129,7 @@ internal static class SongOwnership
 {
     private const long SaveDelayMs = 3_000;
     private static SongOwnershipStore s_store = new();
-    private static volatile bool s_dirty;
+    private static int s_dirty;
     private static long s_dirtySince;
     private static int s_missingLogged;
 
@@ -175,27 +176,26 @@ internal static class SongOwnership
         if (s_store.Record(songId, kind, value))
         {
             Interlocked.Exchange(ref s_dirtySince, Environment.TickCount64);
-            s_dirty = true;
+            Interlocked.Exchange(ref s_dirty, 1);
         }
     }
 
     /// <summary>메인 스레드 매 프레임. 평소에는 volatile 읽기 하나로 끝난다.</summary>
     public static void Tick()
     {
-        if (!s_dirty) return;
+        if (Volatile.Read(ref s_dirty) == 0) return;
         if (Environment.TickCount64 - Interlocked.Read(ref s_dirtySince) < SaveDelayMs) return;
         Flush();
     }
 
     public static void Flush()
     {
-        if (!s_dirty) return;
-        s_dirty = false;
+        if (Interlocked.Exchange(ref s_dirty, 0) == 0) return;
         if (!JsonMapFile.Write(FilePath, s_store.Snapshot(), w => Core.Log.Warning($"[Ownership] {w}")))
         {
             // 매 프레임 재시도하지 않도록 대기 시간을 다시 잰다
             Interlocked.Exchange(ref s_dirtySince, Environment.TickCount64);
-            s_dirty = true;
+            Interlocked.Exchange(ref s_dirty, 1);
         }
     }
 }

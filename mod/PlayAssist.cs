@@ -86,7 +86,7 @@ internal static class PlayAssist
         }
 
         var extra = InGameSettingManager.Instance?.Extra;
-        if (extra == null)
+        if (extra is null)
         {
             Core.Log.Warning("[AutoPlay] InGameSettingManager 없음");
             return false;
@@ -109,7 +109,7 @@ internal static class PlayAssist
         var value = (InGameSettingType.Extra)raw;
         name = value.ToString();
         var extra = InGameSettingManager.Instance?.Extra;
-        if (extra == null) return false;
+        if (extra is null) return false;
         extra.SetExtra(value);
         return true;
     }
@@ -185,7 +185,7 @@ internal static class PlayAssist
     {
         private const string Hook = "PatternPlayer.ProcessJudgeResult";
         private static int s_logged;
-        private static bool s_setFailureLogged;
+        private static int s_setFailureLogged;
 
         /// <summary>
         /// 노트마다 게임 루프 스레드에서 불린다. 판정바도 올 퍼펙트도 꺼져 있으면 아무것도 읽지 않는다
@@ -212,9 +212,8 @@ internal static class PlayAssist
                     && judgment != JudgmentType.Miss && judgment != JudgmentType.Undefined)
                 {
                     double error = judgeResult.Error;
-                    if (s_logged < 5)
+                    if (Volatile.Read(ref s_logged) < 5 && Interlocked.Increment(ref s_logged) <= 5)
                     {
-                        s_logged++;
                         Core.Log.Msg($"[JudgmentBar] 판정 {judgment} error={error} offsetMs={ReadTimingOffset(judgeResult)}");
                     }
                     PlayOverlay.RegisterHit(error, judgment);
@@ -257,9 +256,8 @@ internal static class PlayAssist
                 }
                 catch (Exception e) { HookGuard.Fail(SetPerfectHook, e); }
             }
-            if (!UpdateResilience.SafeSetFieldOrProperty(judgeResult, "Judgment", JudgmentType.PerfectHigh) && !s_setFailureLogged)
+            if (!UpdateResilience.SafeSetFieldOrProperty(judgeResult, "Judgment", JudgmentType.PerfectHigh) && Interlocked.Exchange(ref s_setFailureLogged, 1) == 0)
             {
-                s_setFailureLogged = true;
                 Core.Log.Warning("[PlayAssist] 올 퍼펙트: JudgeResult.Judgment 설정 실패");
             }
         }

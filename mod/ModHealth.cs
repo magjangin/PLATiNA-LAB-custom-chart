@@ -52,7 +52,7 @@ internal static class ModHealth
     private static readonly object s_lock = new();
     private static readonly HashSet<string> s_fired = new();
     private static CustomSong s_playing;
-    private static bool s_checked;
+    private static int s_checked;
 
     private static int s_customSongsAllowed = 1;
     public static bool CustomSongsAllowed => Volatile.Read(ref s_customSongsAllowed) != 0;
@@ -117,8 +117,7 @@ internal static class ModHealth
 
     private static void CheckRequiredPatches()
     {
-        if (s_checked || Core.Patcher == null) return;
-        s_checked = true;
+        if (Core.Patcher == null || Interlocked.Exchange(ref s_checked, 1) != 0) return;
         try
         {
             var patched = new HashSet<string>();
