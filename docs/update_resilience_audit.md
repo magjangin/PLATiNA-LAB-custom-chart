@@ -911,6 +911,20 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): `docs/handover/next-steps.md`의 43차 항목.
 
+## 44차 (2026-12-02): PlayOverlay 지연 폰트·창 최소화 보호 · UpdateResilience 인덱서/enum 보강 · 하네스 진단 패치 검사 → v1.5.15
+
+대상: UI 오버레이 안정성·리플렉션 유틸리티·릴리즈 스크립트·하네스·문서 완결 감사(`PlayOverlay`, `UpdateResilience`, `release.ps1`, `Program.cs`, `README.md`, `docs/hooks.md`, `docs/chart_format.md`, `PROGRESS.md`, `AGENTS.md`).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[TextSanitizer]` 16건, `[PureLogic]` 실패 0, `[Guarded]` 101·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Required]` 11+8·`[Layout]` 407·`[Body]` 603(훅 본문 85)·`[Diag]` 5·`[NativeField]` 2·`[BmsFind]` 8·`[Reflect]` 52·`[GuardKey]` IsDisabled 108 / Fail 100 / Guarded 94 / 보고 전용 0·`[Mark]` 4·`[Fingerprint]` 실패 0·`[Offline]` 44). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C44-1 | `PlayOverlay` (`LoadRanges`·`BindKeys`·`Update`·`DestroyRoot`·`EnsureFontApplied`) | `LoadRanges` 범위 비교가 `NaN`을 통과시킴; `BindKeys` 중간 예외 시 불완전 상태 잔류; 창 최소화(0x0) 중 레이아웃 계산 및 외부 파괴 시 필드 미정리; 초기 폰트 누락 후 지연 복구 부재; 판정 라벨 문화권 의존 | `NaN` 차단 비교, 로컬 변수 구성 후 원자 교체, `s_screenW/H < 1f` 보호 및 `DestroyRoot` 전 UI 참조 초기화, `EnsureFontApplied` 지연 복구, `CultureInfo.InvariantCulture` 라벨 포맷 |
+| C44-2 | `UpdateResilience` (`FindPropertyUncached`·`FindBackingUncached`·`ConvertValue`·`TryCast`·`WrapAction`) | 인덱서 프로퍼티(`Item[int]`) 오매칭 여지; `double`/`float`→enum 변환 시 `ArgumentException`; `WrapAction`에 `is null` 미통일 | `GetIndexParameters().Length == 0` 필터, `Enum.GetUnderlyingType` 경유 변환, `is null` 참조 비교 통일 |
+| C44-3 | `tools/release.ps1`·`tools/interop-harness/Program.cs` | `git status --porcelain` 배열 검사 느슨함 및 `-GameRoot` 환경 변수 오염; `VerifyMethodBodies`가 `DiagnosticPatches` 수동 패치 진입점을 미검사 | `@(git status --porcelain).Count -gt 0` 및 `try/finally` 환경 복원; `DiagnosticPatches.Log*` 진입점 `[Body]` 검사 추가(훅 본문 80 → 85) |
+| C44-4 | 문서 일체 (`README`, `hooks`, `chart_format`, `PROGRESS`, `AGENTS`, `next-steps`, `CHANGELOG`) | GUID `OfflineUserId`·중첩 `#RANDOM`/`#IF`·`docs/handover/` 구조·`Parse(Stream)` 커스텀 폴백·44차 하네스 실측 수치 반영 필요 | 전 문서 v1.5.15 완결 동기화 |
+
+확인 항목 (인게임): `docs/handover/next-steps.md`의 44차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

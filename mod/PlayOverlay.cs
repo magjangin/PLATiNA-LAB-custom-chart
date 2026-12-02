@@ -65,6 +65,7 @@ internal static class PlayOverlay
     private static TextMeshProUGUI s_label, s_labelShadow;
     private static readonly List<(Image bg, Outline border, TextMeshProUGUI text)> s_keys = new();
     private static TMP_FontAsset s_font;
+    private static bool s_fontApplied;
     private static float s_nextFontSearchTime;
     private static readonly Dictionary<(int, int, int), Sprite> s_shapeSprites = new();
     private static readonly HashSet<string> s_warned = new();
@@ -178,11 +179,11 @@ internal static class PlayOverlay
                 s_frame = 0;
                 s_screenW = Screen.width;
                 s_screenH = Screen.height;
-                if (s_built && s_root == null) s_built = false; // 누가 파괴했으면 다시 만든다
+                if (s_built && s_root == null) DestroyRoot(); // 누가 파괴했으면 정리 후 다시 만든다
             }
             if (!s_built)
             {
-                if (!showAny) { s_rootActive = s_barActive = s_keyActive = false; return; }
+                if (!showAny || s_screenW < 1f || s_screenH < 1f) { s_rootActive = s_barActive = s_keyActive = false; return; }
                 try { Build(); }
                 catch
                 {
@@ -193,6 +194,8 @@ internal static class PlayOverlay
             if (s_rootActive != showAny) { s_root.SetActive(showAny); s_rootActive = showAny; }
             if (s_barActive != showBar) { s_barGroup.gameObject.SetActive(showBar); s_barActive = showBar; }
             if (s_keyActive != showKeys) { s_keyGroup.gameObject.SetActive(showKeys); s_keyActive = showKeys; }
+            if (!showAny || s_screenW < 1f || s_screenH < 1f) return;
+            EnsureFontApplied();
             if (showBar) UpdateJudgmentBar();
             if (showKeys) UpdateKeyViewer();
             s_errorFrames = 0;
@@ -213,7 +216,15 @@ internal static class PlayOverlay
     {
         var root = s_root;
         s_root = null;
+        s_barGroup = null;
+        s_keyGroup = null;
+        s_track = null;
+        s_center = null;
+        s_label = null;
+        s_labelShadow = null;
+        Array.Clear(s_ranges);
         s_built = false;
+        s_fontApplied = false;
         s_rootActive = s_barActive = s_keyActive = false;
         s_ticks.Clear();
         s_tickEnabled.Clear();
@@ -260,7 +271,23 @@ internal static class PlayOverlay
         // AddComponent<TextMeshProUGUI>는 기본 enabled=true → 관리 플래그(s_labelShown=false)와 일치시킨다
         s_labelShadow.enabled = false;
         s_label.enabled = false;
+        s_fontApplied = s_font is not null && !s_font.WasCollected;
         Core.Log.Msg("[PlayOverlay] 오버레이 생성 (uGUI)");
+    }
+
+    private static void EnsureFontApplied()
+    {
+        if (s_fontApplied) return;
+        var font = FindFont();
+        if (font is null || font.WasCollected) return;
+        if (s_label is not null && !s_label.WasCollected) s_label.font = font;
+        if (s_labelShadow is not null && !s_labelShadow.WasCollected) s_labelShadow.font = font;
+        for (int i = 0; i < s_keys.Count; i++)
+        {
+            var t = s_keys[i].text;
+            if (t is not null && !t.WasCollected) t.font = font;
+        }
+        s_fontApplied = true;
     }
 
     private static Transform Group(string name)
@@ -293,7 +320,8 @@ internal static class PlayOverlay
         t.fontSize = size;
         t.fontStyle = FontStyles.Bold;
         var font = FindFont();
-        if (font != null) t.font = font;
+        if (font is not null && !font.WasCollected) t.font = font;
+        else s_fontApplied = false;
         go.transform.SetParent(parent, false);
         var rt = go.GetComponent<RectTransform>();
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.zero; rt.pivot = Vector2.zero;
@@ -386,11 +414,11 @@ internal static class PlayOverlay
                 text.Append($"{judgment}=({early},{late}) ");
                 loaded[i] = (float)Math.Max(Math.Abs(early), Math.Abs(late));
             }
-            // 값이 정상적이면 덮어쓰기 (1ms < v < 1000ms, 단조 비감소)
+            // 값이 정상적이면 덮어쓰기 (1ms < v < 1000ms, 단조 비감소, NaN/Infinity 차단)
             bool sane = true;
             for (int i = 0; i < loaded.Length; i++)
             {
-                if (loaded[i] <= 1f || loaded[i] >= 1000f || (i > 0 && loaded[i - 1] > loaded[i]))
+                if (!(loaded[i] > 1f && loaded[i] < 1000f) || (i > 0 && !(loaded[i - 1] <= loaded[i])))
                 {
                     sane = false;
                     break;
@@ -547,7 +575,8 @@ internal static class PlayOverlay
             {
                 s_labelVersion = s_hitVersion;
                 float displayMs = MathF.Abs(last.OffsetMs) < 0.05f ? 0f : last.OffsetMs;
-                string text = $"{(displayMs >= 0 ? "+" : "")}{displayMs:F1} ms · {JudgeName(last.Judgment)} ({(displayMs >= 0 ? "FAST" : "SLOW")})";
+                string text = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    $"{(displayMs >= 0 ? "+" : "")}{displayMs:F1} ms · {JudgeName(last.Judgment)} ({(displayMs >= 0 ? "FAST" : "SLOW")})");
                 bool labelLeft = vertical && right;
                 float labelW = 320f * k, labelH = 24f * k;
                 var rect = vertical
@@ -621,7 +650,7 @@ internal static class PlayOverlay
                         return;
                     }
                 }
-                if (s_laneOfKey.TryGetValue(input.KeyCode, out var index) && index < s_pressed.Length)
+                if (s_laneOfKey != null && s_laneOfKey.TryGetValue(input.KeyCode, out var index) && index < s_pressed.Length)
                     s_pressed[index] = input.IsPressed;
             }
         }
@@ -630,29 +659,33 @@ internal static class PlayOverlay
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("PlayOverlay.BindKeys")]
     private static void BindKeys(LineModeType mode)
     {
-        s_mode = (int)mode;
-        s_laneOfKey = new Dictionary<ushort, int>();
+        var laneOfKey = new Dictionary<ushort, int>();
         var keys = InputStateMachine.GetKeyBindingArray(mode);
         int count = keys?.Length ?? 0;
         ushort pitch = InputStateMachine.GetPitchKey(mode);
         bool hasPitch = pitch != 0;
-        s_labels = new string[count + (hasPitch ? 1 : 0)];
-        s_pressed = new bool[s_labels.Length];
+        var labels = new string[count + (hasPitch ? 1 : 0)];
+        var pressed = new bool[labels.Length];
         for (int i = 0; i < count; i++)
         {
-            s_laneOfKey[keys[i]] = i;
-            s_labels[i] = KeyLabel(keys[i]);
+            laneOfKey[keys[i]] = i;
+            labels[i] = KeyLabel(keys[i]);
         }
-        s_pitchIndex = -1;
+        int pitchIndex = -1;
         if (hasPitch)
         {
-            s_pitchIndex = count;
-            s_laneOfKey[pitch] = count;
-            s_labels[count] = KeyLabel(pitch);
+            pitchIndex = count;
+            laneOfKey[pitch] = count;
+            labels[count] = KeyLabel(pitch);
         }
+        s_mode = (int)mode;
+        s_laneOfKey = laneOfKey;
+        s_labels = labels;
+        s_pressed = pressed;
+        s_pitchIndex = pitchIndex;
         var codes = new StringBuilder();
         for (int i = 0; i < count; i++) codes.Append($"0x{keys[i]:X4} ");
-        Core.Log.Msg($"[KeyViewer] {mode} 키: {string.Join(" ", s_labels)} (코드 {codes}피치 0x{pitch:X4})");
+        Core.Log.Msg($"[KeyViewer] {mode} 키: {string.Join(" ", labels)} (코드 {codes}피치 0x{pitch:X4})");
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
