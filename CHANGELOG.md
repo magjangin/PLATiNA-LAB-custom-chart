@@ -5,6 +5,18 @@
 
 ## [Unreleased]
 
+## [1.5.13] - 2026-12-02
+
+### 수정 (파일 입출력 · 설정 파싱 안정성)
+- `ModConfig.Load` & `EncodingHelper.TryReadAllLines`: 편집기 저장 중 파일 공유 위반 등 I/O 오류가 발생했을 때 `ReadAllLinesSafe`가 빈 배열을 반환해 `ResetToDefaults()`가 실행되며 이전 설정이 초기화되던 버그를 수정했다. `TryReadAllLines`로 I/O 실패와 빈 파일을 구분해, 읽기 실패 시 기본값 초기화·스탬프 갱신 없이 이전 값을 유지한다.
+- `ModConfig`: `OfflineUserId`에서 `0` 스팀 ID와 `Guid.Empty`를 거부하고, `Int`(`NumberStyles.Integer`), `ColorOf`(`NumberStyles.AllowHexSpecifier`)를 `CultureInfo.InvariantCulture`로 엄격 파싱하며, `DefaultText` 주석에 GUID 지원을 반영했다.
+- `JsonMapFile`: `TryReadCore`에서 JSON 내용이 `"null"`일 때 손상(`false`)으로 처리해 `.bak` 복구가 동작하도록 개선하고, 파일 잠금 등 I/O 오류(`isIoError`)일 때는 정상일 수 있는 본 파일을 `.corrupt`로 이동하지 않고 `.bak` 임시 폴백만 시도하도록 보호했다. `Write`의 단일 파일명(`GetDirectoryName` 빈 문자열) 방어 및 `EncodingHelper.s_utf32Be` 정적 캐싱도 추가했다.
+- `TextSanitizer`: 공백 전용 문자열 입력 시 원문 공백을 돌려주던 불일치를 `string.Empty` 반환으로 통일하고, 1단계 치환 이후 실행되는 정규식의 불필요한 특수 따옴표 문자 클래스를 `'`로 단순화했다.
+
+### 검증 및 문서
+- `tools/interop-harness`: `PureLogicTests`에 UTF-32 BE BOM, `TryReadAllLines` 미존재/잠금 파일, `JsonMapFile` `"null"` 루트 복구 테스트를 추가하고 `VerifyTextSanitizer`를 16건으로 확장했다.
+- `PROGRESS.md`, `AGENTS.md`, `docs/handover/next-steps.md`, `docs/chart_format.md`, `docs/update_resilience_audit.md`를 42차 감사(v1.5.13) 기준으로 동기화했다.
+
 ## [1.5.12] - 2026-12-02
 
 ### 수정 (동시성 · 캐시 안정성)

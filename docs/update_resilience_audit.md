@@ -883,6 +883,20 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): `docs/handover/next-steps.md`의 41차 항목.
 
+## 42차 (2026-12-02): ModConfig 공유 위반 보호 · EncodingHelper/JsonMapFile/TextSanitizer 정교화 → v1.5.13
+
+대상: 설정·인코딩·JSON 저장소·텍스트 정규화 파이프라인 감사(`EncodingHelper`, `ModConfig`, `JsonMapFile`, `TextSanitizer`, `PureLogicTests`, `Program`).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[TextSanitizer]` 16건, `[PureLogic]` UTF-32 BE/잠금 파일/`null` 루트 테스트 포함 실패 0, `[Guarded]` 101·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Required]` 11+8·`[Layout]` 406·`[Body]` 602·`[Reflect]` 52·`[GuardKey]` IsDisabled 108 / Fail 100 / Guarded 94 / 보고 전용 0·`[Fingerprint]` 실패 0·`[Offline]` 44). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C42-1 | `EncodingHelper`·`ModConfig.Load` (설정 초기화 버그) | 파일 공유 위반 등 I/O 실패 시 `ReadAllLinesSafe`가 빈 배열을 반환해 `ResetToDefaults()`로 기존 설정이 날아감 | `TryReadAllLines`로 I/O 오류 분리, 실패 시 기존 설정·스탬프 유지; `s_utf32Be` 정적 캐싱 |
+| C42-2 | `ModConfig` (`OfflineUserId`·`Int`·`ColorOf`) | `0` 스팀 ID 및 `Guid.Empty` 허용; `Int`/`ColorOf`에 문화권·공백 허용(`HexNumber`) 느슨함 | `id64 > 0`/`g != Guid.Empty` 검증, `NumberStyles.Integer`/`AllowHexSpecifier` + `InvariantCulture` 통일 |
+| C42-3 | `JsonMapFile` (`TryReadCore`·`LoadWithRecovery`·`Write`) | `"null"` 루트 JSON이 빈 맵 성공 처리됨; I/O 잠금 실패 시 정상 파일까지 `.corrupt` 이동 위험; 단일 파일명 `Directory.CreateDirectory` 예외 | `parsed == null` 손상 처리, `isIoError` 분리해 `.corrupt` 이동 방지, `!string.IsNullOrEmpty(dir)` 가드 |
+| C42-4 | `TextSanitizer`·하네스 | 공백 전용 입력 시 원문 공백 유지; 정규식 중복 문자 클래스; 신규 엣지 케이스 테스트 부재 | 공백 전용 입력 `string.Empty` 통일, 정규식 단순화, `PureLogicTests`·`VerifyTextSanitizer`(16건) 확장 |
+
+확인 항목 (인게임): `docs/handover/next-steps.md`의 42차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

@@ -16,18 +16,32 @@ internal static class JsonMapFile
     private static readonly object s_writeLock = new();
 
     /// <summary>파일이 없으면 빈 맵으로 성공. 내용이 깨졌으면 false. 키가 비었거나 값이 <paramref name="minValue"/> 미만인 항목은 버린다.</summary>
-    public static bool TryRead(string path, out Dictionary<string, int> map, out string error, int minValue = int.MinValue)
+    public static bool TryRead(string path, out Dictionary<string, int> map, out string error, int minValue = int.MinValue) =>
+        TryReadCore(path, out map, out error, out _, minValue);
+
+    private static bool TryReadCore(string path, out Dictionary<string, int> map, out string error, out bool isIoError, int minValue = int.MinValue)
     {
         map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         error = null;
+        isIoError = false;
         try
         {
             if (!File.Exists(path)) return true;
             var parsed = JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(path));
-            if (parsed != null)
-                foreach (var (k, v) in parsed)
-                    if (!string.IsNullOrWhiteSpace(k) && v >= minValue) map[k] = v;
+            if (parsed == null)
+            {
+                error = "JSON 루트가 null입니다";
+                return false;
+            }
+            foreach (var (k, v) in parsed)
+                if (!string.IsNullOrWhiteSpace(k) && v >= minValue) map[k] = v;
             return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            isIoError = true;
+            error = e.Message;
+            return false;
         }
         catch (Exception e)
         {
@@ -38,24 +52,32 @@ internal static class JsonMapFile
 
     /// <summary>
     /// 읽기 + 손상 복구. 본 파일이 깨졌으면 .corrupt로 옮기고 .bak에서 복구한다. 둘 다 안 되면 빈 맵(<see cref="LoadResult.Reset"/>).
+    /// 일시적 파일 잠금(I/O 오류)일 때는 정상일 수 있는 본 파일을 .corrupt로 옮기지 않고 .bak 폴백만 시도한다.
     /// <paramref name="warn"/>에는 사람이 읽을 경고가 들어간다 (로거를 받지 않아 하네스에서도 돈다).
     /// </summary>
     public static Dictionary<string, int> LoadWithRecovery(string path, Action<string> warn, out LoadResult result, int minValue = int.MinValue)
     {
         result = LoadResult.Ok;
-        if (TryRead(path, out var map, out var error, minValue)) return map;
+        if (TryReadCore(path, out var map, out var error, out bool isIoError, minValue)) return map;
         var name = Path.GetFileName(path);
         warn?.Invoke($"{name} 읽기 실패: {error}");
-        try { File.Move(path, path + ".corrupt", overwrite: true); }
-        catch (Exception e) { warn?.Invoke($"손상된 {name} 보관 실패: {e.Message}"); }
-        if (TryRead(path + ".bak", out map, out _, minValue) && map.Count > 0)
+        if (!isIoError)
         {
-            warn?.Invoke($"{name}.bak에서 항목 {map.Count}개를 복구했습니다 (손상 파일: {name}.corrupt)");
-            Write(path, map, warn);
+            try { File.Move(path, path + ".corrupt", overwrite: true); }
+            catch (Exception e) { warn?.Invoke($"손상된 {name} 보관 실패: {e.Message}"); }
+        }
+        if (TryReadCore(path + ".bak", out map, out _, out _, minValue) && map.Count > 0)
+        {
+            warn?.Invoke(isIoError
+                ? $"{name} 잠금/접근 실패로 {name}.bak에서 항목 {map.Count}개를 임시 복구했습니다"
+                : $"{name}.bak에서 항목 {map.Count}개를 복구했습니다 (손상 파일: {name}.corrupt)");
+            if (!isIoError) Write(path, map, warn);
             result = LoadResult.RecoveredFromBackup;
             return map;
         }
-        warn?.Invoke($"복구할 백업이 없어 {name}을(를) 새로 시작합니다 (손상 파일: {name}.corrupt)");
+        warn?.Invoke(isIoError
+            ? $"복구할 백업이 없어 {name}을(를) 빈 맵으로 시작합니다"
+            : $"복구할 백업이 없어 {name}을(를) 새로 시작합니다 (손상 파일: {name}.corrupt)");
         result = LoadResult.Reset;
         return new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
     }
@@ -66,7 +88,8 @@ internal static class JsonMapFile
         {
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                var dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 var json = JsonSerializer.Serialize(map, s_writeOptions);
                 var tmp = path + ".tmp";
                 File.WriteAllText(tmp, json);
