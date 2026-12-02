@@ -869,6 +869,20 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): `docs/handover/next-steps.md`의 40차 항목.
 
+## 41차 (2026-12-02): 핫패스 ConcurrentDictionary 락 경합 제거 · CustomMedia 동시성 · 원자적 상태 전환 → v1.5.12
+
+대상: 동시성·핫패스 락 경합·IL2CPP 호출 절감 전수 감사(`OfflineMode`, `HookGuard`, `CustomSongPatches`, `CustomMedia`, `CurtainBypassPatches`, `NativeAccess`, `SafePatcher`, `ModHealth`, `PlayAssist`).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[Guarded]` 101·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Required]` 11+8·`[Layout]` 405·`[Body]` 600·`[Reflect]` 52·`[GuardKey]` IsDisabled 108 / Fail 100 / Guarded 94 / 보고 전용 0·`[Fingerprint]` 실패 0·`[Offline]` 44). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C41-1 | `CustomMedia` (`GetCover`·`GetClip`·`CreateAudioClip`·`LoadImage`·`SetUrl`) | `GetCover`가 디스크 읽기 전 `s_failedCovers`를 사전 기록해 동시 로딩 시 정상 커버가 실패로 오판될 수 있음; 조기 `Evict*`로 실패 시 기존 캐시 파괴; `RIFF`만 확인 | `LoadImage` 실패 직후에만 `s_failedCovers` 기록, 조기 `Evict*` 제거, `RIFF`+`WAVE` 확인, `IsBindingFailure \|\| EntryPointNotFoundException` icall 영구 전환 및 참조 비교 통일 |
+| C41-2 | `OfflineMode`·`HookGuard`·`CustomSongPatches`·`CustomMedia` (`ConcurrentDictionary`) | `LogOnce`·`Fail`·`GetPatternFileName`·`TryReplace`가 이미 등록된 키에서도 `.Count`(전체 세그먼트 락)를 먼저 평가 | `!dict.ContainsKey(key)` 선검사로 중복 키의 전체 락 제거 |
+| C41-3 | `OfflineMode`·`NativeAccess`·`SafePatcher`·`ModHealth`·`PlayAssist` | `volatile bool`/비원자 카운터가 멀티스레드에서 중복 쓰기·중복 로그 유발 가능; `NativeStrings.TryGetChars` 길이 상한 부재 | `Interlocked.Exchange`/`Volatile.Read` 원자 전환 통일 및 `length <= 1_000_000` 가드 추가 |
+| C41-4 | `CurtainBypassPatches` (`DismissInternal`·`Leave`) | `c.gameObject` 반복 프로퍼티 조회 및 이미 비활성화된 커튼에 대한 중복 `SetActive(false)` | `gameObject` 지역 캐싱, `WasCollected` 가드, `go.activeSelf` 확인 후 비활성화 |
+
+확인 항목 (인게임): `docs/handover/next-steps.md`의 41차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

@@ -5,6 +5,20 @@
 
 ## [Unreleased]
 
+## [1.5.12] - 2026-12-02
+
+### 수정 (동시성 · 캐시 안정성)
+- `CustomMedia.GetCover`: 디스크 읽기 전에 `s_failedCovers`를 사전 기록하던 동시성 경합을 제거해, 멀티스레드 로딩 중 정상 커버가 실패로 오판되지 않도록 `LoadImage` 실패 시점에만 기록하도록 수정했다. 또한 `GetClip`/`GetCover`에서 로드 실패 전 미리 캐시를 방출하던 조기 `Evict*` 호출을 제거하고, `CreateAudioClip`의 WAV 판별을 `RIFF`+`WAVE` 헤더 확인으로 강화했다.
+- `OfflineMode` (`SongOwnership.s_dirty`), `NativeAccess` (`NativeField._broken`), `SafePatcher.s_applied`, `ModHealth.s_checked`, `PlayAssist` (`s_logged`/`s_setFailureLogged`)를 `Interlocked`/`Volatile` 원자적 상태 전환으로 통일해 다중 스레드 경합 및 중복 저장·중복 로그를 방지했다.
+
+### 성능 (핫패스 · IL2CPP 호출 절감)
+- `Offline.LogOnce`, `HookGuard.Fail`, `CustomSongPatches.GetPatternFileName`, `CustomMedia.SoundData_FromHEAudioClip`의 `ConcurrentDictionary`에 `ContainsKey` 선검사를 추가해, 이미 기록된 키에서 `Count` 프로퍼티의 전체 세그먼트 락이 매 호출 잡히던 병목을 제거했다.
+- `CurtainBypassPatches` (`DismissInternal`, `AiringCurtainController.Leave`, `FadingCurtainController.Leave`): `c.gameObject` 지역 변수 캐싱, `WasCollected` 가드, 이미 비활성화된 커튼의 중복 `SetActive(false)` 생략으로 불필요한 IL2CPP 호출을 줄였다.
+- `NativeStrings.TryGetChars`에 비정상 문자열 길이(`> 1,000,000`) 방어 가드를 추가하고, `CustomMedia`·`PlayAssist`의 `UnityEngine.Object` 비교를 `is null`/`is not null` 관리 참조 비교로 통일했으며 `LoadImage`/`SetUrl`의 영구 icall 전환 예외 조건에 `HookGuard.IsBindingFailure` 및 `EntryPointNotFoundException`을 반영했다.
+
+### 문서 및 검증
+- `PROGRESS.md`, `AGENTS.md`, `docs/handover/next-steps.md`, `docs/chart_format.md`, `docs/update_resilience_audit.md`를 41차 감사(v1.5.12) 기준으로 동기화했다.
+
 ## [1.5.11] - 2026-12-02
 
 ### 변경 (업데이트 내성 강화)

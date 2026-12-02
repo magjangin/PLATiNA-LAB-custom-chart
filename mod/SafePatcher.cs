@@ -18,12 +18,11 @@ internal static class SafePatcher
     public static int Applied { get; private set; }
     public static IReadOnlyList<string> Failed => s_failed;
     private static readonly List<string> s_failed = new();
-    private static bool s_applied;
+    private static int s_applied;
 
     public static void ApplyAll(HarmonyLib.Harmony harmony, Assembly assembly)
     {
-        if (s_applied || harmony == null || assembly == null) return;
-        s_applied = true;
+        if (harmony == null || assembly == null || Interlocked.Exchange(ref s_applied, 1) != 0) return;
         int applied = 0;
         foreach (var type in InteropNames.SafeGetTypes(assembly))
         {
