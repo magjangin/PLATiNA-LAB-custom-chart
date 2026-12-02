@@ -353,15 +353,26 @@ internal static class CustomSongs
 
     // 인터롭 게터(PatternIndex, Id)는 il2cpp_runtime_invoke를 거치고 Id는 관리 문자열까지 만든다.
     // 모든 곡·패턴에서 도는 판정 훅은 백킹 필드를 직접 읽고, 처음 32건은 게터 결과와 맞춰 본다 (NativeField 설명 참고).
+    internal const string PatternIndexHook = "PatternInfo.PatternIndex";
     private static readonly NativeField s_patternIndexField = new("PatternInfo.PatternIndex", "<PatternIndex>k__BackingField");
     private static readonly NativeField s_songIdField = new("SongInfo.Id", "<Id>k__BackingField");
 
-    /// <summary>PatternInfo.PatternIndex를 직접 읽으므로 별도 메서드로 둔다 (호출부 try가 바인딩 실패를 잡을 수 있게).</summary>
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("PatternInfo.PatternIndex", required: true)]
+    /// <summary>PatternInfo.PatternIndex를 직접 읽는 격리 래퍼 (사전 점검 실패 시 즉시 단락해 매 호출 예외 반복 차단).</summary>
     public static CustomChart Of(PatternInfo info)
     {
+        if (info is null || s_byPatternIndex.Count == 0 || HookGuard.IsDisabled(PatternIndexHook)) return null;
+        try { return OfDirect(info); }
+        catch (Exception e)
+        {
+            HookGuard.Fail(PatternIndexHook, e, required: true);
+            return null;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(PatternIndexHook, required: true)]
+    private static CustomChart OfDirect(PatternInfo info)
+    {
         // SongInfo·PatternInfo는 게임 record라 `== null`이 인터롭에서 op_Equality(il2cpp_runtime_invoke)가 된다 → `is null` (하네스 [Body] 검사)
-        if (info is null || s_byPatternIndex.Count == 0) return null;
         if (s_patternIndexField.TryReadInt32(info.Pointer, out int native))
         {
             if (!s_patternIndexField.NeedsSelfCheck) return ByPatternIndex(native);
