@@ -41,8 +41,8 @@ internal static class CustomCharts
     }
     private const int MaxChartCache = 32;
     private static readonly object s_cacheLock = new();
-    private static readonly Dictionary<string, CachedChart> s_bmsCache = new();
-    private static readonly Dictionary<string, CachedChart> s_jsonCache = new();
+    private static readonly Dictionary<string, CachedChart> s_bmsCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, CachedChart> s_jsonCache = new(StringComparer.OrdinalIgnoreCase);
 
     private static bool TryGetCache(
         Dictionary<string, CachedChart> cache,
@@ -268,7 +268,7 @@ internal static class CustomCharts
                     if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
 
                     var music = song.Song.MusicPath != null ? Path.GetFileName(song.Song.MusicPath) : "music.ogg";
-                    var baseObj = JsonNode.Parse(bytes) as JsonObject;
+                    var baseObj = bytes.Length > 0 ? JsonNode.Parse(bytes) as JsonObject : null;
                     var converted = BmsConverter.Convert(BmsConverter.Parse(bms), music, song.Song.Lanes, baseObj);
                     var chart = CustomSongs.PrepareChart(converted, baseObj, song.Song);
                     StoreCache(s_bmsCache, bms, stamp, chart);
@@ -282,31 +282,36 @@ internal static class CustomCharts
             }
 
             // chart.json이 없으면 기반 차트에서 첫 노트만 남긴 템플릿을 만들어 둔다
-            if (!File.Exists(song.ChartPath))
+            var chartPath = song.ChartPath;
+            if (!File.Exists(chartPath))
             {
                 if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
                 try
                 {
-                    File.WriteAllBytes(song.ChartPath, CustomSongs.MakeFirstNoteChart(bytes));
-                    Core.Log.Msg($"[CustomCharts] 첫 노트 차트 생성: {song.ChartPath}");
+                    var template = CustomSongs.MakeFirstNoteChart(bytes);
+                    if (template.Length > 0)
+                    {
+                        File.WriteAllBytes(chartPath, template);
+                        Core.Log.Msg($"[CustomCharts] 첫 노트 차트 생성: {chartPath}");
+                    }
                 }
                 catch (Exception e) { Core.Log.Error($"[CustomCharts] 첫 노트 차트 생성 실패: {e.Message}"); }
             }
 
             try
             {
-                var stamp = StampOf(song.ChartPath, song.Song.MusicPath, song.Song.VideoPath);
-                if (TryGetCache(s_jsonCache, song.ChartPath, stamp, out var cachedData)) return ToStream(cachedData);
+                var stamp = StampOf(chartPath, song.Song.MusicPath, song.Song.VideoPath);
+                if (TryGetCache(s_jsonCache, chartPath, stamp, out var cachedData)) return ToStream(cachedData);
                 if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
 
-                var chart = CustomSongs.PrepareChart(File.ReadAllBytes(song.ChartPath), bytes, song.Song);
-                StoreCache(s_jsonCache, song.ChartPath, stamp, chart);
+                var chart = CustomSongs.PrepareChart(File.ReadAllBytes(chartPath), bytes, song.Song);
+                StoreCache(s_jsonCache, chartPath, stamp, chart);
                 Core.Log.Msg($"[CustomCharts] 커스텀 곡 차트 적용: {song.Key} '{song.Song.Title}' ({chart.Length} bytes)");
                 return ToStream(chart);
             }
             catch (Exception e)
             {
-                Core.Log.Error($"[CustomCharts] {song.ChartPath} 읽기/파싱 실패, 기반 차트 사용: {e.Message}");
+                Core.Log.Error($"[CustomCharts] {chartPath} 읽기/파싱 실패, 기반 차트 사용: {e.Message}");
                 if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
                 return ToStream(bytes);
             }
@@ -318,6 +323,7 @@ internal static class CustomCharts
             var dumpPath = Path.Combine(DumpDir, dumpName + ".json");
             try
             {
+                Directory.CreateDirectory(DumpDir);
                 if (!File.Exists(dumpPath)) File.WriteAllBytes(dumpPath, bytes);
             }
             catch (Exception e) { Core.Log.Warning($"[CustomCharts] 덤프 실패: {e.Message}"); }
@@ -374,11 +380,13 @@ internal static class PatternParser_Parse_Stream_Patch
         if (CustomCharts.Handling || HookGuard.IsDisabled(Hook)) return;
         try
         {
-            patternStream = CustomCharts.Process(null, patternStream);
+            var key = CustomSongs.Current?.Key;
+            patternStream = CustomCharts.Process(key, patternStream);
+            if (key != null) ModHealth.Mark("Parse");
         }
         catch (Exception e)
         {
-            if (!HookGuard.Fail(Hook, e))
+            if (!HookGuard.Fail(Hook, e, required: CustomSongs.Current != null))
                 Core.Log.Error($"[CustomCharts] Parse(Stream) 처리 실패: {e}");
         }
     }

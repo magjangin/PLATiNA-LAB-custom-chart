@@ -897,6 +897,20 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): `docs/handover/next-steps.md`의 42차 항목.
 
+## 43차 (2026-12-02): BMS 중첩 분기 스택·1-ULP 중복 병합 · Chart/Media I/O·할당 최적화 → v1.5.14
+
+대상: BMS 변환·차트 로딩·커스텀 곡 주입·미디어 길이 분석 감사(`BmsConverter`, `CustomCharts`, `CustomSongs`, `MediaDuration`, `PureLogicTests`).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[TextSanitizer]` 16건, `[PureLogic]` 중첩 `#IF`/`#WAV000`/1-ULP 병합/초과 청크 WAV 테스트 포함 실패 0, `[Guarded]` 101·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Required]` 11+8·`[Layout]` 406·`[Body]` 602·`[Reflect]` 52·`[GuardKey]` IsDisabled 108 / Fail 100 / Guarded 94 / 보고 전용 0·`[Fingerprint]` 실패 0·`[Offline]` 44). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C43-1 | `BmsConverter` (`Parse`·`IsValidWavSlotId`·`Convert`·`InternChannel`) | 중첩 `#RANDOM`/`#IF` 내부 `#ENDIF`/`#ELSE`가 바깥 스킵 상태를 해제; `#WAV000` 슬롯 허용; 1-ULP 차이 중복 노트 미병합; 17·57·2x·6x 할당 | `randomStack`/`ifStack` 스택 추적, `IsAllZero(key)` 차단, O(5) `1e-9` 병합, `InternChannel` 확장 |
+| C43-2 | `CustomCharts` (`s_*Cache`·`Process`·`Parse(Stream)`) | 대소문자 구분 캐시 키; `ChartPath` 중복 조회·빈 `bytes` 파싱; `Parse(Stream)` 단독 경로에서 `Current?.Key` 미확인 | `OrdinalIgnoreCase` 캐시, `ChartPath` 1회 캐싱·빈 데이터 가드·`CreateDirectory(DumpDir)`, `Parse(Stream)` 커스텀 키·`Mark("Parse")` 반영 |
+| C43-3 | `CustomSongs` (`Inject`·`ExtendToMediaLength`) | 기반 패턴 탐색 시 모든 경로 문자열 치환; 루프 내 `baseSong.Id` 반복 IL2CPP 호출; `bgms[0]` 비객체 미방어 | `BasePatternKey` 부분 문자열 단락, `s_baseSongId` 전달, 첫 유효 `JsonObject` 탐색·`bgmPos < 0` 방어 |
+| C43-4 | `MediaDuration` (`ReadWav`·`ReadOgg`·`ReadMp4`·`FindBox`) | 미사용 `ReadWav(string)` 잔존; 헤더 읽기마다 `byte[]` 힙 할당; WAV 초과 청크 조기 종료 미흡; Ogg 꼬리 탐색 64KB 제한 | `ReadFully(..., Span<byte>)` + `stackalloc`, `nextPos > len` 중단, Ogg 꼬리 역탐색 128KB 확장 |
+
+확인 항목 (인게임): `docs/handover/next-steps.md`의 43차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

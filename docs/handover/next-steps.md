@@ -3,6 +3,7 @@
 > `AGENTS.md`에서 2026-12-01에 분리한 원문입니다 (내용 무손실, 상대 링크만 `../../` 기준으로 보정). 허브: [AGENTS.md](../../AGENTS.md)
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 43차(v1.5.14) 인게임 확인: 중첩 `#RANDOM`/`#IF` BMS 차트 변환, `PatternParser.Parse(Stream)` 단독 경로 커스텀 곡 교체, `ExtendToMediaLength`의 `bgms` 다중 항목·미디어 부재 로그 정상 출력 확인.
 - 42차(v1.5.13) 인게임 확인: `config.txt` 편집기 저장 중 핫리로드(공유 위반 시 이전 값 유지), `OfflineUserId` 빈 GUID/`0` 차단 경고 확인.
 - 41차(v1.5.12) 인게임 확인: `CustomMedia.GetCover` 다중 스레드 커버 로딩 및 `CreateAudioClip` RIFF+WAVE 재생 정상 동작, `CurtainBypassPatches` 커튼 정리 시 중복 호출 없음 및 `SongOwnership` 원자적 저장 회귀 없음 확인.
 - 40차(v1.5.11) 인게임 확인: `[GuardKey]` 보고 전용 0종 승격 경로(`CustomSongs.Of`, `OfflineSession.BuildLocalRecord`/`CreateEndGameResponse`, `SongCategoryResourceCollection.CreateFallback`/`TextResource`, `RewardManager.CreateRewardMapFallback`) 정상 동작, `OfflineUserId` 기반 RFC 4122 v5 GUID 생성 및 결과 화면 회귀 없음 확인.
