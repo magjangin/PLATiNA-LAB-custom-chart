@@ -111,8 +111,6 @@ internal static class CustomMedia
                 RemoveLruNode(s_clipLru, stale.Node);
                 DestroyClip(stale.Clip);
             }
-
-            EvictClipsIfFull();
         }
 
         byte[] bytes;
@@ -179,9 +177,10 @@ internal static class CustomMedia
     private static HEAudioClip CreateAudioClip(byte[] bytes)
     {
         var clip = ScriptableObject.CreateInstance(Il2CppType.Of<HEAudioClip>()).Cast<HEAudioClip>();
+        if (clip is null) return null;
         clip.hideFlags = HideFlags.DontUnloadUnusedAsset;
-        // RIFF 헤더면 wav, 아니면 ogg
-        var format = bytes.Length > 4 && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
+        // RIFF+WAVE 헤더면 wav, 아니면 ogg
+        var format = bytes.Length >= 12 && bytes.AsSpan(0, 4).SequenceEqual("RIFF"u8) && bytes.AsSpan(8, 4).SequenceEqual("WAVE"u8)
             ? AudioFormat.Wav : AudioFormat.Ogg;
         if (!SetClipData(clip, bytes, format))
         {
@@ -234,7 +233,7 @@ internal static class CustomMedia
     /// </summary>
     private static bool LoadImage(Texture2D tex, byte[] bytes)
     {
-        if (tex == null || tex.WasCollected || bytes == null || bytes.Length == 0) return false;
+        if (tex is null || tex.WasCollected || bytes == null || bytes.Length == 0) return false;
 
         // 1차: 표준 공식 API 시도 (ReadOnlySpan 누락이 확인된 뒤엔 건너뛴다)
         if (!s_standardLoadImageBroken)
@@ -243,7 +242,7 @@ internal static class CustomMedia
             {
                 if (LoadImageStandard(tex, bytes)) return true;
             }
-            catch (MissingMethodException)
+            catch (Exception e) when (HookGuard.IsBindingFailure(e) || e is EntryPointNotFoundException)
             {
                 s_standardLoadImageBroken = true;
             }
@@ -290,7 +289,7 @@ internal static class CustomMedia
     /// </summary>
     public static void SetUrl(UnityEngine.Video.VideoPlayer player, string url)
     {
-        if (player == null || player.WasCollected || string.IsNullOrEmpty(url)) return;
+        if (player is null || player.WasCollected || string.IsNullOrEmpty(url)) return;
 
         // 1차: 표준 프로퍼티 시도
         if (!s_standardSetUrlBroken)
@@ -300,7 +299,7 @@ internal static class CustomMedia
                 SetUrlStandard(player, url);
                 return;
             }
-            catch (MissingMethodException)
+            catch (Exception e) when (HookGuard.IsBindingFailure(e) || e is EntryPointNotFoundException)
             {
                 s_standardSetUrlBroken = true;
             }
@@ -372,25 +371,18 @@ internal static class CustomMedia
             }
             if (s_failedCovers.TryGetValue(path, out var failedStamp) && failedStamp == stamp)
                 return null; // 수정되지 않은 실패 파일은 매 프레임 재시도하지 않는다
-            if (s_failedCovers.Count >= MaxFailedCovers) s_failedCovers.Clear();
-            s_failedCovers[path] = stamp;
-
-            // 캐시 한도 초과 시 가장 오래된 텍스처/스프라이트 메모리 명시적 해제 (GPU VRAM 누수 차단)
-            EvictCoversIfFull();
         }
 
-        byte[] bytes;
-        try { bytes = File.ReadAllBytes(path); }
-        catch
-        {
-            // 파일이 잠겼거나 잠깐 사라진 경우(편집기 저장 중 등)는 "수정 전까지 재시도 안 함" 표시를 남기지 않는다
-            lock (s_coverLock) s_failedCovers.Remove(path);
-            throw;
-        }
+        byte[] bytes = File.ReadAllBytes(path);
         var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
         tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
         if (!LoadImage(tex, bytes))
         {
+            lock (s_coverLock)
+            {
+                if (s_failedCovers.Count >= MaxFailedCovers) s_failedCovers.Clear();
+                s_failedCovers[path] = stamp;
+            }
             Core.Log.Warning($"[CustomMedia] 이미지 로드 실패: {path}");
             UnityEngine.Object.Destroy(tex);
             return null;
@@ -457,7 +449,7 @@ internal static class CoverManager_GetCoverSprite_Patch
         try
         {
             var sprite = CustomMedia.GetCover(path);
-            if (sprite != null) __result = sprite;
+            if (sprite is not null) __result = sprite;
         }
         catch (Exception e)
         {
@@ -529,15 +521,16 @@ internal static class SoundData_FromHEAudioClip_Patch
     private static void TryReplace(ref HEAudioClip audioClip, ref Il2CppSystem.Action afterDispose, string baseId, string path)
     {
         var name = audioClip.name ?? "";
-        if (s_seen.Count < 1024 && s_seen.TryAdd(name, 0)) Core.Log.Msg($"[CustomMedia] 음원 로드 감지: '{name}'");
+        if (!s_seen.ContainsKey(name) && s_seen.Count < 1024 && s_seen.TryAdd(name, 0))
+            Core.Log.Msg($"[CustomMedia] 음원 로드 감지: '{name}'");
         if (!name.Contains(baseId, StringComparison.Ordinal)) return;
         var customClip = CustomMedia.GetClip(path);
-        if (customClip == null) return;
+        if (customClip is null) return;
         audioClip = customClip;
         ModHealth.Mark("Music");
 
         // afterDispose 실행 중 예외를 경고 로그로 격리하는 try-catch 래퍼 (GC 수명 대책은 아님)
-        if (afterDispose != null) afterDispose = UpdateResilience.WrapAction(afterDispose);
+        if (afterDispose is not null) afterDispose = UpdateResilience.WrapAction(afterDispose);
 
         Core.Log.Msg($"[CustomMedia] 음원 '{name}' -> {path} ({(CustomSongs.Current != null ? "인게임" : "미리듣기")})");
     }
@@ -566,7 +559,7 @@ internal static class BGAPlayer_SetClip_Patch
     private static void Apply(BGAPlayer bga, bool isLooping, string path)
     {
         var player = GetVideoPlayer(bga);
-        if (player == null || player.WasCollected) return;
+        if (player is null || player.WasCollected) return;
         player.source = UnityEngine.Video.VideoSource.Url;
         CustomMedia.SetUrl(player, Path.GetFullPath(path));
         ModHealth.Mark("Video");

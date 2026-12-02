@@ -35,7 +35,7 @@ internal static class NativeStrings
         if (il2cppString == IntPtr.Zero) return false;
         length = IL2CPP.il2cpp_string_length(il2cppString);
         chars = IL2CPP.il2cpp_string_chars(il2cppString);
-        return chars != null && length >= 0;
+        return chars != null && length >= 0 && length <= 1_000_000;
     }
 }
 
@@ -63,7 +63,7 @@ internal sealed class NativeField
     private readonly string _label;
     private readonly string _fieldName;
     private volatile Resolved _resolved; // 여러 스레드가 읽으므로 클래스와 오프셋을 한 객체로 바꿔 끼운다
-    private volatile bool _broken;
+    private int _broken;
     private int _checks;
 
     public NativeField(string label, string il2cppFieldName)
@@ -72,11 +72,11 @@ internal sealed class NativeField
         _fieldName = il2cppFieldName;
     }
 
-    public bool NeedsSelfCheck => !_broken && Volatile.Read(ref _checks) < SelfCheckCount;
+    public bool NeedsSelfCheck => Volatile.Read(ref _broken) == 0 && Volatile.Read(ref _checks) < SelfCheckCount;
 
     public void ReportCheck(bool match, string detail)
     {
-        if (_broken) return;
+        if (Volatile.Read(ref _broken) != 0) return;
         if (!match)
         {
             Disable($"관리 경로와 결과가 다름 ({detail})");
@@ -88,8 +88,7 @@ internal sealed class NativeField
 
     public void Disable(string reason)
     {
-        if (_broken) return;
-        _broken = true;
+        if (Interlocked.Exchange(ref _broken, 1) != 0) return;
         Core.Log.Warning($"[Native] {_label} 직접 읽기를 끄고 관리 경로로 전환: {reason}");
     }
 
@@ -110,7 +109,7 @@ internal sealed class NativeField
     private bool TryAddress(IntPtr obj, out IntPtr address)
     {
         address = IntPtr.Zero;
-        if (_broken || obj == IntPtr.Zero) return false;
+        if (Volatile.Read(ref _broken) != 0 || obj == IntPtr.Zero) return false;
         var klass = IL2CPP.il2cpp_object_get_class(obj);
         if (klass == IntPtr.Zero) return false;
         var r = _resolved;
