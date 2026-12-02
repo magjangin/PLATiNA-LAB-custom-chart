@@ -5,6 +5,18 @@
 
 ## [Unreleased]
 
+## [1.5.11] - 2026-12-02
+
+### 변경 (업데이트 내성 강화)
+- 보고 전용 `[Guarded]` 6종(`CustomSongs.Of`, `OfflineSession.BuildLocalRecord`, `OfflineSession.CreateEndGameResponse`, `SongCategoryResourceCollection.CreateFallback`, `SongCategoryResourceCollection.TextResource`, `RewardManager.CreateRewardMapFallback`)을 모두 `HookGuard.IsDisabled` 단락·`HookGuard.Fail` 보고 경로로 승격해 `[GuardKey]` 보고 전용 **0종**(IsDisabled 108·Fail 100·[Guarded] 94)을 달성했다.
+- `InGameSurface.SendGameEnd`에서 `CustomSongs.PatternIndexHook`이 비활성화된 경우에도 `CustomSongs.LastStarted != null`로 커스텀 곡 여부를 판정해 서버로 커스텀 곡 점수가 전송되는 경로를 원천 차단하고, `BuildLocalRecord`·`Success`·`NetworkError` 호출의 `HookGuard` 단락을 분리했다.
+- `OfflineSession.BuildLocalRecord` 및 `LoginSurface.CreateOutcome` 동적 생성자 폴백이 파라미터 수가 가장 많은 생성자를 우선 시도하도록 정렬을 추가했다.
+- `LoginProcedure_LoginAndLoadProfile_Patch`의 `BuildOfflineUserGuidString`에 RFC 4122 v5 버전/변형 비트를 설정하고 `SetReactiveValue`에 `DeclaredOnly` 계층 탐색(`AmbiguousMatchException` 방어)을 적용했다.
+
+### 검증 및 문서
+- `tools/interop-harness`: `OfflineCheck`가 `Finalizer`의 오프라인 게이트도 검사하도록 확장하고, `VerifyHarmonyPatch`가 실제 타깃이 해소된 경우에만 `PatchedKeys`에 등록하도록 정확도를 높였다.
+- `PROGRESS.md`, `AGENTS.md`, `docs/handover/next-steps.md`, `docs/chart_format.md`, `docs/update_resilience_audit.md`를 40차 감사(v1.5.11) 기준으로 동기화했다.
+
 ## [1.5.10] - 2026-12-01
 
 ### 수정 (버그 및 안정성)

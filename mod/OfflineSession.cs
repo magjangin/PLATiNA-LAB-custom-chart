@@ -109,6 +109,8 @@ internal static class InGameSurface_RenewGameSession_Patch
 internal static class InGameSurface_SendGameEnd_Patch
 {
     private const string Hook = "InGameSurface.SendGameEnd";
+    private const string BuildLocalRecordHook = "OfflineSession.BuildLocalRecord";
+    private const string CreateEndGameResponseHook = "OfflineSession.CreateEndGameResponse";
 
     /// <summary>
     /// 모든 곡의 결과 전송에서 불린다. 결과·UniTask 생성은 별도 메서드로 격리해서, 업데이트로 그 타입이 바뀌어도
@@ -119,9 +121,10 @@ internal static class InGameSurface_SendGameEnd_Patch
         // 패턴 번호를 못 읽으면 커스텀인지 모른다 → 방금 시작한 곡이 커스텀이었다면 서버로 보내지 않는다.
         // Current는 PlayDirector.Exit 등 정리에서 먼저 지워질 수 있어(호출 순서 미실측) 지우지 않는 LastStarted로 판정한다.
         // 한 번 꺼진 뒤에는 IsCustom을 다시 시도하지 않아 일반 곡 결과 전송마다 예외가 반복되지 않는다.
-        // (decf3b7에서 이 판정이 빠져, 훅이 꺼지면 커스텀 곡 결과가 서버로 갈 수 있었다 → 19차 감사에서 복원)
+        // PatternInfo.PatternIndex가 사전 점검에서 꺼진 경우에도 LastStarted로 커스텀 여부를 판별해 서버 전송을 막는다.
         bool custom;
-        if (HookGuard.IsDisabled(Hook)) custom = CustomSongs.LastStarted != null;
+        if (HookGuard.IsDisabled(Hook) || HookGuard.IsDisabled(CustomSongs.PatternIndexHook))
+            custom = CustomSongs.LastStarted != null;
         else
         {
             try { custom = CustomSongs.IsCustom(patternInfo); }
@@ -134,23 +137,37 @@ internal static class InGameSurface_SendGameEnd_Patch
         // 온라인 공식 곡은 원본(서버 전송). 오프라인 모드면 공식 곡도 로컬 결과.
         if (!custom && (!Offline.Enabled || HookGuard.IsDisabled(Hook))) return true;
 
-        try
+        FreeModePlayRecordV2 localRecord = null;
+        if (!HookGuard.IsDisabled(BuildLocalRecordHook))
         {
-            var localRecord = BuildLocalRecord(request, patternInfo);
-            if (localRecord is not null) // 게임 record의 != 는 IL2CPP 호출 → 참조 비교
+            try { localRecord = BuildLocalRecord(request, patternInfo); }
+            catch (Exception e)
+            {
+                if (!HookGuard.Fail(BuildLocalRecordHook, e))
+                    Core.Log.Error($"[OfflineSession] 로컬 결과 생성 실패: {e}");
+            }
+        }
+
+        if (localRecord is not null && !HookGuard.IsDisabled(Hook)) // 게임 record의 != 는 IL2CPP 호출 → 참조 비교
+        {
+            try
             {
                 __result = Success(localRecord);
                 Core.Log.Msg($"[OfflineSession] SendGameEnd 서버 전송 생략, 로컬 결과 반환 (score={FinalScore(request)})");
                 return false;
             }
-        }
-        catch (Exception e)
-        {
-            if (!HookGuard.Fail(Hook, e)) Core.Log.Error($"[OfflineSession] 로컬 결과 생성 실패: {e}");
+            catch (Exception e)
+            {
+                if (!HookGuard.Fail(Hook, e, required: true))
+                    Core.Log.Error($"[OfflineSession] 로컬 결과 UniTask 생성 실패: {e}");
+            }
         }
 
-        try { __result = NetworkError(); }
-        catch (Exception e) { HookGuard.Fail(Hook, e); }
+        if (!HookGuard.IsDisabled(Hook))
+        {
+            try { __result = NetworkError(); }
+            catch (Exception e) { HookGuard.Fail(Hook, e, required: true); }
+        }
         return false;
     }
 
@@ -186,14 +203,14 @@ internal static class InGameSurface_SendGameEnd_Patch
     /// 스냅샷은 Record* 메서드로 직접 채운다 (이전 값 0 → 이번 값).
     /// 직접 생성자 호출은 CreateRecordDirect로 분리했다. 같은 메서드에 두면 시그니처가 바뀔 때 JIT 단계에서 메서드 전체가 실패해 Reflection 폴백에 도달하지 못한다.
     /// </summary>
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("OfflineSession.BuildLocalRecord")]
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(BuildLocalRecordHook)]
     private static FreeModePlayRecordV2 BuildLocalRecord(GameEndResult request, PatternInfo patternInfo)
     {
         // SectionDetailPanelController NRE 방지: SectionRecords가 null이면 빈 배열 할당
         try { EnsureSectionRecords(request); }
         catch { }
 
-        var response = CreateEndGameResponse();
+        var response = TryCreateEndGameResponse();
 
         int finalScore = FinalScore(request);
         var snapshot = new GameEndResultSnapShot();
@@ -253,8 +270,8 @@ internal static class InGameSurface_SendGameEnd_Patch
             }
         }
 
-        // 2차: Reflection을 통한 동적 생성자 탐색
-        foreach (var ctor in typeof(FreeModePlayRecordV2).GetConstructors())
+        // 2차: Reflection을 통한 동적 생성자 탐색 (파라미터가 가장 풍부한 생성자 우선)
+        foreach (var ctor in typeof(FreeModePlayRecordV2).GetConstructors().OrderByDescending(c => c.GetParameters().Length))
         {
             var parms = ctor.GetParameters();
             // 인터롭 공통 생성자(IntPtr)와 복사 생성자는 레코드를 새로 만들 수 없다
@@ -320,7 +337,19 @@ internal static class InGameSurface_SendGameEnd_Patch
     private const string FillSnapshotHook = "OfflineSession.FillSnapshot";
     private const string ResponseArraysHook = "OfflineSession.ResponseArrays";
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("OfflineSession.CreateEndGameResponse")]
+    private static EndGameResponse TryCreateEndGameResponse()
+    {
+        if (HookGuard.IsDisabled(CreateEndGameResponseHook)) return null;
+        try { return CreateEndGameResponse(); }
+        catch (Exception e)
+        {
+            if (!HookGuard.Fail(CreateEndGameResponseHook, e))
+                Core.Log.Warning($"[OfflineSession] EndGameResponse 생성 실패: {e.Message}");
+            return null;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(CreateEndGameResponseHook)]
     private static EndGameResponse CreateEndGameResponse()
     {
         var response = new EndGameResponse();
@@ -358,7 +387,7 @@ internal static class InGameSurface_SendGameEnd_Patch
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(ComputeAccuracyHook)]
     private static int ComputeAccuracy(GameEndResult request) =>
-        request?.Judge == null ? 0 : Il2CppPlatinaLab.Main.Mastery.Utility.AccuracyV2Formula.GetAccuracyV2(request.Judge, request.WasPaused).Total;
+        request is null ? 0 : Il2CppPlatinaLab.Main.Mastery.Utility.AccuracyV2Formula.GetAccuracyV2(request.Judge, request.WasPaused).Total;
 
     private const string ReadMasteryRawDirectHook = "OfflineSession.ReadMasteryRawDirect";
     private const string CreateRecordDirectHook = "OfflineSession.CreateRecordDirect";

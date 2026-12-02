@@ -167,6 +167,7 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
     }
 
     private const string CreateDirectHook = "SongCategoryResourceCollection.CreateDirect";
+    private const string CreateFallbackHook = "SongCategoryResourceCollection.CreateFallback";
 
     private static SongCategoryResourceDataSet CreateOrFallback(SongCategoryResourceCollection collection)
     {
@@ -181,7 +182,16 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
                 HookGuard.Fail(CreateDirectHook, e);
             }
         }
-        return CreateFallback(collection);
+        if (HookGuard.IsDisabled(CreateFallbackHook)) return null;
+        try
+        {
+            return CreateFallback(collection);
+        }
+        catch (Exception e)
+        {
+            HookGuard.Fail(CreateFallbackHook, e);
+            return null;
+        }
     }
 
     // Create 실패 시 GetDataSet 훅 전체가 아니라 CreateDirect만 꺼서 리플렉션 폴백(CreateFallback)에 도달하게 한다.
@@ -210,8 +220,7 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
         return ds;
     }
 
-    // 폴백 경로도 게임 타입을 직접 쓴다. 보고용 이름으로 [Guarded]를 달아 시작 시 사전 JIT로 점검만 한다 (IsDisabled로 끄지 않음).
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("SongCategoryResourceCollection.CreateFallback")]
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(CreateFallbackHook)]
     private static SongCategoryResourceDataSet CreateFallback(SongCategoryResourceCollection collection)
     {
         var donor = collection.GetDataSet(DonorKey);
@@ -219,7 +228,7 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
         ds.hideFlags = UnityEngine.HideFlags.DontUnloadUnusedAsset;
         UpdateResilience.SafeSetFieldOrProperty(ds, "categoryKey", CustomSongs.CategoryTag);
         UpdateResilience.SafeSetFieldOrProperty(ds, "displayedName", DisplayedName);
-        if (donor != null)
+        if (donor is not null)
         {
             // 이름을 호출부에 문자열 상수로 두어야 하네스 [Reflect]가 정적 타입과 함께 검증한다 (배열 순회는 검증 불가)
             CopyMember(donor, ds, "carouselBackground");
@@ -232,12 +241,18 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
         foreach (var p in typeof(SongCategoryResourceDataSet).GetProperties(flags))
         {
             if (p.CanWrite && p.PropertyType == resType)
-                try { p.SetValue(ds, TextResource()); } catch { }
+            {
+                var tr = TextResource();
+                if (tr is not null) try { p.SetValue(ds, tr); } catch { }
+            }
         }
         foreach (var f in typeof(SongCategoryResourceDataSet).GetFields(flags))
         {
             if (f.FieldType == resType)
-                try { f.SetValue(ds, TextResource()); } catch { }
+            {
+                var tr = TextResource();
+                if (tr is not null) try { f.SetValue(ds, tr); } catch { }
+            }
         }
         Core.Log.Msg("[CustomSongs] custom 카테고리 리소스 세트 리플렉션 폴백 생성");
         return ds;
@@ -250,10 +265,22 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
         if (v != null) UpdateResilience.SafeSetFieldOrProperty(target, memberName, v);
     }
 
+    private const string TextResourceHook = "SongCategoryResourceCollection.TextResource";
     private const string SetTextRenderTypeDirectHook = "SongCategoryResourceCollection.SetTextRenderTypeDirect";
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("SongCategoryResourceCollection.TextResource")]
     private static CategoryResource TextResource()
+    {
+        if (HookGuard.IsDisabled(TextResourceHook)) return null;
+        try { return CreateTextResourceDirect(); }
+        catch (Exception e)
+        {
+            HookGuard.Fail(TextResourceHook, e);
+            return null;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(TextResourceHook)]
+    private static CategoryResource CreateTextResourceDirect()
     {
         var r = new CategoryResource();
         if (!HookGuard.IsDisabled(SetTextRenderTypeDirectHook))

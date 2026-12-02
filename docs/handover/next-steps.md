@@ -3,6 +3,7 @@
 > `AGENTS.md`에서 2026-12-01에 분리한 원문입니다 (내용 무손실, 상대 링크만 `../../` 기준으로 보정). 허브: [AGENTS.md](../../AGENTS.md)
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 40차(v1.5.11) 인게임 확인: `[GuardKey]` 보고 전용 0종 승격 경로(`CustomSongs.Of`, `OfflineSession.BuildLocalRecord`/`CreateEndGameResponse`, `SongCategoryResourceCollection.CreateFallback`/`TextResource`, `RewardManager.CreateRewardMapFallback`) 정상 동작, `OfflineUserId` 기반 RFC 4122 v5 GUID 생성 및 결과 화면 회귀 없음 확인.
 - 39차(v1.5.10) 인게임 확인: `config.txt` `OfflineUserId` GUID 설정 시 `Offline.SteamId64`·`UserId` 정상 동작, `PlayOverlay.ShapeSprite` 예외 정리 및 `DestroyRoot` 재구축 안정성, BMS LNTYPE 1·#BPM 테이블 확장 슬롯 변환 확인.
 - 38차(v1.5.9) 인게임 확인: 결과 화면 `OfflineSession`(`CreateRecordDirect`·`ReadMasteryRawDirect`·`EnsureSectionRecords`) 및 `custom` 카테고리 `TextResource` 정상 동작, 핫패스 5곳(`DetermineRunning`·`GetDataSet`·`Save`·`ProcessJudgeResult`·`ProcessInputEvent`) 회귀 없음 확인.
 - 37차(v1.5.8) 인게임 확인: 동일 초 내 차트·음원·커버 재저장 시 핫리로드(`(Ticks, Length)` 스탬프) 즉시 반영, `MediaDuration.ReadAudio` 1회 스트림 읽기 정상 동작, `JsonMapFile` 동시 저장 무결성 확인.
