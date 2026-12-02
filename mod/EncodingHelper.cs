@@ -23,12 +23,12 @@ internal static class EncodingHelper
 
     /// <summary>
     /// 파일 바이트를 분석하여 적절한 인코딩으로 모든 줄을 읽어온다.
-    /// 1. UTF-8 BOM 또는 유효한 UTF-8 바이트 시퀀스 검사
-    /// 2. 실패 시 Shift-JIS(CP932) / 한국어 CP949 / 중국어 GBK(CP936) / Big5(CP950) 중 점수가 가장 높은 것 (DetectEncoding)
+    /// I/O 오류 시 false와 오류 메시지를 돌려주고, 디코딩 예외 시에만 메모리 UTF-8 폴백을 수행한다.
     /// </summary>
-    public static string[] ReadAllLinesSafe(string path)
+    public static bool TryReadAllLines(string path, out string[] lines, out string error)
     {
-        if (!File.Exists(path)) return Array.Empty<string>();
+        error = null;
+        if (!File.Exists(path)) { lines = Array.Empty<string>(); return true; }
         byte[] bytes;
         try
         {
@@ -36,19 +36,34 @@ internal static class EncodingHelper
         }
         catch (Exception e)
         {
-            Core.Log.Warning($"[EncodingHelper] {path} 읽기 실패: {e.Message}");
-            return Array.Empty<string>();
+            error = e.Message;
+            lines = Array.Empty<string>();
+            return false;
         }
-        if (bytes.Length == 0) return Array.Empty<string>();
+        if (bytes.Length == 0) { lines = Array.Empty<string>(); return true; }
         try
         {
-            return ReadLinesFromBytes(bytes, DetectEncoding(bytes));
+            lines = ReadLinesFromBytes(bytes, DetectEncoding(bytes));
+            return true;
         }
         catch (Exception e)
         {
             Core.Log.Warning($"[EncodingHelper] {path} 디코딩 실패, 기본 UTF-8 시도: {e.Message}");
-            return ReadLinesFromBytes(bytes, Encoding.UTF8);
+            lines = ReadLinesFromBytes(bytes, Encoding.UTF8);
+            return true;
         }
+    }
+
+    /// <summary>
+    /// 파일 바이트를 분석하여 적절한 인코딩으로 모든 줄을 읽어온다.
+    /// 1. UTF-8 BOM 또는 유효한 UTF-8 바이트 시퀀스 검사
+    /// 2. 실패 시 Shift-JIS(CP932) / 한국어 CP949 / 중국어 GBK(CP936) / Big5(CP950) 중 점수가 가장 높은 것 (DetectEncoding)
+    /// </summary>
+    public static string[] ReadAllLinesSafe(string path)
+    {
+        if (TryReadAllLines(path, out var lines, out var error)) return lines;
+        Core.Log.Warning($"[EncodingHelper] {path} 읽기 실패: {error}");
+        return Array.Empty<string>();
     }
 
     private static string[] ReadLinesFromBytes(byte[] bytes, Encoding encoding)
@@ -70,6 +85,8 @@ internal static class EncodingHelper
     ///   950: Big5 상용 한자(A4~C6) +2, 차상용(C9~F9) +1
     /// 해당 인코딩으로 불가능한 바이트가 나오면 후보에서 뺀다. 동점이면 949 → 932 → 936 → 950 순.
     /// </summary>
+    private static readonly Encoding s_utf32Be = new UTF32Encoding(bigEndian: true, byteOrderMark: true);
+
     public static Encoding DetectEncoding(byte[] bytes)
     {
         if (bytes == null || bytes.Length == 0) return Encoding.UTF8;
@@ -78,7 +95,7 @@ internal static class EncodingHelper
         if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
             return Encoding.UTF32;
         if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
-            return new UTF32Encoding(bigEndian: true, byteOrderMark: true);
+            return s_utf32Be;
         if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
             return Encoding.UTF8;
         if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
