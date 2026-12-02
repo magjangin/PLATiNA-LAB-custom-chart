@@ -54,6 +54,9 @@ static class P
             ("どりーむもーど", "どりーむもーど"),
             ("Hello\u3000\u3000World\u200B", "Hello World"),
             ("'", "'"),
+            ("   ", ""),
+            (null, ""),
+            ("Don‘t Stop", "Don't Stop"),
         };
         int failed = 0;
         foreach (var (input, expected) in cases)
