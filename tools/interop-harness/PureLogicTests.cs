@@ -457,6 +457,31 @@ internal static class PureLogicTests
             Console.WriteLine($"   [FAIL Encoding:utf32le] '{(utf32Lines.Length > 0 ? utf32Lines[0] : "")}' (기대 '가나다 ABC')");
             failed++;
         }
+
+        // 42차: UTF-32 BE BOM, TryReadAllLines 미존재 파일(true/빈 배열), 잠긴 파일(false/오류 메시지)
+        var utf32BePath = Path.Combine(tmp, "utf32be.txt");
+        var utf32BeEnc = new UTF32Encoding(bigEndian: true, byteOrderMark: true);
+        File.WriteAllBytes(utf32BePath, utf32BeEnc.GetPreamble().Concat(utf32BeEnc.GetBytes("가나다 BE")).ToArray());
+        if (!EncodingHelper.TryReadAllLines(utf32BePath, out var beLines, out var beErr) || beErr != null || beLines.Length != 1 || beLines[0] != "가나다 BE")
+        {
+            Console.WriteLine($"   [FAIL Encoding:utf32be] err={beErr} text='{(beLines.Length > 0 ? beLines[0] : "")}'");
+            failed++;
+        }
+        if (!EncodingHelper.TryReadAllLines(Path.Combine(tmp, "nonexistent_cfg.txt"), out var missingLines, out var missingErr) || missingLines.Length != 0 || missingErr != null)
+        {
+            Console.WriteLine($"   [FAIL Encoding:missing] err={missingErr} len={missingLines.Length}");
+            failed++;
+        }
+        var lockedPath = Path.Combine(tmp, "locked.txt");
+        File.WriteAllText(lockedPath, "AutoPlay=1");
+        using (var fs = new FileStream(lockedPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            if (EncodingHelper.TryReadAllLines(lockedPath, out _, out var lockErr) || string.IsNullOrEmpty(lockErr))
+            {
+                Console.WriteLine($"   [FAIL Encoding:locked] 잠긴 파일에서 false/오류 메시지 반환 실패 (err={lockErr})");
+                failed++;
+            }
+        }
         return failed;
     }
 
@@ -679,6 +704,15 @@ internal static class PureLogicTests
         File.WriteAllText(path + ".bak", "nope");
         var reset = JsonMapFile.LoadWithRecovery(path, warnings.Add, out var r3);
         if (r3 != JsonMapFile.LoadResult.Reset || reset.Count != 0) Fail($"백업까지 손상: result={r3}, count={reset.Count}");
+
+        // 42차: JSON 루트가 "null"인 경우 손상으로 판정해 .bak에서 복구해야 한다
+        var nullPath = Path.Combine(tmp, "null_root.json");
+        JsonMapFile.Write(nullPath, new Dictionary<string, int> { ["keep"] = 1 }, warnings.Add);
+        JsonMapFile.Write(nullPath, new Dictionary<string, int> { ["next"] = 2 }, warnings.Add);
+        File.WriteAllText(nullPath, "null");
+        var nullRec = JsonMapFile.LoadWithRecovery(nullPath, warnings.Add, out var r4, minValue: 1);
+        if (r4 != JsonMapFile.LoadResult.RecoveredFromBackup || nullRec.Count != 1 || !nullRec.ContainsKey("keep") || !File.Exists(nullPath + ".corrupt"))
+            Fail($"null 루트 복구 실패: result={r4}, count={nullRec.Count}");
         return failed;
     }
 

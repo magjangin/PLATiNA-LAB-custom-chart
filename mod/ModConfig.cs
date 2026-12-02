@@ -114,7 +114,7 @@ KeyViewerPitchPressedColor=#FF4081E6
 # (UserData\PLATiNALAB\song_ownership.json). 기록이 없는 곡은 잠긴 상태로 보입니다.
 OfflineMode=0
 
-# 오프라인 모드에서 쓸 닉네임과 사용자 ID(스팀 ID 64비트 숫자)
+# 오프라인 모드에서 쓸 닉네임과 사용자 ID(스팀 ID 64비트 숫자 또는 GUID)
 OfflineNickname=PLAYER
 OfflineUserId=76561197960265729
 
@@ -140,8 +140,11 @@ DiagnosticLogs=0
             if (stamp == s_lastStamp) return;
 
             // 먼저 끝까지 읽고 나서 초기화한다. 편집기가 저장하는 중이라 읽기가 실패하면(공유 위반 등) 이전 값을 그대로 둔다.
-            // (예전에는 초기화 뒤에 읽어서, 읽기 실패 시 로그는 "이전 값 유지"인데 실제로는 기본값 — 예: AutoPlay가 꺼짐 — 이 됐다)
-            var lines = EncodingHelper.ReadAllLinesSafe(path);
+            if (!EncodingHelper.TryReadAllLines(path, out var lines, out var readErr))
+            {
+                Core.Log.Warning($"[Config] config.txt 읽기 실패, 이전 값 유지: {readErr}");
+                return;
+            }
             // 파일에서 지운 줄은 기본값으로 돌아가야 한다 (예전에는 이전에 읽은 값이 게임을 끌 때까지 남았다)
             ResetToDefaults();
             foreach (var raw in lines)
@@ -196,8 +199,10 @@ DiagnosticLogs=0
             case "offlinemode": OfflineMode = Bool(key, value, OfflineMode); break;
             case "offlinenickname": OfflineNickname = Text(key, value, DefaultOfflineNickname, 32); break;
             case "offlineuserid":
-                if (ulong.TryParse(value, out _) || Guid.TryParse(value, out _)) OfflineUserId = value;
-                else WarnOnce($"val:{key}={value}", $"'{key}'의 값 '{value}'은(는) 숫자(스팀 ID 64비트) 또는 GUID여야 합니다. 기본값을 사용합니다.");
+                if ((ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id64) && id64 > 0) ||
+                    (Guid.TryParse(value, out var g) && g != Guid.Empty))
+                    OfflineUserId = value;
+                else WarnOnce($"val:{key}={value}", $"'{key}'의 값 '{value}'은(는) 0이 아닌 64비트 스팀 ID 또는 비어 있지 않은 GUID여야 합니다. 기본값을 사용합니다.");
                 break;
             case "overlayscale": OverlayScale = Float(key, value, OverlayScale, 0.5f, 4f); break;
             case "enablejudgmentbar": EnableJudgmentBar = Bool(key, value, EnableJudgmentBar); break;
@@ -258,7 +263,7 @@ DiagnosticLogs=0
 
     private static int Int(string key, string v, int fallback, int min, int max)
     {
-        if (int.TryParse(v, out var n))
+        if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n))
         {
             if (n < min || n > max)
                 WarnOnce($"range:{key}={v}", $"'{key}'의 값 {n}이(가) 범위({min}~{max})를 벗어나 {Math.Clamp(n, min, max)}(으)로 조정합니다.");
@@ -300,7 +305,7 @@ DiagnosticLogs=0
             case "하늘" or "sky" or "skyblue" or "天蓝" or "天蓝色": return new Color(0.53f, 0.81f, 0.98f);
             case "민트" or "mint" or "薄荷" or "薄荷绿": return new Color(0.6f, 1f, 0.8f);
         }
-        if (v.StartsWith("#") && uint.TryParse(v[1..], NumberStyles.HexNumber, null, out var hex))
+        if (v.StartsWith("#") && uint.TryParse(v[1..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex))
         {
             if (v.Length == 4)
                 return new Color(((hex >> 8) & 0xF) / 15f, ((hex >> 4) & 0xF) / 15f, (hex & 0xF) / 15f, 1f);
