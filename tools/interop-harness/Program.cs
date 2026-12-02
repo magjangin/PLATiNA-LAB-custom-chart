@@ -744,12 +744,12 @@ static class P
         }
 
         // ModHealth의 필수 패치 이름("선언타입.메서드")과 같은 형식으로 기록 (getter/setter는 get_/set_ 접두사)
-        PatchedKeys.Add($"{targetType.Name}.{(methodType == 1 ? "get_" : methodType == 2 ? "set_" : "")}{methodName}");
-
+        // 실제 타깃이 해소된 경우에만 등록해 실패한 패치가 [Required]를 통과하는 오탐을 막는다.
         const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
         void RecordResolved(MethodInfo m)
         {
             if (m == null) return;
+            PatchedKeys.Add($"{targetType.Name}.{(methodType == 1 ? "get_" : methodType == 2 ? "set_" : "")}{methodName}");
             PatchedKeys.Add($"{targetType.Name}.{m.Name}({string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name))})");
         }
         if (methodType == 1) // Getter

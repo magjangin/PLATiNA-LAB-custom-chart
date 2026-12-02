@@ -855,6 +855,20 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): AGENTS.md §7의 39차 항목.
 
+## 40차 (2026-12-02): 보고 전용 `[Guarded]` 6종 완전 해소(0종 달성) · SendGameEnd 유출 차단 · 하네스 게이트 보강 → v1.5.11
+
+대상: 잔여 보고 전용 `[Guarded]` 6종 및 오프라인/하네스 정밀도 전수 감사(`CustomSongs`, `OfflineSession`, `CustomSongPatches`, `SteamBypassPatches`, `OfflineCheck`, `Program`).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[Guarded]` 101·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Required]` 11+8·`[Layout]` 405·`[Body]` 600·`[Reflect]` 52·`[GuardKey]` IsDisabled 108 / Fail 100 / Guarded 94 / 보고 전용 0·`[Fingerprint]` 실패 0·`[Offline]` 44). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C40-1 | `CustomSongs`·`OfflineSession`·`CustomSongPatches`·`SteamBypassPatches` (업데이트 내성) | 보고 전용 `[Guarded]` 6종(`Of`, `BuildLocalRecord`, `CreateEndGameResponse`, `CreateFallback`, `TextResource`, `CreateRewardMapFallback`)이 `HookGuard.IsDisabled` 단락 없이 노출 | 6종 모두 비-`[Guarded]` 단락 래퍼 + `HookGuard.Fail` 보고로 승격해 보고 전용 0종 달성 |
+| C40-2 | `OfflineSession.SendGameEnd` (커스텀 유출 차단) | `PatternInfo.PatternIndex`가 사전 점검에서 꺼지면 `SendGameEnd`가 `IsCustom` 호출 후 예외/폴백 경합 가능; `BuildLocalRecord`·`Success`·`NetworkError` 단락 분리 미흡 | `HookGuard.IsDisabled(CustomSongs.PatternIndexHook)` 선검사로 즉시 `LastStarted != null` 분기, `BuildLocalRecord`/`Success`/`NetworkError` 단락 분리 |
+| C40-3 | `OfflineSession`·`SteamBypassPatches` (폴백/GUID/리플렉션) | 동적 생성자 탐색이 선언 순에만 의존; `BuildOfflineUserGuidString`에 RFC 4122 버전 비트 부재; `SetReactiveValue` `Value` 탐색 시 `AmbiguousMatchException` 여지 | 파라미터 개수 내림차순 정렬, RFC 4122 v5/변형 비트 설정, `DeclaredOnly` 계층 탐색 적용 |
+| C40-4 | `tools/interop-harness` (`OfflineCheck`·`Program`) | `OfflineCheck`가 `Finalizer`를 검사 대상에서 제외; `VerifyHarmonyPatch`가 타깃 해소 전 `PatchedKeys`에 사전 등록 | `Finalizer` 게이트 검사 추가 및 `RecordResolved` 내부로 `PatchedKeys` 등록 이동 |
+
+확인 항목 (인게임): `docs/handover/next-steps.md`의 40차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

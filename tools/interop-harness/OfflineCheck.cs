@@ -31,11 +31,11 @@ static class OfflineCheck
             if (!offlineOnly) continue;
             checkedClasses++;
             var hooks = type.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly)
-                .Where(m => m.Name is "Prefix" or "Postfix").ToList();
+                .Where(m => m.Name is "Prefix" or "Postfix" or "Finalizer").ToList();
             if (hooks.Count == 0)
             {
                 failed++;
-                Console.WriteLine($"   [FAIL Offline] {type.FullName}: [OfflineOnly]인데 Prefix/Postfix가 없음");
+                Console.WriteLine($"   [FAIL Offline] {type.FullName}: [OfflineOnly]인데 Prefix/Postfix/Finalizer가 없음");
             }
             foreach (var m in hooks)
                 if (!CallsOfflineGate(m))
