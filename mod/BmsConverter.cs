@@ -167,11 +167,11 @@ internal static class BmsConverter
         var chart = new BmsChart { Path = path };
         var dataLines = headerOnly ? null : new List<(int measure, string channel, string data)>();
 
-        // #RANDOM n / #IF k / #ENDIF: 항상 1번 분기를 고른 것으로 처리한다 (모든 분기를 한꺼번에 넣으면 노트가 겹친다).
-        // 중첩 #IF는 지원하지 않고 가장 바깥 분기만 본다.
-        // #ELSEIF/#ELSE는 앞 분기가 이미 골라졌으면 건너뛰고, #IFEND는 #ENDIF와 같다 (예전에는 #ELSE 분기 노트가 1번 분기와 겹쳐 들어갔다).
-        int randomRoll = 1;
-        bool skipping = false, sawRandom = false, branchTaken = false;
+        // #RANDOM n / #IF k / #ELSEIF / #ELSE / #ENDIF(#IFEND) / #ENDRANDOM: 중첩 분기를 스택으로 추적한다.
+        var randomStack = new Stack<int>();
+        var ifStack = new Stack<(bool outerSkip, bool branchTaken, bool active)>();
+        int loggedRoll = 1;
+        bool skipping = false, sawRandom = false;
 
         // UTF-8, GBK(중국어), Shift-JIS(일본어), CP949(한국어) 자동 감지 적용
         foreach (var raw in EncodingHelper.ReadAllLinesSafe(path))
@@ -179,43 +179,65 @@ internal static class BmsConverter
             var line = raw.Trim().TrimStart('﻿');
             if (!line.StartsWith("#")) continue;
 
-            if (IsDirective(line, "#ENDIF") || IsDirective(line, "#IFEND") || IsDirective(line, "#ENDRANDOM"))
+            if (IsDirective(line, "#ENDIF") || IsDirective(line, "#IFEND"))
             {
-                skipping = false;
-                branchTaken = false;
+                if (ifStack.Count > 0) ifStack.Pop();
+                skipping = ifStack.Count > 0 && !ifStack.Peek().active;
+                continue;
+            }
+            if (IsDirective(line, "#ENDRANDOM"))
+            {
+                if (randomStack.Count > 0) randomStack.Pop();
                 continue;
             }
             if (IsDirective(line, "#RANDOM"))
             {
                 sawRandom = true;
-                randomRoll = 1;
+                loggedRoll = 1;
+                randomStack.Push(1);
                 continue;
             }
             if (IsDirective(line, "#SETRANDOM"))
             {
                 sawRandom = true;
-                randomRoll = int.TryParse(line[10..].Trim(), out var fixedRoll) && fixedRoll > 0 ? fixedRoll : 1;
+                int fixedRoll = int.TryParse(line[10..].Trim(), out var r) && r > 0 ? r : 1;
+                loggedRoll = fixedRoll;
+                randomStack.Push(fixedRoll);
                 continue;
             }
             if (IsDirective(line, "#ELSEIF"))
             {
                 sawRandom = true;
-                skipping = branchTaken || !IsRolledBranch(line[7..], randomRoll);
-                branchTaken |= !skipping;
+                if (ifStack.Count > 0)
+                {
+                    var (outerSkip, taken, _) = ifStack.Pop();
+                    int roll = randomStack.Count > 0 ? randomStack.Peek() : 1;
+                    bool matched = !outerSkip && !taken && IsRolledBranch(line[7..], roll);
+                    ifStack.Push((outerSkip, taken || matched, matched));
+                    skipping = !matched;
+                }
                 continue;
             }
             if (IsDirective(line, "#ELSE"))
             {
                 sawRandom = true;
-                skipping = branchTaken;
-                branchTaken = true;
+                if (ifStack.Count > 0)
+                {
+                    var (outerSkip, taken, _) = ifStack.Pop();
+                    bool active = !outerSkip && !taken;
+                    ifStack.Push((outerSkip, true, active));
+                    skipping = !active;
+                }
                 continue;
             }
             if (IsDirective(line, "#IF"))
             {
                 sawRandom = true;
-                skipping = !IsRolledBranch(line[3..], randomRoll);
-                branchTaken = !skipping;
+                bool outerSkip = skipping;
+                int roll = randomStack.Count > 0 ? randomStack.Peek() : 1;
+                bool matched = !outerSkip && IsRolledBranch(line[3..], roll);
+                ifStack.Push((outerSkip, matched, matched));
+                skipping = !matched;
                 continue;
             }
             if (skipping) continue;
@@ -250,7 +272,7 @@ internal static class BmsConverter
         }
 
         if (sawRandom && !headerOnly)
-            Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: #RANDOM/#IF가 있어 고정 분기({randomRoll}번)만 변환합니다 (다른 분기의 노트는 무시)");
+            Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: #RANDOM/#IF가 있어 고정 분기({loggedRoll}번)만 변환합니다 (다른 분기의 노트는 무시)");
         if (headerOnly) return chart;
 
         int width = chart.Wav.Count > 0 ? Math.Max(2, chart.Wav.Keys.Max(k => k.Length)) : 2;
@@ -287,7 +309,7 @@ internal static class BmsConverter
 
     private static bool IsValidWavSlotId(string key)
     {
-        if (key.Length is not (2 or 3)) return false;
+        if (key.Length is not (2 or 3) || IsAllZero(key)) return false;
         foreach (char c in key)
             if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z'))) return false;
         return true;
@@ -453,15 +475,15 @@ internal static class BmsConverter
 
         // 같은 위치·같은 레인의 노트가 겹치면 게임에서 한 노트가 두 번 판정 대상이 된다
         // (BGM 채널에 키음을 겹쳐 쓰거나 같은 마디를 두 번 적은 BMS) → 하나만 남긴다.
-        // 끝이 달라도(단노트 + 롱노트 시작, 길이가 다른 롱노트 둘) 같은 자리이므로 하나로 합치고, 가장 긴 노트를 남긴다.
+        // 정렬된 순서에서 레인별 마지막 인덱스만 비교해 O(5) 및 1e-9 허용 오차로 1-ULP 차이도 안전하게 병합한다.
         int duplicates = 0;
-        var seenNotes = new Dictionary<(double, int), int>();
+        var lastIndexByKey = new Dictionary<int, int>(8);
         var unique = new List<(double start, double? end, int key)>(notes.Count);
         foreach (var n in notes)
         {
-            if (!seenNotes.TryGetValue((n.start, n.key), out var at))
+            if (!lastIndexByKey.TryGetValue(n.key, out var at) || Math.Abs(n.start - unique[at].start) >= 1e-9)
             {
-                seenNotes[(n.start, n.key)] = unique.Count;
+                lastIndexByKey[n.key] = unique.Count;
                 unique.Add(n);
                 continue;
             }
@@ -663,8 +685,10 @@ internal static class BmsConverter
     private static string InternChannel(ReadOnlySpan<char> ch) => ch switch
     {
         "01" => "01", "02" => "02", "03" => "03", "08" => "08", "09" => "09",
-        "11" => "11", "12" => "12", "13" => "13", "14" => "14", "15" => "15", "16" => "16", "18" => "18", "19" => "19",
-        "51" => "51", "52" => "52", "53" => "53", "54" => "54", "55" => "55", "56" => "56", "58" => "58", "59" => "59",
+        "11" => "11", "12" => "12", "13" => "13", "14" => "14", "15" => "15", "16" => "16", "17" => "17", "18" => "18", "19" => "19",
+        "21" => "21", "22" => "22", "23" => "23", "24" => "24", "25" => "25", "26" => "26", "27" => "27", "28" => "28", "29" => "29",
+        "51" => "51", "52" => "52", "53" => "53", "54" => "54", "55" => "55", "56" => "56", "57" => "57", "58" => "58", "59" => "59",
+        "61" => "61", "62" => "62", "63" => "63", "64" => "64", "65" => "65", "66" => "66", "67" => "67", "68" => "68", "69" => "69",
         _ => SliceUpper(ch),
     };
 

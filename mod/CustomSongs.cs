@@ -550,7 +550,8 @@ internal static class CustomSongs
         foreach (var p in patterns)
         {
             var path = p.FilePath;
-            if (path == null || Path.GetFileNameWithoutExtension(path.Replace('\\', '/')) != BasePatternKey) continue;
+            if (path == null || path.IndexOf(BasePatternKey, StringComparison.Ordinal) < 0) continue;
+            if (Path.GetFileNameWithoutExtension(path.Replace('\\', '/')) != BasePatternKey) continue;
             fallback ??= p;
             if (IsPreferredBaseSong(p))
             {
@@ -602,7 +603,7 @@ internal static class CustomSongs
         foreach (var custom in All)
         {
             // 곡 ID로 조회하는 사전(_songMetaData)에 먼저 등록해야 IsHiddenFromDefaultList 등이 예외 없이 동작한다
-            RegisterSongMeta(mgr, custom, baseSong.Id);
+            RegisterSongMeta(mgr, custom, s_baseSongId);
 
             var song = new SongInfo(baseSong);
             SetSongField(song, "Id", custom.Id);
@@ -822,7 +823,7 @@ internal static class CustomSongs
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(PopulateSongMetaDirectHook)]
     private static void PopulateSongMetaDirect(SongMetaDataInfo meta, SongMetaDataInfo baseMeta, CustomSong custom)
     {
-        if (baseMeta != null) { meta.Genre = baseMeta.Genre; meta.LicensedBy = baseMeta.LicensedBy; }
+        if (baseMeta is not null) { meta.Genre = baseMeta.Genre; meta.LicensedBy = baseMeta.LicensedBy; }
         meta.Id = custom.Id;
         meta.Title = custom.Title;
         meta.Artist = custom.Artist;
@@ -1008,13 +1009,25 @@ internal static class CustomSongs
         // 값을 읽을 때 GetValue<double>()을 쓰면 int로 만든 값·문자열 숫자에서 예외가 나 연장 전체가 빠진다 → ReadDouble
         double bpm = BmsConverter.ReadDouble(root["initialBpm"], 120);
         if (bpm <= 0) bpm = 120;
-        double bgmPos = BmsConverter.ReadDouble((root["bgms"] as JsonArray)?.FirstOrDefault()?["position"], 1);
+        double bgmPos = 1;
+        if (root["bgms"] is JsonArray bgmsArr)
+        {
+            foreach (var entry in bgmsArr)
+            {
+                if (entry is JsonObject bo)
+                {
+                    bgmPos = BmsConverter.ReadDouble(bo["position"], 1);
+                    break;
+                }
+            }
+        }
+        if (bgmPos < 0) bgmPos = 1;
         // BPM 변속은 구간별로 반영한다 (STOP·박자 변경은 반영하지 못한다)
         var bpms = root["bpms"] as JsonObject;
         double needed = Math.Ceiling(BmsConverter.PositionAfterSeconds(bgmPos, seconds + 1.0, bpm, bpms));
         double current = BmsConverter.ReadDouble(root["endPosition"], 0);
         if (needed <= current) return;
         root["endPosition"] = needed;
-        Core.Log.Msg($"[CustomSongs] {song.Id} endPosition {current} → {needed} (music {music:F1}s, video {video:F1}s, bpm {bpm})");
+        Core.Log.Msg($"[CustomSongs] {song.Id} endPosition {current} → {needed} (music {(music.HasValue ? $"{music.Value:F1}s" : "없음")}, video {(video.HasValue ? $"{video.Value:F1}s" : "없음")}, bpm {bpm})");
     }
 }

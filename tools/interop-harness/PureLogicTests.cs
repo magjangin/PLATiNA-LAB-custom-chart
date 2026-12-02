@@ -406,6 +406,57 @@ internal static class PureLogicTests
             Console.WriteLine($"   [FAIL BmsPosStableSort] stablePos={stablePos} (기대 3)");
             failed++;
         }
+
+        // 43차: 중첩 #RANDOM/#IF/#ENDIF 격리, #WAV000 차단, 1-ULP 근접 중복 노트 병합
+        var nestedPath = Path.Combine(tmp, "nested_random.bms");
+        File.WriteAllText(nestedPath, string.Join('\n',
+            "#BPM 120",
+            "#WAV01 ShortNote.wav",
+            "#RANDOM 2",
+            "#IF 2",
+            "#RANDOM 2",
+            "#IF 1",
+            "#00111:0100",
+            "#ELSE",
+            "#00112:0100",
+            "#ENDIF",
+            "#ENDRANDOM",
+            "#00113:0100",
+            "#ELSE",
+            "#IF 1",
+            "#00114:0100",
+            "#ENDIF",
+            "#ENDIF",
+            "#ENDRANDOM"));
+        var nestedChart = BmsConverter.Parse(nestedPath);
+        if (nestedChart.Objects.Count != 1 || nestedChart.Objects[0].Channel != "14")
+        {
+            Console.WriteLine($"   [FAIL BmsNestedIf] count={nestedChart.Objects.Count} channels={string.Join(",", nestedChart.Objects.Select(o => o.Channel))}");
+            failed++;
+        }
+
+        var wavZeroPath = Path.Combine(tmp, "wav_zero.bms");
+        File.WriteAllText(wavZeroPath, "#BPM 120\n#WAV000 ignore.wav\n#WAV01 ShortNote.wav\n#00111:0100\n");
+        var wavZeroChart = BmsConverter.Parse(wavZeroPath);
+        if (wavZeroChart.Wav.Count != 1 || wavZeroChart.Objects.Count != 1)
+        {
+            Console.WriteLine($"   [FAIL BmsWavZero] wav={wavZeroChart.Wav.Count} obj={wavZeroChart.Objects.Count}");
+            failed++;
+        }
+
+        var ulpChart = new BmsConverter.BmsChart { Path = Path.Combine(tmp, "ulp_dup.bms"), Bpm = 120 };
+        ulpChart.Wav["01"] = "ShortNote.wav";
+        ulpChart.Wav["02"] = "LongNote 홀드 시작.wav";
+        ulpChart.Wav["03"] = "LongNote 홀드 끝.wav";
+        ulpChart.Objects.Add(new BmsConverter.BmsObject(0, "11", 0.3, "01", 0));
+        ulpChart.Objects.Add(new BmsConverter.BmsObject(0, "11", 0.3 + 1e-12, "02", 1));
+        ulpChart.Objects.Add(new BmsConverter.BmsObject(1, "11", 0.0, "03", 2));
+        var ulpNotes = BmsConverter.Convert(ulpChart, null, new[] { "11" }, null)["notes"]!.AsArray();
+        if (ulpNotes.Count != 1 || ulpNotes[0]!["endPosition"] == null)
+        {
+            Console.WriteLine($"   [FAIL BmsUlpMerge] count={ulpNotes.Count}");
+            failed++;
+        }
         return failed;
     }
 
@@ -670,6 +721,18 @@ internal static class PureLogicTests
         if (updatedDur == null || Math.Abs(updatedDur.Value - 1.0) > 0.001)
         {
             Console.WriteLine($"   [FAIL MediaDuration] 동일 초 파일 크기 변경 시 캐시 갱신 실패: {updatedDur} (기대 1.0)");
+            failed++;
+        }
+
+        // 43차: 비정상 초과 청크 크기를 가진 WAV도 무한 루프·예외 없이 안전하게 종료해야 한다
+        var badChunkWavPath = Path.Combine(tmp, "bad_chunk.wav");
+        var badChunkWav = (byte[])wav.Clone();
+        BinaryPrimitives.WriteUInt32LittleEndian(badChunkWav.AsSpan(40, 4), 0x7FFF0000);
+        File.WriteAllBytes(badChunkWavPath, badChunkWav);
+        var badChunkDur = MediaDuration.Audio(badChunkWavPath);
+        if (badChunkDur == null || Math.Abs(badChunkDur.Value - 2.0) > 0.001)
+        {
+            Console.WriteLine($"   [FAIL MediaDuration] 초과 data 청크 WAV 방어 실패: {badChunkDur} (기대 2.0)");
             failed++;
         }
 

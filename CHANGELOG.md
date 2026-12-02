@@ -5,6 +5,21 @@
 
 ## [Unreleased]
 
+## [1.5.14] - 2026-12-02
+
+### 수정 (BMS 변환 · 차트/미디어 안정성)
+- `BmsConverter`: `#RANDOM`/`#SETRANDOM`/`#IF`/`#ELSEIF`/`#ELSE`/`#ENDIF`(`#IFEND`)/`#ENDRANDOM` 중첩 분기를 스택(`randomStack`·`ifStack`)으로 추적해, 바깥쪽이 건너뛴 `#IF` 내부의 `#ELSE`/`#ENDIF`가 바깥 스킵 상태를 조기 해제하던 문제를 해결했다.
+- `BmsConverter`: `#WAV00`/`#WAV000`/`#BPM00` 등 all-zero 예약 슬롯 ID를 차단(`IsAllZero(key)`)하고, 정렬된 노트에서 레인별 마지막 인덱스만 대조(`O(5)`)하면서 `1e-9` 허용 오차로 1-ULP 부동소수점 차이 중복 노트까지 병합하며, `InternChannel`을 17·57·2x·6x 채널까지 확장했다.
+- `CustomCharts`: 캐시 사전을 대소문자 무시(`StringComparer.OrdinalIgnoreCase`)로 전환하고, `Process`에서 `ChartPath` 1회 조회·빈 원본 `bytes` 가드·`MakeFirstNoteChart` 빈 템플릿 가드·덤프 전 `Directory.CreateDirectory(DumpDir)` 보장을 추가했다. 또한 `PatternParser.Parse(Stream)` 단독 경로에서도 `CustomSongs.Current?.Key`를 확인해 커스텀 곡 교체 및 `ModHealth.Mark("Parse")`를 수행하도록 보강했다.
+
+### 성능 (I/O · 힙 할당 제거)
+- `CustomSongs`: `Inject`의 기반 패턴 탐색에 `BasePatternKey` 부분 문자열 사전 단락을 추가하고, `RegisterSongMeta` 루프의 `baseSong.Id` 반복 IL2CPP 게터 호출을 캐시된 `s_baseSongId`로 교체했으며, `ExtendToMediaLength`의 `bgms` 첫 유효 `JsonObject` 탐색과 `bgmPos < 0` 방어를 보강했다.
+- `MediaDuration`: 미사용 `ReadWav(string)`을 제거하고, `ReadFully(Stream, Span<byte>)` + `stackalloc` 버퍼로 WAV·MP4 헤더 읽기의 힙 할당을 없앴다. 또한 `ReadWav` 청크 길이 초과(`nextPos > len`) 조기 중단과 `ReadOgg` 꼬리 역탐색 버퍼 128KB 확장을 적용했다.
+
+### 문서 및 검증
+- `tools/interop-harness`: `PureLogicTests`에 중첩 `#RANDOM`/`#IF`/`#ENDIF` 격리, `#WAV000` 차단, 1-ULP 근접 중복 노트 병합, 초과 청크 WAV 안전 종료 테스트를 추가했다.
+- `docs/chart_format.md`에 중첩 `#RANDOM`/`#IF` 및 51~59/61~69 지원을 반영하고 `PROGRESS.md`, `AGENTS.md`, `docs/handover/next-steps.md`, `docs/update_resilience_audit.md`를 43차 감사(v1.5.14) 기준으로 동기화했다.
+
 ## [1.5.13] - 2026-12-02
 
 ### 수정 (파일 입출력 · 설정 파싱 안정성)

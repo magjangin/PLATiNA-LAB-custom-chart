@@ -35,16 +35,6 @@ internal static class MediaDuration
         catch (Exception e) { Core.Log.Warning($"[MediaDuration] 음원 길이 읽기 실패: {e.Message}"); return null; }
     }
 
-    private static double? ReadWav(string path)
-    {
-        try
-        {
-            using var fs = File.OpenRead(path);
-            return ReadWav(fs);
-        }
-        catch (Exception e) { Core.Log.Warning($"[MediaDuration] wav 길이 읽기 실패: {e.Message}"); return null; }
-    }
-
     /// <summary>WAV: fmt 청크의 byteRate와 data 청크 크기. data 크기가 0이거나 0xFFFFFFFF(스트리밍 기록)면 파일 끝까지로 본다.</summary>
     private static double? ReadWav(FileStream fs)
     {
@@ -52,33 +42,33 @@ internal static class MediaDuration
         {
             long len = fs.Length;
             if (len < 44) return null;
-            var hdr = new byte[12];
-            ReadFully(fs, hdr, 0, 12);
-            if (!hdr.AsSpan(8, 4).SequenceEqual("WAVE"u8)) return null;
+            Span<byte> hdr = stackalloc byte[12];
+            ReadFully(fs, hdr);
+            if (!hdr[8..12].SequenceEqual("WAVE"u8)) return null;
 
             uint byteRate = 0;
             long dataLen = 0;
-            var chunk = new byte[8];
+            Span<byte> chunk = stackalloc byte[8];
+            Span<byte> fmt = stackalloc byte[16];
             long pos = 12;
             while (pos + 8 <= len)
             {
                 fs.Position = pos;
-                ReadFully(fs, chunk, 0, 8);
-                uint size = BinaryPrimitives.ReadUInt32LittleEndian(chunk.AsSpan(4));
+                ReadFully(fs, chunk);
+                uint size = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
                 long body = pos + 8;
-                if (chunk.AsSpan(0, 4).SequenceEqual("fmt "u8) && size >= 16 && body + 16 <= len)
+                if (chunk[..4].SequenceEqual("fmt "u8) && size >= 16 && body + 16 <= len)
                 {
-                    var fmt = new byte[16];
-                    ReadFully(fs, fmt, 0, 16);
-                    byteRate = BinaryPrimitives.ReadUInt32LittleEndian(fmt.AsSpan(8));
+                    ReadFully(fs, fmt);
+                    byteRate = BinaryPrimitives.ReadUInt32LittleEndian(fmt[8..]);
                 }
-                else if (chunk.AsSpan(0, 4).SequenceEqual("data"u8))
+                else if (chunk[..4].SequenceEqual("data"u8))
                 {
                     dataLen = size == 0 || size == uint.MaxValue || body + size > len ? len - body : size;
                 }
                 if (byteRate > 0 && dataLen > 0) return dataLen / (double)byteRate;
                 long nextPos = body + size + (size & 1); // 청크는 짝수 바이트로 정렬된다
-                if (nextPos <= pos) break; // 비정상 청크 오버플로/무한 루프 방어
+                if (nextPos <= pos || nextPos > len) break; // 비정상 청크 오버플로/초과 길이 방어
                 pos = nextPos;
             }
         }
@@ -143,8 +133,8 @@ internal static class MediaDuration
                 ? BinaryPrimitives.ReadUInt32LittleEndian(headBuf.AsSpan(14))
                 : null;
 
-            // 2. 뒷부분(최대 64KB)에서 마지막 OggS 페이지를 역순 탐색
-            int tailSize = (int)Math.Min(65536, fileLen);
+            // 2. 뒷부분(최대 128KB)에서 마지막 OggS 페이지를 역순 탐색
+            int tailSize = (int)Math.Min(131072, fileLen);
             fs.Position = fileLen - tailSize;
             var tailBuf = new byte[tailSize];
             ReadFully(fs, tailBuf, 0, tailSize);
@@ -178,21 +168,21 @@ internal static class MediaDuration
             if (bodyLen < 20) return null;
             fs.Position = mvhd.Value.start;
             int toRead = (int)Math.Min(32, bodyLen);
-            var buf = new byte[toRead];
-            ReadFully(fs, buf, 0, toRead);
+            Span<byte> buf = stackalloc byte[toRead];
+            ReadFully(fs, buf);
             if (buf[0] == 1) // version 1: 64비트 시간
             {
                 if (toRead < 32) return null;
-                uint scale = BinaryPrimitives.ReadUInt32BigEndian(buf.AsSpan(20));
-                ulong dur = BinaryPrimitives.ReadUInt64BigEndian(buf.AsSpan(24));
+                uint scale = BinaryPrimitives.ReadUInt32BigEndian(buf[20..]);
+                ulong dur = BinaryPrimitives.ReadUInt64BigEndian(buf[24..]);
                 // ISO/IEC 14496-12: 모든 비트가 1(ulong.MaxValue)이면 "길이 미정(fragmented/streamed)"
                 if (scale == 0 || dur == 0 || dur == ulong.MaxValue) return null;
                 return dur / (double)scale;
             }
             if (buf[0] == 0) // version 0: 32비트 시간
             {
-                uint scale = BinaryPrimitives.ReadUInt32BigEndian(buf.AsSpan(12));
-                uint dur = BinaryPrimitives.ReadUInt32BigEndian(buf.AsSpan(16));
+                uint scale = BinaryPrimitives.ReadUInt32BigEndian(buf[12..]);
+                uint dur = BinaryPrimitives.ReadUInt32BigEndian(buf[16..]);
                 if (scale == 0 || dur == 0 || dur == uint.MaxValue) return null;
                 return dur / (double)scale;
             }
@@ -205,26 +195,26 @@ internal static class MediaDuration
     /// <summary>[from, to) 범위에서 박스를 찾아 내용 범위(헤더 제외)를 돌려준다.</summary>
     private static (long start, long end)? FindBox(FileStream fs, long from, long to, ReadOnlySpan<byte> type)
     {
-        var header = new byte[16];
+        Span<byte> header = stackalloc byte[16];
         long pos = from;
         while (pos + 8 <= to)
         {
             fs.Position = pos;
-            ReadFully(fs, header, 0, 8);
+            ReadFully(fs, header[..8]);
             long size = BinaryPrimitives.ReadUInt32BigEndian(header);
             int headerSize = 8;
             if (size == 1)
             {
                 if (pos + 16 > to) return null;
-                ReadFully(fs, header, 8, 8);
-                ulong wide = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(8));
+                ReadFully(fs, header[8..16]);
+                ulong wide = BinaryPrimitives.ReadUInt64BigEndian(header[8..]);
                 if (wide > (ulong)(to - pos)) return null;
                 size = (long)wide;
                 headerSize = 16;
             }
             else if (size == 0) size = to - pos;
             if (size < headerSize || size <= 0 || size > to - pos) return null;
-            if (header.AsSpan(4, 4).SequenceEqual(type)) return (pos + headerSize, pos + size);
+            if (header[4..8].SequenceEqual(type)) return (pos + headerSize, pos + size);
             pos += size;
         }
         return null;
@@ -239,6 +229,16 @@ internal static class MediaDuration
             if (n <= 0) throw new EndOfStreamException();
             offset += n;
             count -= n;
+        }
+    }
+
+    private static void ReadFully(Stream s, Span<byte> buffer)
+    {
+        while (!buffer.IsEmpty)
+        {
+            int n = s.Read(buffer);
+            if (n <= 0) throw new EndOfStreamException();
+            buffer = buffer[n..];
         }
     }
 }
