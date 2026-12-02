@@ -5,6 +5,23 @@
 
 ## [Unreleased]
 
+## [1.5.15] - 2026-12-02
+
+### 수정 (오버레이 안정성 · 리플렉션 내성)
+- `PlayOverlay`:
+  - `LoadRanges`의 범위 검증을 `!(v > 1f && v < 1000f)` 형태로 바꿔 `NaN`/`Infinity` 유입을 완전히 차단했다.
+  - `BindKeys`가 로컬 컬렉션·배열을 모두 완성한 뒤에만 공유 상태를 교체하도록 원자성을 강화하고, `HandleInput`에 `s_laneOfKey != null` 가드를 추가했다.
+  - `Update()`에서 창 최소화(`s_screenW < 1f || s_screenH < 1f`) 시 오버레이 생성·갱신을 건너뛰고, 외부 파괴 시 `DestroyRoot()`를 호출해 `s_barGroup`/`s_keyGroup`/`s_track`/`s_center`/`s_label`/`s_labelShadow`/`s_ranges`까지 모두 초기화하도록 보강했다.
+  - `Build()` 시점에 TMP 폰트를 못 찾았더라도 이후 씬에서 폰트를 찾으면 `EnsureFontApplied()`가 라벨·키뷰어 텍스트에 자동으로 지연 적용하며, 판정 오차 라벨 포맷에 `CultureInfo.InvariantCulture`를 적용했다.
+- `UpdateResilience`:
+  - `FindPropertyUncached`·`FindBackingUncached`에 `GetIndexParameters().Length == 0` 필터를 추가해 인덱서 프로퍼티 오매칭을 차단했다.
+  - `ConvertValue`·`TryCast`에서 비문자열 `IConvertible` 값을 enum으로 변환할 때 `Enum.GetUnderlyingType`으로 먼저 변환해 `double`/`float` 입력 시 `ArgumentException`을 방지하고, `WrapAction`의 null 비교를 `is null`로 통일했다.
+
+### 도구 · 검증 · 문서 완결
+- `tools/release.ps1`: `@(git status --porcelain).Count -gt 0` 검사 엄격화 및 `-GameRoot` 지정 시 `try/finally`로 `$env:PLATINALAB_GAME`을 원복하도록 개선했다.
+- `tools/interop-harness`: `VerifyMethodBodies`가 `DiagnosticPatches.Log*` 수동 패치 진입점까지 `[Body]` 검사(훅 본문 80 → 85개)에 포함하도록 확장했다.
+- `README.md`, `docs/hooks.md`, `docs/chart_format.md`, `PROGRESS.md`, `AGENTS.md`, `docs/handover/next-steps.md`, `docs/update_resilience_audit.md`를 44차 감사(v1.5.15) 기준으로 완결 동기화했다.
+
 ## [1.5.14] - 2026-12-02
 
 ### 수정 (BMS 변환 · 차트/미디어 안정성)

@@ -605,7 +605,8 @@ static class P
                     Console.WriteLine($"   [FAIL Body] {type.FullName}.{m.Name}: 게임 타입의 ==/!= 연산자 호출 (IL2CPP 호출, `is null` 사용): {string.Join(", ", ops)}");
                 }
 
-                bool entry = (patchClass || type.Name == "AddressableKeyRedirect") && m.Name is "Prefix" or "Postfix" or "Finalizer";
+                bool entry = ((patchClass || type.Name == "AddressableKeyRedirect") && m.Name is "Prefix" or "Postfix" or "Finalizer")
+                             || (type.Name == "DiagnosticPatches" && m.Name.StartsWith("Log", StringComparison.Ordinal) && m.Name != "LogCustomCategory");
                 bool guarded = HasAttribute(m, "Guarded");
                 bool hasCatch = m.GetMethodBody().ExceptionHandlingClauses.Any(c => c.Flags != ExceptionHandlingClauseOptions.Finally);
                 bool unguardedNoInline = !guarded && (m.MethodImplementationFlags & MethodImplAttributes.NoInlining) != 0;

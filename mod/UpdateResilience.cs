@@ -102,7 +102,13 @@ internal static class UpdateResilience
         try
         {
             if (underlying.IsEnum)
-                return value is string s ? Enum.Parse(underlying, s, ignoreCase: true) : Enum.ToObject(underlying, value);
+            {
+                if (value is string s) return Enum.Parse(underlying, s, ignoreCase: true);
+                var rawNum = value is IConvertible
+                    ? Convert.ChangeType(value, Enum.GetUnderlyingType(underlying), CultureInfo.InvariantCulture)
+                    : value;
+                return Enum.ToObject(underlying, rawNum);
+            }
             if (value is IConvertible && typeof(IConvertible).IsAssignableFrom(underlying))
                 return Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);
         }
@@ -123,7 +129,15 @@ internal static class UpdateResilience
         {
             if (underlying.IsEnum)
             {
-                object parsed = raw is string s ? Enum.Parse(underlying, s, ignoreCase: true) : Enum.ToObject(underlying, raw);
+                object parsed;
+                if (raw is string s) parsed = Enum.Parse(underlying, s, ignoreCase: true);
+                else
+                {
+                    var rawNum = raw is IConvertible
+                        ? Convert.ChangeType(raw, Enum.GetUnderlyingType(underlying), CultureInfo.InvariantCulture)
+                        : raw;
+                    parsed = Enum.ToObject(underlying, rawNum);
+                }
                 value = (T)parsed;
                 return true;
             }
@@ -148,7 +162,7 @@ internal static class UpdateResilience
             try
             {
                 var prop = cur.GetProperty(key.Name, DeclaredInstanceFlags);
-                if (prop != null) return prop;
+                if (prop != null && prop.GetIndexParameters().Length == 0) return prop;
             }
             catch (AmbiguousMatchException) { return null; } // 인덱서 등 같은 이름이 여럿이면 필드로 넘어간다
         }
@@ -183,7 +197,7 @@ internal static class UpdateResilience
                 PropertyInfo prop;
                 try { prop = cur.GetProperty(candidate, DeclaredInstanceFlags); }
                 catch (AmbiguousMatchException) { continue; }
-                if (prop != null && (key.Write ? prop.CanWrite : prop.CanRead)) return prop;
+                if (prop != null && prop.GetIndexParameters().Length == 0 && (key.Write ? prop.CanWrite : prop.CanRead)) return prop;
             }
         }
         return null;
@@ -196,7 +210,7 @@ internal static class UpdateResilience
     /// </summary>
     public static Il2CppSystem.Action WrapAction(Il2CppSystem.Action original, Action before = null, Action after = null)
     {
-        if (original == null && before == null && after == null) return null;
+        if (original is null && before is null && after is null) return null;
 
         return (Il2CppSystem.Action)(() =>
         {
