@@ -297,6 +297,8 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
             System.Text.Encoding.UTF8.GetBytes("platinalab-offline:" + (Offline.UserId ?? "")));
         var bytes = new byte[16];
         Array.Copy(hash, bytes, 16);
+        bytes[6] = (byte)((bytes[6] & 0x0F) | 0x50); // RFC 4122 v5
+        bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80); // RFC 4122 variant
         return new Guid(bytes).ToString("D");
     }
 
@@ -305,7 +307,14 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
         if (reactive == null) return;
         try
         {
-            var prop = reactive.GetType().GetProperty("Value");
+            const System.Reflection.BindingFlags declared =
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly;
+            System.Reflection.PropertyInfo prop = null;
+            for (var cur = reactive.GetType(); cur != null && cur != typeof(object); cur = cur.BaseType)
+            {
+                prop = cur.GetProperty("Value", declared);
+                if (prop != null) break;
+            }
             if (prop != null && prop.CanWrite)
             {
                 if (value is string s && prop.PropertyType != typeof(string) && prop.PropertyType != typeof(object))
@@ -386,7 +395,7 @@ internal static class LoginSurface_LoginSteam_Patch
             try { return CreateOutcomeDirect(); }
             catch (Exception e) { HookGuard.Fail(OutcomeDirectHook, e); }
         }
-        foreach (var ctor in typeof(LoginOutcome).GetConstructors())
+        foreach (var ctor in typeof(LoginOutcome).GetConstructors().OrderByDescending(c => c.GetParameters().Length))
         {
             var ps = ctor.GetParameters();
             if (ps.Length == 1 && (ps[0].ParameterType == typeof(IntPtr) || ps[0].ParameterType == typeof(LoginOutcome))) continue;
@@ -774,6 +783,7 @@ internal static class RewardManager_Load_Patch
     }
 
     private const string EnsureRewardMapDirectHook = "RewardManager.EnsureRewardMapDirect";
+    private const string CreateRewardMapFallbackHook = "RewardManager.CreateRewardMapFallback";
 
     private static void EnsureRewardMap(RewardManager instance)
     {
@@ -789,12 +799,16 @@ internal static class RewardManager_Load_Patch
         }
         try
         {
-            if (UpdateResilience.SafeGetFieldOrProperty<object>(instance, "_newRewardMap") == null)
-                UpdateResilience.SafeSetFieldOrProperty(instance, "_newRewardMap", CreateRewardMapFallback());
+            if (UpdateResilience.SafeGetFieldOrProperty<object>(instance, "_newRewardMap") == null && !HookGuard.IsDisabled(CreateRewardMapFallbackHook))
+            {
+                var map = CreateRewardMapFallback();
+                if (map != null) UpdateResilience.SafeSetFieldOrProperty(instance, "_newRewardMap", map);
+            }
         }
         catch (Exception e)
         {
-            Core.Log.Warning($"[SteamBypass] EnsureRewardMap 폴백 실패: {e.Message}");
+            if (!HookGuard.Fail(CreateRewardMapFallbackHook, e))
+                Core.Log.Warning($"[SteamBypass] EnsureRewardMap 폴백 실패: {e.Message}");
         }
     }
 
@@ -805,9 +819,9 @@ internal static class RewardManager_Load_Patch
             instance._newRewardMap = new Il2CppSystem.Collections.Generic.Dictionary<int, Il2CppPlatinaLab.DataModel.Reward>();
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("RewardManager.CreateRewardMapFallback")]
-    private static Il2CppSystem.Collections.Generic.Dictionary<int, Il2CppPlatinaLab.DataModel.Reward> CreateRewardMapFallback() =>
-        new();
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(CreateRewardMapFallbackHook)]
+    private static object CreateRewardMapFallback() =>
+        new Il2CppSystem.Collections.Generic.Dictionary<int, Il2CppPlatinaLab.DataModel.Reward>();
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("RewardManager.Load")]
     private static UniTask CompletedTask() => UniTask.CompletedTask;
@@ -1035,6 +1049,7 @@ internal static class TitleDirector_LoadPrologueScene_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(NextSceneHook)]
     private static void LoadNextSceneDirect(TitleDirector instance)
     {
+        if (instance is null) return;
         Core.Log.Msg("[SteamBypass] TitleDirector.LoadPrologueScene 스킵 -> MainMenu로 직행");
         instance.LoadNextScene("MainMenu");
     }
