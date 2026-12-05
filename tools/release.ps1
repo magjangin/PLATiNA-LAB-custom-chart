@@ -38,6 +38,7 @@ if ($Publish) {
     if ($head -ne $remote) { throw "로컬 HEAD($head)가 origin/main($remote)과 다릅니다. main 으로 머지·푸시한 뒤 배포하세요." }
     & git ls-remote --exit-code --tags origin "refs/tags/$tag" *> $null
     if ($LASTEXITCODE -eq 0) { throw "태그 $tag 가 이미 원격에 있습니다. Core.cs 버전을 올리세요." }
+    if (& git tag -l $tag) { throw "태그 $tag 가 이미 로컬에 있습니다. Core.cs 버전을 올리세요." }
     $changelog = Get-Content (Join-Path $root 'CHANGELOG.md') -Raw
     if ($changelog -notmatch "(?m)^## \[$([regex]::Escape($version))\]") { throw "CHANGELOG.md 에 [$version] 항목이 없습니다." }
 }
@@ -61,12 +62,13 @@ finally {
 $dll = Join-Path $root 'mod\bin\Release\net6.0\PLATiNALAB.Mod.dll'
 if (-not (Test-Path $dll)) { throw "DLL 없음: $dll" }
 
-$dist = Join-Path $root 'dist'
-New-Item -ItemType Directory -Force $dist | Out-Null
 $dllHash = (Get-FileHash $dll -Algorithm SHA256).Hash
 Write-Host "DLL: $dll`nSHA256: $dllHash"
 
 if (-not $Publish) { Write-Host '(-Publish 를 주면 GitHub 릴리즈를 만듭니다)'; return }
+
+$dist = Join-Path $root 'dist'
+New-Item -ItemType Directory -Force $dist | Out-Null
 
 # CHANGELOG 의 해당 버전 항목만 릴리즈 노트로
 $log = Get-Content (Join-Path $root 'CHANGELOG.md') -Raw
@@ -78,6 +80,12 @@ $notes += "설치: ${bt}PLATiNALAB.Mod.dll${bt}을 ${bt}<게임 폴더>\Mods\${b
 $notesFile = Join-Path $dist "notes-$version.md"
 Set-Content -Path $notesFile -Value $notes -Encoding utf8
 
-& gh release create $tag $dll --title "PLATiNA LAB Custom Mod $tag" --notes-file $notesFile --target main
-if ($LASTEXITCODE -ne 0) { throw 'gh release create 실패' }
+try {
+    & gh release create $tag $dll --title "PLATiNA LAB Custom Mod $tag" --notes-file $notesFile --target main
+    if ($LASTEXITCODE -ne 0) { throw 'gh release create 실패' }
+}
+finally {
+    if (Test-Path $notesFile) { Remove-Item $notesFile -Force -ErrorAction SilentlyContinue }
+    if ((Test-Path $dist) -and @(Get-ChildItem -Force $dist).Count -eq 0) { Remove-Item $dist -Force -ErrorAction SilentlyContinue }
+}
 Write-Host "릴리즈 게시 완료: $tag"

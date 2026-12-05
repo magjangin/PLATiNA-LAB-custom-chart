@@ -312,8 +312,27 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
             System.Reflection.PropertyInfo prop = null;
             for (var cur = reactive.GetType(); cur != null && cur != typeof(object); cur = cur.BaseType)
             {
-                prop = cur.GetProperty("Value", declared);
-                if (prop != null) break;
+                try
+                {
+                    var candidate = cur.GetProperty("Value", declared);
+                    if (candidate != null && candidate.GetIndexParameters().Length == 0 && candidate.CanWrite)
+                    {
+                        prop = candidate;
+                        break;
+                    }
+                }
+                catch (System.Reflection.AmbiguousMatchException)
+                {
+                    foreach (var p in cur.GetProperties(declared))
+                    {
+                        if (p.Name == "Value" && p.GetIndexParameters().Length == 0 && p.CanWrite)
+                        {
+                            prop = p;
+                            break;
+                        }
+                    }
+                    if (prop != null) break;
+                }
             }
             if (prop != null && prop.CanWrite)
             {
@@ -324,20 +343,24 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
                         var ps = ctor.GetParameters();
                         if (ps.Length != 1) continue;
                         var pt = ps[0].ParameterType;
-                        if (pt == typeof(string))
+                        try
                         {
-                            value = ctor.Invoke(new object[] { s });
-                            break;
-                        }
-                        if (pt.Name == "Guid")
-                        {
-                            var guidObj = pt.GetConstructor(new[] { typeof(string) })?.Invoke(new object[] { BuildOfflineUserGuidString() });
-                            if (guidObj != null)
+                            if (pt == typeof(string))
                             {
-                                value = ctor.Invoke(new object[] { guidObj });
+                                value = ctor.Invoke(new object[] { s });
                                 break;
                             }
+                            if (pt.Name == "Guid")
+                            {
+                                var guidObj = pt.GetConstructor(new[] { typeof(string) })?.Invoke(new object[] { BuildOfflineUserGuidString() });
+                                if (guidObj != null)
+                                {
+                                    value = ctor.Invoke(new object[] { guidObj });
+                                    break;
+                                }
+                            }
                         }
+                        catch { }
                     }
                 }
                 prop.SetValue(reactive, value);
@@ -958,7 +981,7 @@ internal static class Application_Quit_Patch
     private static bool Prefix()
     {
         if (!Offline.ShouldBlockQuit(out var reason)) return true;
-        Core.Log.Warning($"[SteamBypass] Application.Quit() 차단 ({reason}) — 오프라인 실행 유지. 다시 종료하려면 잠시 뒤 메뉴에서 종료하세요.");
+        Offline.WarnThrottled("Application.Quit", $"[SteamBypass] Application.Quit() 차단 ({reason}) — 오프라인 실행 유지. 다시 종료하려면 잠시 뒤 메뉴에서 종료하세요.");
         return false;
     }
 }
@@ -974,7 +997,7 @@ internal static class Application_QuitExitCode_Patch
     private static bool Prefix(int exitCode)
     {
         if (!Offline.ShouldBlockQuit(out var reason)) return true;
-        Core.Log.Warning($"[SteamBypass] Application.Quit({exitCode}) 차단 ({reason}) — 오프라인 실행 유지. 다시 종료하려면 잠시 뒤 메뉴에서 종료하세요.");
+        Offline.WarnThrottled("Application.QuitExitCode", $"[SteamBypass] Application.Quit({exitCode}) 차단 ({reason}) — 오프라인 실행 유지. 다시 종료하려면 잠시 뒤 메뉴에서 종료하세요.");
         return false;
     }
 }

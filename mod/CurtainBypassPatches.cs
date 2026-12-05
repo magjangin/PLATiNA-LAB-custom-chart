@@ -1,8 +1,6 @@
 using HarmonyLib;
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppPlatinaLab.Main.Catalog.Scheme.Song;
 using Il2CppPlatinaLab.Main.Director;
-using Il2CppPlatinaLab.Main.InGame.Score.Schema;
 using Il2CppPlatinaLab.Main.Result;
 using Il2CppPlatinaLab.Main.SceneLoader.Curtain;
 using Il2CppPlatinaLab.Main.Select.DetailViewer;
@@ -228,12 +226,12 @@ internal static class DetailViewerManager_SetSong_Patch
 {
     private const string Hook = "DetailViewerManager.SetSong";
 
-    private static void Postfix(SongInfo songInfo)
+    private static void Postfix()
     {
         if (!Offline.Enabled || HookGuard.IsDisabled(Hook)) return;
         try
         {
-            HandleSetSong(songInfo);
+            HandleSetSong();
         }
         catch (Exception e)
         {
@@ -242,7 +240,7 @@ internal static class DetailViewerManager_SetSong_Patch
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("DetailViewerManager.SetSong")]
-    private static void HandleSetSong(SongInfo songInfo)
+    private static void HandleSetSong()
     {
         CurtainBypassManager.DismissAllCurtains(throttled: true);
     }
@@ -253,7 +251,7 @@ internal static class SectionController_Initialize_Patch
 {
     private const string Hook = "SectionController.Initialize";
 
-    private static bool Prefix(PatternInfo patternInfo, Il2CppReferenceArray<SectionRecord> sectionRecords)
+    private static bool Prefix(PatternInfo patternInfo)
     {
         if (HookGuard.IsDisabled(Hook)) return true;
         try

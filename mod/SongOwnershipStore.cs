@@ -40,6 +40,9 @@ internal sealed class SongOwnershipStore
     {
         if (string.IsNullOrEmpty(songId) || (uint)kind >= KindCount) return false;
         int known = 1 << (kind * 2), val = 1 << (kind * 2 + 1);
+        // 온라인 선곡 스크롤 중 이미 기록된 곡은 락 없이 바로 건너뛴다
+        if (_bits.TryGetValue(songId, out int cur) && (((cur | known) & ~val) | (value ? val : 0)) == cur)
+            return false;
         lock (_lock)
         {
             _bits.TryGetValue(songId, out int old);

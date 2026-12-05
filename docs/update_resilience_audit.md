@@ -925,6 +925,21 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): `docs/handover/next-steps.md`의 44차 항목.
 
+## 45차 (2026-12-05): 어셈블리 바인딩 격리·SendGameEnd 유출 차단 · BMS 분기/Ogg LOH/온라인 락 프리 · 하네스/문서 완결 → v1.5.16
+
+대상: 전수 코드·하네스·빌드 스크립트 감사(`HookGuard`, `OfflineSession`, `UpdateResilience`, `CustomMedia`, `CustomSongs`, `CustomSongPatches`, `BmsConverter`, `MediaDuration`, `TextSanitizer`, `ModConfig`, `OfflineMode`, `SongOwnershipStore`, `PlayOverlay`, `PlayAssist`, `CurtainBypassPatches`, `SteamBypassPatches`, `AddressableKeyRedirect`, `JsonMapFile`, `Program.cs`, `ReflectCheck.cs`, `OfflineCheck.cs`, `PureLogicTests.cs`, `release.ps1`).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[TextSanitizer]` 19건, `[PureLogic]` 실패 0, `[Guarded]` 101·`[HarmonyPatch]` 72·`[PatchArgs]` 79·`[Required]` 11+8·`[Layout]` 409·`[Body]` 611(훅 본문 85)·`[Diag]` 5·`[NativeField]` 2·`[BmsFind]` 8·`[Reflect]` 52·`[GuardKey]` IsDisabled 109 / Fail 100 / Guarded 94 / 보고 전용 0·`[Mark]` 4·`[ModHelpers]` 실패 0·`[Fingerprint]` 실패 0·`[SafePatch]` 실패 0·`[Offline]` 44). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C45-1 | `HookGuard`·`OfflineSession`·`UpdateResilience`·`CurtainBypassPatches`·`SteamBypassPatches` (업데이트 내성) | `IsBindingFailure`가 `FileLoadException`/`InvalidProgramException`/어셈블리 `FileNotFoundException`과 래핑 예외를 놓침; `SendGameEnd`에서 `IsCustom` 첫 런타임 실패 직후 `LastStarted` 재확인 부재 및 `BuildLocalRecord`의 `response.PlayResult` 직접 결합; `FindPropertyUncached`가 `AmbiguousMatchException` 시 베이스 탐색을 중단; 미사용 패치 인자(`SetSong`·`SectionController.Initialize`) 및 `SetReactiveValue` 인덱서/생성자 예외 미보호 | 바인딩 실패 예외 확장·`Precheck` `FileNotFoundException` 격리, `SendGameEnd` 호출 직후 재확인 및 `PlayResult` 설정 `CreateEndGameResponse` 격리, `FindDeclaredProperty` 도입 및 선행 `_` 백킹 후보 추가, 미사용 패치 인자 제거 및 `SetReactiveValue` 보호 |
+| C45-2 | `BmsConverter`·`TextSanitizer`·`CustomSongs`·`CustomSongPatches`·`CustomMedia` (파싱/미디어 안정성) | 건너뛴 `#IF` 내부 `#RANDOM`·`#ENDRANDOM`이 바깥 분기 스택 오염; `\u200B` 정규화 순서로 `"don\u200B'\u200Bt"` 미교정; `PrepareChart` 빈 `custom`/손상 `baseChart` 결합; `CreateInstance` null 미확인; `GetCover` `File.ReadAllBytes` 미보호·실패 커버 매 호출 stat | `randomDepth` 스택 추적·자동 정리, `\u200B` 선행 정규화, `PrepareChart` 빈 입력/파싱 격리, `ds is null` 가드, `GetCover` I/O `try/catch` 및 실패 1초 stat 스로틀 |
+| C45-3 | `MediaDuration`·`SongOwnershipStore`·`OfflineMode`·`PlayOverlay`·`PlayAssist`·`ModConfig`·`SteamBypassPatches` (병목/동시성) | `ReadOgg` 매 호출 128KB LOH 할당; 온라인 선곡 스크롤 중 `SongOwnershipStore.Record` 매번 `lock`; `SteamId64` 매 호출 파싱; `PlayOverlay.FindFont` 쿨다운 중 `TryGetDefaultFont`/`Time.time` IL2CPP 호출; `s_warned`·`PlayAssist.s_overriding` 비스레드 안전; `Application.Quit` 로그 스팸 가능 | `ArrayPool<byte>.Shared` 적용, 락 프리 빠른 경로 추가, `Init()` 1회 `SteamId64` 파싱, `Environment.TickCount64` 쿨다운 단락, `ConcurrentDictionary`·`Interlocked.Exchange` 통일, `WarnThrottled` 적용 |
+| C45-4 | `tools/interop-harness` (`Program`, `ReflectCheck`, `OfflineCheck`, `PureLogicTests`) | `[PatchArgs]` 반환 타입/`__state` 타입 미검사; `[Diag]` 핸들러 미검사; `[NativeField]` 모드 전체 개수 미대조; `[GuardKey]` 보고 전용 0종 미강제; `HookGuard`/`UpdateResilience` 단위 테스트 부재 | 반환/`__state`/`[Diag]`/`[NativeField]` 검사 보강, `[GuardKey]` 보고 전용 0종 실패 강제, `[ModHelpers]` 단위 검증 및 45차 회귀 테스트 추가 |
+| C45-5 | `tools/release.ps1`·`.gitignore`·문서 일체 | 검증 실행 시 빈 `dist/` 생성; `.gitignore` LF 혼재; 45차 감사·하네스 수치 동기화 필요 | `dist/` 생성을 `-Publish` 뒤로 이동, CRLF 통일, 전 문서 v1.5.16 동기화 |
+
+확인 항목 (인게임): `docs/handover/next-steps.md`의 45차 항목.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

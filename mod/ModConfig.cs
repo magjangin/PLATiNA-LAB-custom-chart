@@ -46,11 +46,11 @@ internal static class ModConfig
 
     private static (long Ticks, long Length) s_lastStamp = (long.MinValue, -1);
 
-    private static readonly HashSet<string> s_warned = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> s_warned = new(StringComparer.OrdinalIgnoreCase);
 
     private static void WarnOnce(string key, string msg)
     {
-        if (s_warned.Count < 256 && s_warned.Add(key)) Core.Log.Warning($"[Config] {msg}");
+        if (!s_warned.ContainsKey(key) && s_warned.Count < 256 && s_warned.TryAdd(key, 0)) Core.Log.Warning($"[Config] {msg}");
     }
 
     private const string DefaultText = @"# PLATiNA LAB 모드 설정 파일 (SaveCustomKey/config.txt)
@@ -97,7 +97,7 @@ JudgmentBarSide=Center
 EnableKeyViewer=1
 
 # 키를 눌렀을 때 색 (일반 노트 키)
-# 형식: #RRGGBB, #RRGGBBAA, R,G,B,A, 색 이름 (시안, 마젠타, 노랑, 빨강, 파랑, 초록, 흰색, 검정, 주황, 보라, 분홍, 하늘, 민트 / 红, 蓝, 绿, 黄, 白, 黑, 橙, 紫, 粉 등)
+# 형식: #RGB, #RGBA, #RRGGBB, #RRGGBBAA, R,G,B,A, 색 이름 (시안, 마젠타, 노랑, 빨강, 파랑, 초록, 흰색, 검정, 주황, 보라, 분홍, 하늘, 민트 / 红, 蓝, 绿, 黄, 白, 黑, 橙, 紫, 粉 등)
 KeyViewerPressedColor=#26BFD9D9
 
 # 누르지 않았을 때 색
@@ -149,8 +149,8 @@ DiagnosticLogs=0
             ResetToDefaults();
             foreach (var raw in lines)
             {
-                var line = raw.Trim().TrimStart('﻿');
-                if (line.Length == 0 || line.StartsWith("#") || line.StartsWith("//")) continue;
+                var line = raw.Trim().TrimStart('\uFEFF').Trim();
+                if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal) || line.StartsWith("//", StringComparison.Ordinal)) continue;
                 int eq = line.IndexOf('=');
                 if (eq <= 0) continue;
                 Apply(line[..eq].Trim(), line[(eq + 1)..].Trim());
@@ -305,7 +305,7 @@ DiagnosticLogs=0
             case "하늘" or "sky" or "skyblue" or "天蓝" or "天蓝色": return new Color(0.53f, 0.81f, 0.98f);
             case "민트" or "mint" or "薄荷" or "薄荷绿": return new Color(0.6f, 1f, 0.8f);
         }
-        if (v.StartsWith("#") && uint.TryParse(v[1..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex))
+        if (v.StartsWith('#') && uint.TryParse(v[1..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex))
         {
             if (v.Length == 4)
                 return new Color(((hex >> 8) & 0xF) / 15f, ((hex >> 4) & 0xF) / 15f, (hex & 0xF) / 15f, 1f);
@@ -320,7 +320,7 @@ DiagnosticLogs=0
         var parts = v.Split(',');
         if (parts.Length is 3 or 4)
         {
-            var f = new float[4] { 0, 0, 0, 1 };
+            Span<float> f = stackalloc float[4] { 0, 0, 0, 1 };
             bool ok = true;
             for (int i = 0; i < parts.Length; i++)
                 if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f[i]) || float.IsNaN(f[i]) || float.IsInfinity(f[i])) { ok = false; break; }

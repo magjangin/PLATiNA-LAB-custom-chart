@@ -133,12 +133,13 @@ internal static class AddressableKeyRedirect
             var ptr = key.Pointer;
             if (ptr == IntPtr.Zero) return;
             var classPtr = IL2CPP.il2cpp_object_get_class(ptr);
-            if (classPtr == IntPtr.Zero || classPtr != Il2CppClassPointerStore<string>.NativeClassPtr) return;
+            var strClass = Il2CppClassPointerStore<string>.NativeClassPtr;
+            if (classPtr == IntPtr.Zero || strClass == IntPtr.Zero || classPtr != strClass) return;
             string s = null;
             bool confirmedHasPrefix = false;
             if (s_useNativeScan)
             {
-                if (s_selfChecks < SelfCheckCount)
+                if (Volatile.Read(ref s_selfChecks) < SelfCheckCount)
                 {
                     // 처음 몇 건은 네이티브 검사와 관리 문자열 검사를 둘 다 해서 결과를 맞춰 본다.
                     // 다르면(인터롭/IL2CPP 문자열 배치 변경 등) 이후로는 관리 문자열 경로만 쓴다.
