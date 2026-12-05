@@ -159,15 +159,34 @@ internal static class UpdateResilience
     {
         for (var cur = key.Type; cur != null && cur != typeof(object); cur = cur.BaseType)
         {
-            try
-            {
-                var prop = cur.GetProperty(key.Name, DeclaredInstanceFlags);
-                if (prop != null && prop.GetIndexParameters().Length == 0) return prop;
-            }
-            catch (AmbiguousMatchException) { return null; } // 인덱서 등 같은 이름이 여럿이면 필드로 넘어간다
+            var prop = FindDeclaredProperty(cur, key.Name, requireWrite: null);
+            if (prop != null) return prop;
         }
         return null;
     }
+
+    private static PropertyInfo FindDeclaredProperty(Type type, string name, bool? requireWrite)
+    {
+        try
+        {
+            var prop = type.GetProperty(name, DeclaredInstanceFlags);
+            if (prop != null && prop.GetIndexParameters().Length == 0 && MatchesAccess(prop, requireWrite))
+                return prop;
+        }
+        catch (AmbiguousMatchException)
+        {
+            // 같은 이름의 인덱서 오버로드가 여럿 있을 때 비인덱서 프로퍼티를 놓치지 않도록 직접 순회한다
+            foreach (var p in type.GetProperties(DeclaredInstanceFlags))
+            {
+                if (p.Name == name && p.GetIndexParameters().Length == 0 && MatchesAccess(p, requireWrite))
+                    return p;
+            }
+        }
+        return null;
+    }
+
+    private static bool MatchesAccess(PropertyInfo prop, bool? requireWrite) =>
+        requireWrite == null || (requireWrite.Value ? prop.CanWrite : prop.CanRead);
 
     /// <summary>
     /// 백킹 멤버 이름 후보를 상속 계층까지 필드 → 프로퍼티 순으로 찾는다. 프로퍼티는 쓰기/읽기 가능한 것만 돌려준다.
@@ -179,25 +198,40 @@ internal static class UpdateResilience
     private static MemberInfo FindBackingUncached((Type Type, string Name, bool Write) key)
     {
         var name = key.Name;
-        var candidates = new[]
+        var candidates = new List<string>(10);
+        void Add(string c) { if (!candidates.Contains(c)) candidates.Add(c); }
+        Add($"_{name}_k__BackingField");
+        Add($"<{name}>k__BackingField");
+        Add($"_{char.ToLowerInvariant(name[0])}{name[1..]}");
+        Add($"_{name}");
+        Add($"m_{name}");
+        if (name[0] != '_')
+            Add($"m_{char.ToLowerInvariant(name[0])}{name[1..]}");
+        Add(name);
+        if (name[0] == '_' && name.Length > 1)
         {
-            $"_{name}_k__BackingField",
-            $"<{name}>k__BackingField",
-            $"_{char.ToLowerInvariant(name[0])}{name[1..]}",
-            $"_{name}",
-            $"m_{name}",
-            name,
-        };
+            var trimmed = name.TrimStart('_');
+            if (trimmed.Length > 0)
+            {
+                var pascal = $"{char.ToUpperInvariant(trimmed[0])}{trimmed[1..]}";
+                Add($"_{trimmed}_k__BackingField");
+                Add($"<{trimmed}>k__BackingField");
+                Add($"_{pascal}_k__BackingField");
+                Add($"<{pascal}>k__BackingField");
+                Add($"m_{trimmed}");
+                Add($"m_{pascal}");
+                Add(trimmed);
+                Add(pascal);
+            }
+        }
         for (var cur = key.Type; cur != null && cur != typeof(object); cur = cur.BaseType)
         {
             foreach (var candidate in candidates)
             {
                 var field = cur.GetField(candidate, DeclaredInstanceFlags);
                 if (field != null && !(key.Write && field.IsInitOnly)) return field;
-                PropertyInfo prop;
-                try { prop = cur.GetProperty(candidate, DeclaredInstanceFlags); }
-                catch (AmbiguousMatchException) { continue; }
-                if (prop != null && prop.GetIndexParameters().Length == 0 && (key.Write ? prop.CanWrite : prop.CanRead)) return prop;
+                var prop = FindDeclaredProperty(cur, candidate, key.Write);
+                if (prop != null) return prop;
             }
         }
         return null;

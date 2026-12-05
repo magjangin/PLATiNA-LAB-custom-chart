@@ -57,6 +57,9 @@ static class P
             ("   ", ""),
             (null, ""),
             ("Don‘t Stop", "Don't Stop"),
+            ("don\u200B'\u200Bt", "don't"),
+            ("you'\u200Bre", "you're"),
+            ("\u200B   \u200B", ""),
         };
         int failed = 0;
         foreach (var (input, expected) in cases)
@@ -382,11 +385,12 @@ static class P
         int layoutFailed = VerifyFieldLayout(modAsm);
         int bodyFailed = VerifyMethodBodies(modAsm);
         int diagFailed = VerifyDiagnosticTargets(modAsm, interopAsms);
-        int nativeFailed = VerifyNativeFields(interopAsms);
+        int nativeFailed = VerifyNativeFields(modAsm, interopAsms);
         int bmsFailed = VerifyBmsFindFor(modAsm);
         int reflectFailed = ReflectCheck.Run(modAsm, Interop);
         int guardKeyFailed = ReflectCheck.RunGuardKeys(modAsm);
         int markFailed = ReflectCheck.RunMarkKeys(modAsm);
+        int helperFailed = VerifyModHelpers(modAsm);
         int fingerprintFailed = VerifyFingerprint(modAsm);
         // [SafePatch] MelonLoader 자동 PatchAll은 한 패치 클래스가 실패하면 뒤 클래스를 모두 건너뛴다 → 반드시 꺼져 있어야 한다 (17차)
         int safePatchFailed = 0;
@@ -404,10 +408,10 @@ static class P
         int offlineFailed = OfflineCheck.Run(modAsm);
         return offlineFailed == 0 && safePatchFailed == 0 && guardedCount > 0 && patchCount > 0 && guardedFailed == 0 && patchFailed == 0 && patchArgFailed == 0 && requiredFailed == 0
             && layoutFailed == 0 && bodyFailed == 0 && diagFailed == 0 && nativeFailed == 0 && bmsFailed == 0 && reflectFailed == 0 && guardKeyFailed == 0
-            && markFailed == 0 && fingerprintFailed == 0;
+            && markFailed == 0 && helperFailed == 0 && fingerprintFailed == 0;
     }
 
-    /// <summary>[Diag] DiagnosticPatches.s_targets의 문자열 타깃 5종이 실제 인터롭에 존재하는지 검증.</summary>
+    /// <summary>[Diag] DiagnosticPatches.s_targets의 문자열 타깃 5종과 Prefix/Postfix 핸들러 바인딩을 검증.</summary>
     static int VerifyDiagnosticTargets(Assembly modAsm, List<Assembly> interopAsms)
     {
         var diagType = modAsm.GetType("PLATiNALAB.Mod.DiagnosticPatches");
@@ -418,12 +422,15 @@ static class P
             return 1;
         }
         const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
-        int failed = 0;
+        const BindingFlags declaredStatic = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        int failed = 0, dummyChecked = 0;
         foreach (var item in targets)
         {
             var t = item.GetType();
             var typeName = t.GetField("Item1")?.GetValue(item) as string;
             var methodName = t.GetField("Item2")?.GetValue(item) as string;
+            var prefixName = t.GetField("Item3")?.GetValue(item) as string;
+            var postfixName = t.GetField("Item4")?.GetValue(item) as string;
             var resolved = interopAsms.Select(a => a.GetType(typeName, throwOnError: false)).FirstOrDefault(x => x != null);
             if (resolved == null)
             {
@@ -436,14 +443,27 @@ static class P
             {
                 failed++;
                 Console.WriteLine($"   [FAIL Diag] {typeName}.{methodName}: 일치 메서드 {matches.Length}개");
+                continue;
+            }
+            foreach (var (kind, hookName) in new[] { ("Prefix", prefixName), ("Postfix", postfixName) })
+            {
+                if (hookName == null) continue;
+                var pm = diagType.GetMethod(hookName, declaredStatic);
+                if (pm == null)
+                {
+                    failed++;
+                    Console.WriteLine($"   [FAIL Diag] DiagnosticPatches.{hookName} ({kind}) 메서드를 찾지 못함");
+                    continue;
+                }
+                failed += VerifySinglePatchMethod(diagType, pm, matches[0], ref dummyChecked, expectedStateType: null);
             }
         }
         Console.WriteLine($"[Diag] 선택 진단 패치 타깃 검증: {targets.Length}개 중 실패 {failed}개");
         return failed;
     }
 
-    /// <summary>[NativeField] NativeField가 오프셋 직접 읽기에 쓰는 백킹 필드가 인터롭에 존재하는지 검증.</summary>
-    static int VerifyNativeFields(List<Assembly> interopAsms)
+    /// <summary>[NativeField] NativeField가 오프셋 직접 읽기에 쓰는 백킹 필드가 인터롭에 존재하고 모드 전체 NativeField 개수와 일치하는지 검증.</summary>
+    static int VerifyNativeFields(Assembly modAsm, List<Assembly> interopAsms)
     {
         var expected = new (string typeName, string backingField)[]
         {
@@ -451,6 +471,7 @@ static class P
             ("Il2CppPlatinaLab.Main.Catalog.Scheme.Song.PatternInfo", "_PatternIndex_k__BackingField"),
         };
         const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        const BindingFlags declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
         int failed = 0;
         foreach (var (typeName, backingField) in expected)
         {
@@ -469,7 +490,95 @@ static class P
                 Console.WriteLine($"   [FAIL NativeField] {typeName}에 {backingField} 백킹 필드 없음");
             }
         }
+        int actualCount = 0;
+        foreach (var t in InteropNames.SafeGetTypes(modAsm))
+            foreach (var f in t.GetFields(declared))
+                if (f.FieldType.FullName == "PLATiNALAB.Mod.NativeField") actualCount++;
+        if (actualCount != expected.Length)
+        {
+            failed++;
+            Console.WriteLine($"   [FAIL NativeField] 모드 내 NativeField 필드 {actualCount}개 ≠ 하네스 검증 목록 {expected.Length}개");
+        }
         Console.WriteLine($"[NativeField] 네이티브 직접 읽기 백킹 필드 검증: {expected.Length}개 중 실패 {failed}개");
+        return failed;
+    }
+
+    /// <summary>[ModHelpers] HookGuard.IsBindingFailure·UpdateResilience 핵심 분기 단위 검증.</summary>
+    static int VerifyModHelpers(Assembly modAsm)
+    {
+        int failed = 0;
+        var hg = modAsm.GetType("PLATiNALAB.Mod.HookGuard");
+        var isBind = hg?.GetMethod("IsBindingFailure", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        if (isBind == null)
+        {
+            Console.WriteLine("   [FAIL ModHelpers] HookGuard.IsBindingFailure 없음");
+            return 1;
+        }
+        var bindingCases = new (string label, Exception ex, bool expected)[]
+        {
+            ("MissingMethod", new MissingMethodException("m"), true),
+            ("MissingField", new MissingFieldException("f"), true),
+            ("TypeLoad", new TypeLoadException("t"), true),
+            ("EntryPointNotFound", new EntryPointNotFoundException("ep"), true),
+            ("BadImageFormat", new BadImageFormatException("bad"), true),
+            ("FileLoad", new FileLoadException("fl"), true),
+            ("InvalidProgram", new InvalidProgramException("ip"), true),
+            ("AssemblyFileNotFound", new FileNotFoundException("missing", "Il2CppR3, Version=0.0.0.0, Culture=neutral"), true),
+            ("WrappedTIE", new TargetInvocationException(new MissingMethodException("inner")), true),
+            ("WrappedTypeInit", new TypeInitializationException("Foo", new FileNotFoundException("missing", "Il2CppR3, Version=0.0.0.0, Culture=neutral")), true),
+            ("DiskFileNotFound", new FileNotFoundException("missing", @"C:\hwa\cover.png"), false),
+            ("IOException", new IOException("io"), false),
+            ("NullRef", new NullReferenceException("nre"), false),
+        };
+        foreach (var (label, ex, expected) in bindingCases)
+        {
+            bool actual = (bool)isBind.Invoke(null, new object[] { ex })!;
+            if (actual == expected) continue;
+            failed++;
+            Console.WriteLine($"   [FAIL ModHelpers] IsBindingFailure({label})={actual} (기대 {expected})");
+        }
+
+        var ur = modAsm.GetType("PLATiNALAB.Mod.UpdateResilience");
+        var safeGet = ur?.GetMethod("SafeGetFieldOrProperty", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        var safeSet = ur?.GetMethod("SafeSetFieldOrProperty", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        var canResolve = ur?.GetMethod("CanResolve", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        if (safeGet == null || safeSet == null || canResolve == null)
+        {
+            Console.WriteLine("   [FAIL ModHelpers] UpdateResilience 메서드 없음");
+            return failed + 1;
+        }
+
+        var obj = new HarnessDerivedIndexer();
+        var gotTag = (string)safeGet.MakeGenericMethod(typeof(string)).Invoke(null, new object[] { obj, "Tag", null });
+        if (gotTag != "init")
+        {
+            failed++;
+            Console.WriteLine($"   [FAIL ModHelpers] 인덱서 뒤 베이스 Tag 읽기='{gotTag}' (기대 'init')");
+        }
+        bool setTagOk = (bool)safeSet.Invoke(null, new object[] { obj, "Tag", "updated" })!;
+        if (!setTagOk || obj.Tag != "updated")
+        {
+            failed++;
+            Console.WriteLine($"   [FAIL ModHelpers] 인덱서 뒤 베이스 Tag 쓰기={setTagOk}, Tag='{obj.Tag}'");
+        }
+        bool setEnumOk = (bool)safeSet.Invoke(null, new object[] { obj, "Mode", 2.0 })!;
+        if (!setEnumOk || obj.Mode != HarnessMode.Two)
+        {
+            failed++;
+            Console.WriteLine($"   [FAIL ModHelpers] double→enum 변환={setEnumOk}, Mode={obj.Mode}");
+        }
+
+        var backing = new HarnessBackingTarget();
+        bool canUnderscore = (bool)canResolve.Invoke(null, new object[] { typeof(HarnessBackingTarget), "_secret", true })!;
+        bool setSecretOk = (bool)safeSet.Invoke(null, new object[] { backing, "_secret", "ok" })!;
+        var gotSecret = (string)safeGet.MakeGenericMethod(typeof(string)).Invoke(null, new object[] { backing, "_secret", null });
+        if (!canUnderscore || !setSecretOk || gotSecret != "ok")
+        {
+            failed++;
+            Console.WriteLine($"   [FAIL ModHelpers] 선행 '_' 백킹 해석 can={canUnderscore} set={setSecretOk} got='{gotSecret}'");
+        }
+
+        Console.WriteLine($"[ModHelpers] HookGuard·UpdateResilience 단위 검증: 실패 {failed}개");
         return failed;
     }
 
@@ -795,82 +904,139 @@ static class P
     {
         const BindingFlags declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
         var patchMethods = patchClass.GetMethods(declared).Where(m => m.Name is "Prefix" or "Postfix" or "Finalizer").ToArray();
-        var targetParams = target.GetParameters();
-        var targetByName = targetParams.ToDictionary(p => p.Name, p => p, StringComparer.Ordinal);
-        bool prefixHasState = patchMethods.Any(m => m.Name == "Prefix" && m.GetParameters().Any(p => p.Name == "__state"));
+        var prefix = patchMethods.FirstOrDefault(m => m.Name == "Prefix");
+        var prefixStateParam = prefix?.GetParameters().FirstOrDefault(p => p.Name == "__state");
+        var prefixStateType = prefixStateParam == null ? null
+            : (prefixStateParam.ParameterType.IsByRef ? prefixStateParam.ParameterType.GetElementType() : prefixStateParam.ParameterType);
         int failed = 0;
 
         foreach (var pm in patchMethods)
+            failed += VerifySinglePatchMethod(patchClass, pm, target, ref checkedMethods, prefixStateType);
+        return failed;
+    }
+
+    static int VerifySinglePatchMethod(Type patchClass, MethodInfo pm, MethodInfo target, ref int checkedMethods, Type expectedStateType)
+    {
+        var targetParams = target.GetParameters();
+        var targetByName = targetParams.ToDictionary(p => p.Name, p => p, StringComparer.Ordinal);
+        int failed = 0;
+        checkedMethods++;
+
+        if (pm.Name == "Prefix" && pm.ReturnType != typeof(void) && pm.ReturnType != typeof(bool))
         {
-            checkedMethods++;
-            foreach (var p in pm.GetParameters())
+            failed++;
+            Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: Prefix 반환 타입이 void/bool이 아님 ({pm.ReturnType.Name})");
+        }
+        else if (pm.Name == "Finalizer" && pm.ReturnType != typeof(void) && pm.ReturnType != typeof(Exception))
+        {
+            failed++;
+            Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: Finalizer 반환 타입이 void/Exception이 아님 ({pm.ReturnType.Name})");
+        }
+
+        foreach (var p in pm.GetParameters())
+        {
+            var pType = p.ParameterType.IsByRef ? p.ParameterType.GetElementType() : p.ParameterType;
+            if (p.Name == "__instance")
             {
-                var pType = p.ParameterType.IsByRef ? p.ParameterType.GetElementType() : p.ParameterType;
-                if (p.Name == "__instance")
+                if (target.IsStatic)
                 {
-                    if (target.IsStatic)
-                    {
-                        failed++;
-                        Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: static 대상 {target.DeclaringType?.Name}.{target.Name}에 __instance 사용");
-                    }
-                    else if (target.DeclaringType != null && !pType.IsAssignableFrom(target.DeclaringType))
-                    {
-                        failed++;
-                        Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: __instance 타입 불일치 ({pType.Name} vs {target.DeclaringType.Name})");
-                    }
-                    continue;
+                    failed++;
+                    Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: static 대상 {target.DeclaringType?.Name}.{target.Name}에 __instance 사용");
                 }
-                if (p.Name == "__result")
+                else if (target.DeclaringType != null && !pType.IsAssignableFrom(target.DeclaringType))
                 {
-                    if (target.ReturnType == typeof(void))
-                    {
-                        failed++;
-                        Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: void 대상에 __result 사용");
-                    }
-                    else if (!pType.IsAssignableFrom(target.ReturnType) && !target.ReturnType.IsAssignableFrom(pType))
-                    {
-                        failed++;
-                        Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: __result 타입 불일치 ({pType.Name} vs {target.ReturnType.Name})");
-                    }
-                    continue;
+                    failed++;
+                    Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: __instance 타입 불일치 ({pType.Name} vs {target.DeclaringType.Name})");
                 }
-                if (p.Name == "__state")
+                continue;
+            }
+            if (p.Name == "__result")
+            {
+                if (target.ReturnType == typeof(void))
                 {
-                    if (pm.Name != "Prefix" && !prefixHasState)
+                    failed++;
+                    Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: void 대상에 __result 사용");
+                }
+                else if (pm.Name == "Prefix" && !p.ParameterType.IsByRef)
+                {
+                    failed++;
+                    Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: Prefix의 __result는 ref여야 반환값을 덮어쓸 수 있음");
+                }
+                else if (!pType.IsAssignableFrom(target.ReturnType) && !target.ReturnType.IsAssignableFrom(pType))
+                {
+                    failed++;
+                    Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: __result 타입 불일치 ({pType.Name} vs {target.ReturnType.Name})");
+                }
+                continue;
+            }
+            if (p.Name == "__state")
+            {
+                if (pm.Name != "Prefix")
+                {
+                    if (expectedStateType == null)
                     {
                         failed++;
                         Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: Prefix에 __state가 없는데 {pm.Name}에서 __state 사용");
                     }
-                    continue;
-                }
-                if (p.Name is "__originalMethod" or "__exception" or "__runOriginal" or "__args") continue;
-
-                ParameterInfo tp = null;
-                if (p.Name.StartsWith("__", StringComparison.Ordinal) && int.TryParse(p.Name.AsSpan(2), out int idx))
-                {
-                    if (idx < 0 || idx >= targetParams.Length)
+                    else if (pType != expectedStateType && !pType.IsAssignableFrom(expectedStateType))
                     {
                         failed++;
-                        Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: 위치 인자 {p.Name} 범위 초과 (대상 인자 {targetParams.Length}개)");
-                        continue;
+                        Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: __state 타입 불일치 ({pType.Name} vs Prefix {expectedStateType.Name})");
                     }
-                    tp = targetParams[idx];
                 }
-                else if (!targetByName.TryGetValue(p.Name, out tp))
+                continue;
+            }
+            if (p.Name is "__originalMethod" or "__exception" or "__runOriginal" or "__args") continue;
+
+            ParameterInfo tp = null;
+            if (p.Name.StartsWith("__", StringComparison.Ordinal) && int.TryParse(p.Name.AsSpan(2), out int idx))
+            {
+                if (idx < 0 || idx >= targetParams.Length)
                 {
                     failed++;
-                    Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: 대상 {target.DeclaringType?.Name}.{target.Name}에 인자 '{p.Name}' 없음 (실제: {string.Join(", ", targetParams.Select(x => x.Name))})");
+                    Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: 위치 인자 {p.Name} 범위 초과 (대상 인자 {targetParams.Length}개)");
                     continue;
                 }
+                tp = targetParams[idx];
+            }
+            else if (!targetByName.TryGetValue(p.Name, out tp))
+            {
+                failed++;
+                Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: 대상 {target.DeclaringType?.Name}.{target.Name}에 인자 '{p.Name}' 없음 (실제: {string.Join(", ", targetParams.Select(x => x.Name))})");
+                continue;
+            }
 
-                var tType = tp.ParameterType.IsByRef ? tp.ParameterType.GetElementType() : tp.ParameterType;
-                if (!pType.IsAssignableFrom(tType) && !tType.IsAssignableFrom(pType))
-                {
-                    failed++;
-                    Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: 인자 '{p.Name}' 타입 불일치 ({pType.Name} vs {tType.Name})");
-                }
+            var tType = tp.ParameterType.IsByRef ? tp.ParameterType.GetElementType() : tp.ParameterType;
+            if (!pType.IsAssignableFrom(tType) && !tType.IsAssignableFrom(pType))
+            {
+                failed++;
+                Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: 인자 '{p.Name}' 타입 불일치 ({pType.Name} vs {tType.Name})");
             }
         }
         return failed;
     }
+}
+
+internal enum HarnessMode { Zero = 0, One = 1, Two = 2 }
+
+internal class HarnessBaseTag
+{
+    public string Tag { get; set; } = "init";
+    public HarnessMode Mode { get; set; } = HarnessMode.Zero;
+}
+
+internal sealed class HarnessDerivedIndexer : HarnessBaseTag
+{
+    [IndexerName("Tag")]
+    public string this[int index] => $"i:{index}";
+
+    [IndexerName("Tag")]
+    public string this[string key] => $"s:{key}";
+}
+
+internal sealed class HarnessBackingTarget
+{
+#pragma warning disable CS0649, CS0169
+    private string _Secret_k__BackingField;
+#pragma warning restore CS0649, CS0169
 }

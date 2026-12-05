@@ -457,6 +457,119 @@ internal static class PureLogicTests
             Console.WriteLine($"   [FAIL BmsUlpMerge] count={ulpNotes.Count}");
             failed++;
         }
+
+        // 45차: 건너뛴 #IF 내 #RANDOM(ENDRANDOM 유무)·활성 #IF 내 미종료 #SETRANDOM·UTF-8 BOM+선행공백·Infinity 초기 BPM 방어
+        var skippedRndPath = Path.Combine(tmp, "skipped_random.bms");
+        File.WriteAllText(skippedRndPath, string.Join('\n',
+            "#BPM 120",
+            "#WAV01 ShortNote.wav",
+            "#SETRANDOM 2",
+            "#IF 1",
+            "#RANDOM 2",
+            "#00111:0100",
+            "#ENDIF",
+            "#IF 2",
+            "#00112:0100",
+            "#ENDIF",
+            "#ENDRANDOM"));
+        var skippedRndChart = BmsConverter.Parse(skippedRndPath);
+        if (skippedRndChart.Objects.Count != 1 || skippedRndChart.Objects[0].Channel != "12")
+        {
+            Console.WriteLine($"   [FAIL BmsSkippedRandomNoEnd] count={skippedRndChart.Objects.Count} channels={string.Join(",", skippedRndChart.Objects.Select(o => o.Channel))}");
+            failed++;
+        }
+
+        var skippedEndRndPath = Path.Combine(tmp, "skipped_endrandom.bms");
+        File.WriteAllText(skippedEndRndPath, string.Join('\n',
+            "#BPM 120",
+            "#WAV01 ShortNote.wav",
+            "#SETRANDOM 2",
+            "#IF 1",
+            "#RANDOM 2",
+            "#ENDRANDOM",
+            "#ENDIF",
+            "#IF 2",
+            "#00113:0100",
+            "#ENDIF",
+            "#ENDRANDOM"));
+        var skippedEndRndChart = BmsConverter.Parse(skippedEndRndPath);
+        if (skippedEndRndChart.Objects.Count != 1 || skippedEndRndChart.Objects[0].Channel != "13")
+        {
+            Console.WriteLine($"   [FAIL BmsSkippedEndRandomPop] count={skippedEndRndChart.Objects.Count} channels={string.Join(",", skippedEndRndChart.Objects.Select(o => o.Channel))}");
+            failed++;
+        }
+
+        var activeUnclosedRndPath = Path.Combine(tmp, "active_unclosed_random.bms");
+        File.WriteAllText(activeUnclosedRndPath, string.Join('\n',
+            "#BPM 120",
+            "#WAV01 ShortNote.wav",
+            "#SETRANDOM 2",
+            "#IF 2",
+            "#SETRANDOM 3",
+            "#IF 3",
+            "#00114:0100",
+            "#ENDIF",
+            "#ENDIF",
+            "#IF 2",
+            "#00115:0100",
+            "#ENDIF",
+            "#ENDRANDOM"));
+        var activeUnclosedRnd = BmsConverter.Parse(activeUnclosedRndPath);
+        var activeCh = string.Join(",", activeUnclosedRnd.Objects.Select(o => o.Channel).OrderBy(c => c));
+        if (activeCh != "14,15")
+        {
+            Console.WriteLine($"   [FAIL BmsActiveUnclosedRandom] channels={activeCh} (기대 14,15)");
+            failed++;
+        }
+
+        var bomSpacePath = Path.Combine(tmp, "bom_space.bms");
+        File.WriteAllBytes(bomSpacePath, new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes("   #TITLE BOM   Song\n#BPM 120\n#WAV01 ShortNote.wav\n   #00111:0100\n")).ToArray());
+        var bomSpaceChart = BmsConverter.Parse(bomSpacePath);
+        if (bomSpaceChart.Title != "BOM Song" || bomSpaceChart.Objects.Count != 1)
+        {
+            Console.WriteLine($"   [FAIL BmsBomSpace] title='{bomSpaceChart.Title}' obj={bomSpaceChart.Objects.Count}");
+            failed++;
+        }
+
+        double infPos = BmsConverter.PositionAfterSeconds(1, 2, double.PositiveInfinity, null);
+        double nanBpmPos = BmsConverter.PositionAfterSeconds(1, 2, double.NaN, null);
+        double hugeBpmPos = BmsConverter.PositionAfterSeconds(1, 2, 120, new JsonObject { ["1"] = 1e300 });
+        if (Math.Abs(infPos - 2) > 1e-9 || Math.Abs(nanBpmPos - 2) > 1e-9 || !double.IsFinite(hugeBpmPos))
+        {
+            Console.WriteLine($"   [FAIL BmsInfInitialBpm] inf={infPos} nan={nanBpmPos} huge={hugeBpmPos}");
+            failed++;
+        }
+
+        // 비오디오 메타 채널(08/03/04/09)이 BGM 위치를 탈취하거나 유령 피치 노트를 만들지 않아야 하며, 3자리 WAV에서도 09 STOP이 파싱돼야 한다
+        var nonAudioPath = Path.Combine(tmp, "non_audio_channels.bms");
+        File.WriteAllText(nonAudioPath, string.Join('\n',
+            "#BPM 120",
+            "#WAV001 music.ogg",
+            "#WAV002 PitchNote.wav",
+            "#WAV003 ShortNote.wav",
+            "#BPM01 180",
+            "#BPM02 200",
+            "#00008:0102",
+            "#00003:02",
+            "#00004:02",
+            "#00109:01",
+            "#00201:001000",
+            "#00311:003000"));
+        var nonAudioChart = BmsConverter.Parse(nonAudioPath);
+        if (!nonAudioChart.Objects.Any(o => o.Channel == "09" && o.Value == "01"))
+        {
+            Console.WriteLine("   [FAIL BmsStop3Digit] 3자리 WAV 차트에서 2자리 09 STOP 채널 누락");
+            failed++;
+        }
+        var nonAudioPpp = BmsConverter.Convert(nonAudioChart, "music.ogg", new[] { "11" }, null);
+        var nonAudioNotes = nonAudioPpp["notes"]!.AsArray();
+        var nonAudioBgmPos = BmsConverter.ReadDouble(nonAudioPpp["bgms"]![0]!["position"], -1);
+        int ghostPitches = nonAudioNotes.Count(n => n!["key"]?.GetValue<int>() == BmsConverter.PitchKey);
+        if (Math.Abs(nonAudioBgmPos - 3) > 1e-9 || ghostPitches != 0 || nonAudioNotes.Count != 1)
+        {
+            Console.WriteLine($"   [FAIL BmsNonAudioIsolation] bgmPos={nonAudioBgmPos} (기대 3), ghostPitches={ghostPitches} (기대 0), notes={nonAudioNotes.Count} (기대 1)");
+            failed++;
+        }
         return failed;
     }
 
@@ -569,6 +682,19 @@ internal static class PureLogicTests
         if (fakeSec == null || Math.Abs(fakeSec.Value - 2.0) > 0.001)
         {
             Console.WriteLine($"   [FAIL MediaDuration.Ogg] 가짜 OggS 꼬리: {fakeSec} (기대 2.0)");
+            failed++;
+        }
+
+        // 1-c) 같은 일련번호여도 header_type 예약 비트(상위 5비트)가 세워진 가짜 OggS는 무시해야 한다
+        var oggBadFlagsPath = Path.Combine(tmp, "test_bad_flags_tail.ogg");
+        var oggBadFlags = (byte[])oggFake.Clone();
+        oggBadFlags[128 + 5] = 0x80; // header_type 예약 비트 설정
+        BinaryPrimitives.WriteUInt32LittleEndian(oggBadFlags.AsSpan(142, 4), 0); // 일련번호 일치
+        File.WriteAllBytes(oggBadFlagsPath, oggBadFlags);
+        var badFlagsSec = MediaDuration.Ogg(oggBadFlagsPath);
+        if (badFlagsSec == null || Math.Abs(badFlagsSec.Value - 2.0) > 0.001)
+        {
+            Console.WriteLine($"   [FAIL MediaDuration.Ogg] 예약 비트 설정 가짜 OggS 꼬리: {badFlagsSec} (기대 2.0)");
             failed++;
         }
 
@@ -809,6 +935,11 @@ internal static class PureLogicTests
         if (round.Count != 2 || round.Resolve("s1", SongOwnershipStore.Available, out _) || !round.Resolve("s2", SongOwnershipStore.Available, out _))
             Fail($"왕복 실패: count={round.Count}");
         if (store.Record(null, 0, true) || store.Record("s", 7, true)) Fail("null ID·잘못된 판정 번호가 기록됨");
+        // 45차: 반복 동일 기록 락 프리 빠른 경로 및 값 전환 회귀
+        for (int r = 0; r < 5; r++)
+            if (store.Record("s1", SongOwnershipStore.Available, false)) Fail("반복 동일 기록이 변경으로 보고됨");
+        if (!store.Record("s1", SongOwnershipStore.Available, true) || !store.Resolve("s1", SongOwnershipStore.Available, out _))
+            Fail("락 프리 빠른 경로 이후 값 전환 실패");
         return failed;
     }
 }

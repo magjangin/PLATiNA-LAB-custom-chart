@@ -21,7 +21,8 @@ namespace PLATiNALAB.Mod;
 /// </summary>
 internal static class PlayAssist
 {
-    private static volatile bool s_overriding;
+    private static int s_overriding;
+    private static bool IsOverriding => Volatile.Read(ref s_overriding) != 0;
     // Extra 값은 int로 저장한다. 게임 enum을 정적 필드로 두면 그 타입이 바뀌거나 사라질 때 PlayAssist 클래스가 로드되지 않아
     // (TypeLoadException, 순수 .NET 6 실측) AllPerfectActive를 읽는 판정 훅이 모든 곡에서 예외를 낸다. 변환은 [Guarded] 메서드 안에서만 한다.
     private static int s_savedExtra;
@@ -93,11 +94,11 @@ internal static class PlayAssist
         }
 
         var currentExtra = extra.Extra;
-        int savedBefore = s_overriding ? s_savedExtra : (int)currentExtra;
+        int savedBefore = IsOverriding ? s_savedExtra : (int)currentExtra;
         s_autoPlayValue = (int)autoPlay;
         extra.SetExtra(autoPlay);
         s_savedExtra = savedBefore;
-        s_overriding = true;
+        Volatile.Write(ref s_overriding, 1);
         savedName = ((InGameSettingType.Extra)s_savedExtra).ToString();
         return true;
     }
@@ -119,8 +120,7 @@ internal static class PlayAssist
 
     public static void RestoreAutoPlay()
     {
-        if (!s_overriding) return;
-        s_overriding = false;
+        if (Interlocked.Exchange(ref s_overriding, 0) == 0) return;
         if (HookGuard.IsDisabled(AutoPlayHook)) return;
         try
         {
@@ -171,7 +171,7 @@ internal static class PlayAssist
 
         private static void Set(InGameSettingManager manager, int value)
         {
-            if (!s_overriding || manager is null || HookGuard.IsDisabled(Hook)) return;
+            if (!IsOverriding || manager is null || HookGuard.IsDisabled(Hook)) return;
             try { SetExtraDirect(manager, value); }
             catch (Exception e) { HookGuard.Fail(Hook, e); }
         }

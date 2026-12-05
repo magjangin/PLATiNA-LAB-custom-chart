@@ -48,7 +48,7 @@ internal static class CustomMedia
     }
     private static readonly Dictionary<string, CoverEntry> s_covers = new(StringComparer.OrdinalIgnoreCase);
     private static readonly LinkedList<string> s_coverLru = new();
-    private static readonly Dictionary<string, (long Ticks, long Length)> s_failedCovers = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, (long CheckedAt, (long Ticks, long Length) Stamp)> s_failedCovers = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object s_coverLock = new();
 
     private static volatile bool s_standardLoadImageBroken;
@@ -130,6 +130,8 @@ internal static class CustomMedia
         }
         if (clip is null) return null;
 
+        string currentMusic = CustomSongs.Current?.Song.MusicPath;
+        string previewMusic = PreviewSong?.MusicPath;
         lock (s_clipLock)
         {
             if (s_clips.TryGetValue(path, out var race) && race.Stamp == stamp && race.Clip is not null && !race.Clip.WasCollected)
@@ -143,18 +145,16 @@ internal static class CustomMedia
                 RemoveLruNode(s_clipLru, old.Node);
                 DestroyClip(old.Clip);
             }
-            EvictClipsIfFull();
+            EvictClipsIfFull(currentMusic, previewMusic);
             var node = s_clipLru.AddLast(path);
             s_clips[path] = new ClipEntry { Stamp = stamp, Clip = clip, Node = node };
         }
         return clip;
     }
 
-    private static void EvictClipsIfFull()
+    private static void EvictClipsIfFull(string currentMusic, string previewMusic)
     {
         if (s_clips.Count < MaxClipCache) return;
-        string currentMusic = CustomSongs.Current?.Song.MusicPath;
-        string previewMusic = PreviewSong?.MusicPath;
         var node = s_clipLru.First;
         while (s_clips.Count >= MaxClipCache && node != null)
         {
@@ -242,7 +242,7 @@ internal static class CustomMedia
             {
                 if (LoadImageStandard(tex, bytes)) return true;
             }
-            catch (Exception e) when (HookGuard.IsBindingFailure(e) || e is EntryPointNotFoundException)
+            catch (Exception e) when (HookGuard.IsBindingFailure(e))
             {
                 s_standardLoadImageBroken = true;
             }
@@ -299,7 +299,7 @@ internal static class CustomMedia
                 SetUrlStandard(player, url);
                 return;
             }
-            catch (Exception e) when (HookGuard.IsBindingFailure(e) || e is EntryPointNotFoundException)
+            catch (Exception e) when (HookGuard.IsBindingFailure(e))
             {
                 s_standardSetUrlBroken = true;
             }
@@ -352,6 +352,8 @@ internal static class CustomMedia
                 TouchLru(s_coverLru, hot.Node);
                 return hot.Sprite;
             }
+            if (s_failedCovers.TryGetValue(path, out var failHot) && now - failHot.CheckedAt < CoverStatIntervalMs)
+                return null;
         }
         var stamp = GetFileStamp(path);
         if (stamp.Length < 0) return null;
@@ -369,11 +371,20 @@ internal static class CustomMedia
                 RemoveLruNode(s_coverLru, stale.Node);
                 DestroySprite(stale.Sprite);
             }
-            if (s_failedCovers.TryGetValue(path, out var failedStamp) && failedStamp == stamp)
+            if (s_failedCovers.TryGetValue(path, out var failed) && failed.Stamp == stamp)
+            {
+                s_failedCovers[path] = (now, stamp);
                 return null; // 수정되지 않은 실패 파일은 매 프레임 재시도하지 않는다
+            }
         }
 
-        byte[] bytes = File.ReadAllBytes(path);
+        byte[] bytes;
+        try { bytes = File.ReadAllBytes(path); }
+        catch (Exception e)
+        {
+            Core.Log.Warning($"[CustomMedia] 커버 파일 읽기 실패 ({path}): {e.Message}");
+            return null;
+        }
         var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
         tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
         if (!LoadImage(tex, bytes))
@@ -381,7 +392,7 @@ internal static class CustomMedia
             lock (s_coverLock)
             {
                 if (s_failedCovers.Count >= MaxFailedCovers) s_failedCovers.Clear();
-                s_failedCovers[path] = stamp;
+                s_failedCovers[path] = (now, stamp);
             }
             Core.Log.Warning($"[CustomMedia] 이미지 로드 실패: {path}");
             UnityEngine.Object.Destroy(tex);
@@ -441,8 +452,8 @@ internal static class CoverManager_GetCoverSprite_Patch
 
     private static void Postfix(string songId, ref Sprite __result)
     {
-        // 선곡 화면에서 모든 곡의 배너마다 불린다 → 커스텀 ID가 아니면 바로 끝낸다
-        if (HookGuard.IsDisabled(Hook) || !CustomSongs.IsCustomId(songId)) return;
+        // 선곡 화면에서 모든 곡의 배너마다 불린다 → 접두사 단락 후 ById 1회 조회로 끝낸다
+        if (HookGuard.IsDisabled(Hook) || songId == null || !songId.StartsWith(CustomSongs.IdPrefix, StringComparison.Ordinal)) return;
         var song = CustomSongs.ById(songId);
         var path = song?.ThumbnailPath;
         if (path == null) return;
@@ -502,7 +513,7 @@ internal static class SoundData_FromHEAudioClip_Patch
     /// 효과음을 포함한 모든 음원 생성에서 불린다. 커스텀 곡이 선택되지 않았으면 클립을 건드리지 않고,
     /// 클립 이름 읽기 등 Unity/게임 멤버 접근은 TryReplace로 격리한다 (HookGuard 설명 참고).
     /// </summary>
-    private static void Prefix(ref HEAudioClip audioClip, bool isLooping, ref Il2CppSystem.Action afterDispose)
+    private static void Prefix(ref HEAudioClip audioClip, ref Il2CppSystem.Action afterDispose)
     {
         var song = CustomSongs.Current?.Song ?? CustomMedia.PreviewSong;
         var baseId = CustomSongs.s_baseSongId;
@@ -520,6 +531,7 @@ internal static class SoundData_FromHEAudioClip_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("SoundData.FromHEAudioClip")]
     private static void TryReplace(ref HEAudioClip audioClip, ref Il2CppSystem.Action afterDispose, string baseId, string path)
     {
+        if (audioClip.WasCollected) return;
         var name = audioClip.name ?? "";
         if (!s_seen.ContainsKey(name) && s_seen.Count < 1024 && s_seen.TryAdd(name, 0))
             Core.Log.Msg($"[CustomMedia] 음원 로드 감지: '{name}'");

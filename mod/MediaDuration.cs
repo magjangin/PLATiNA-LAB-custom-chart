@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 
@@ -97,7 +98,7 @@ internal static class MediaDuration
 
         var dur = reader(path);
         if (dur is { } d && (d <= 0 || double.IsNaN(d) || double.IsInfinity(d))) dur = null;
-        if (s_cache.Count >= MaxCache && !s_cache.ContainsKey(key)) s_cache.Clear();
+        if (!s_cache.ContainsKey(key) && s_cache.Count >= MaxCache) s_cache.Clear();
         s_cache[key] = (ticks, length, dur);
         return dur;
     }
@@ -114,6 +115,7 @@ internal static class MediaDuration
 
     private static double? ReadOgg(FileStream fs)
     {
+        byte[] headBuf = null, tailBuf = null;
         try
         {
             long fileLen = fs.Length;
@@ -121,7 +123,7 @@ internal static class MediaDuration
 
             // 1. 앞부분(최대 8KB)에서 식별 헤더(\u0001vorbis) 및 샘플레이트 찾기
             int headSize = (int)Math.Min(8192, fileLen);
-            var headBuf = new byte[headSize];
+            headBuf = ArrayPool<byte>.Shared.Rent(headSize);
             ReadFully(fs, headBuf, 0, headSize);
             int vorbis = headBuf.AsSpan(0, headSize).IndexOf("\u0001vorbis"u8);
             if (vorbis < 0 || vorbis + 16 > headSize) return null;
@@ -133,10 +135,10 @@ internal static class MediaDuration
                 ? BinaryPrimitives.ReadUInt32LittleEndian(headBuf.AsSpan(14))
                 : null;
 
-            // 2. 뒷부분(최대 128KB)에서 마지막 OggS 페이지를 역순 탐색
+            // 2. 뒷부분(최대 128KB)에서 마지막 OggS 페이지를 역순 탐색 (ArrayPool로 LOH 할당 방지)
             int tailSize = (int)Math.Min(131072, fileLen);
             fs.Position = fileLen - tailSize;
-            var tailBuf = new byte[tailSize];
+            tailBuf = ArrayPool<byte>.Shared.Rent(tailSize);
             ReadFully(fs, tailBuf, 0, tailSize);
 
             var tail = tailBuf.AsSpan(0, tailSize);
@@ -144,14 +146,19 @@ internal static class MediaDuration
             for (int i = tailSize - 27; i >= 0; i--)
             {
                 if (tail[i] != (byte)'O' || !tail.Slice(i, 4).SequenceEqual(oggS)) continue;
-                // 페이지 헤더 검증: 버전 0, 세그먼트 테이블이 버퍼 안에 있음, 같은 논리 스트림
-                if (tail[i + 4] != 0 || i + 27 + tail[i + 26] > tailSize) continue;
+                // 페이지 헤더 검증: 버전 0, header_type 예약 비트(상위 5비트) 0, 세그먼트 테이블이 버퍼 안에 있음, 같은 논리 스트림
+                if (tail[i + 4] != 0 || (tail[i + 5] & 0xF8) != 0 || i + 27 + tail[i + 26] > tailSize) continue;
                 if (serial != null && BinaryPrimitives.ReadUInt32LittleEndian(tail.Slice(i + 14)) != serial.Value) continue;
                 long granule = BinaryPrimitives.ReadInt64LittleEndian(tail.Slice(i + 6));
                 if (granule > 0) return granule / (double)rate;
             }
         }
         catch (Exception e) { Core.Log.Warning($"[MediaDuration] ogg 길이 읽기 실패: {e.Message}"); }
+        finally
+        {
+            if (headBuf != null) ArrayPool<byte>.Shared.Return(headBuf);
+            if (tailBuf != null) ArrayPool<byte>.Shared.Return(tailBuf);
+        }
         return null;
     }
 

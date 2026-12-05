@@ -66,9 +66,9 @@ internal static class PlayOverlay
     private static readonly List<(Image bg, Outline border, TextMeshProUGUI text)> s_keys = new();
     private static TMP_FontAsset s_font;
     private static bool s_fontApplied;
-    private static float s_nextFontSearchTime;
+    private static long s_nextFontSearchTick = long.MinValue;
     private static readonly Dictionary<(int, int, int), Sprite> s_shapeSprites = new();
-    private static readonly HashSet<string> s_warned = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> s_warned = new();
 
     // ---------------- 그리기 캐시 ----------------
     // 매 프레임 바뀌지 않는 부분(판정바 틀·범위·중앙선, 키 칸 위치·글자)은 화면 크기나 설정이 바뀔 때만 다시 설정한다.
@@ -126,8 +126,12 @@ internal static class PlayOverlay
         // 이전 곡의 마지막 판정 텍스트가 새 곡 첫 노트 전까지 화면에 남는다 → 실제 enabled도 함께 끈다 (26차)
         if (s_built && s_labelShown)
         {
-            if (s_label is not null && !s_label.WasCollected) s_label.enabled = false;
-            if (s_labelShadow is not null && !s_labelShadow.WasCollected) s_labelShadow.enabled = false;
+            try
+            {
+                if (s_label is not null && !s_label.WasCollected) s_label.enabled = false;
+                if (s_labelShadow is not null && !s_labelShadow.WasCollected) s_labelShadow.enabled = false;
+            }
+            catch { }
         }
         s_labelShown = false;
         if (s_built && s_activeTickCount > 0)
@@ -135,8 +139,12 @@ internal static class PlayOverlay
             for (int i = 0; i < s_ticks.Count && i < s_tickEnabled.Count; i++)
             {
                 if (!s_tickEnabled[i]) continue;
-                var tick = s_ticks[i];
-                if (tick is not null && !tick.WasCollected) tick.enabled = false;
+                try
+                {
+                    var tick = s_ticks[i];
+                    if (tick is not null && !tick.WasCollected) tick.enabled = false;
+                }
+                catch { }
                 s_tickEnabled[i] = false;
             }
         }
@@ -146,6 +154,7 @@ internal static class PlayOverlay
     /// <summary>게임 루프 스레드에서 호출. error = 게임 단위(ms), 음수 = FAST.</summary>
     public static void RegisterHit(double error, JudgmentType judgment)
     {
+        if (double.IsNaN(error) || double.IsInfinity(error)) return;
         lock (s_lock)
         {
             // 메인 스레드가 비우지 못하는 상황(창 비활성 등)에서도 무한히 쌓이지 않게 오래된 것부터 버린다
@@ -155,10 +164,10 @@ internal static class PlayOverlay
         }
     }
 
-    /// <summary>같은 경고는 한 번만 남긴다 (매 프레임 도는 코드라 로그 스팸 및 집합 무한 증가 방지).</summary>
+    /// <summary>같은 경고는 한 번만 남긴다 (메인·입력 스레드 공용, 로그 스팸 및 집합 무한 증가 방지).</summary>
     private static void WarnOnce(string message)
     {
-        if (s_warned.Count < 256 && s_warned.Add(message)) Core.Log.Warning(message);
+        if (!s_warned.ContainsKey(message) && s_warned.Count < 256 && s_warned.TryAdd(message, 0)) Core.Log.Warning(message);
     }
 
     /// <summary>Core.OnUpdate (메인 스레드).</summary>
@@ -202,6 +211,7 @@ internal static class PlayOverlay
         }
         catch (Exception e)
         {
+            s_frame = RecheckFrames;
             WarnOnce($"[PlayOverlay] 갱신 오류: {e.Message}");
             if (++s_errorFrames >= MaxErrorFrames)
             {
@@ -225,6 +235,7 @@ internal static class PlayOverlay
         Array.Clear(s_ranges);
         s_built = false;
         s_fontApplied = false;
+        s_nextFontSearchTick = long.MinValue;
         s_rootActive = s_barActive = s_keyActive = false;
         s_ticks.Clear();
         s_tickEnabled.Clear();
@@ -277,7 +288,8 @@ internal static class PlayOverlay
 
     private static void EnsureFontApplied()
     {
-        if (s_fontApplied) return;
+        if (s_fontApplied && s_font is not null && !s_font.WasCollected) return;
+        s_fontApplied = false;
         var font = FindFont();
         if (font is null || font.WasCollected) return;
         if (s_label is not null && !s_label.WasCollected) s_label.font = font;
@@ -332,10 +344,12 @@ internal static class PlayOverlay
     private static TMP_FontAsset FindFont()
     {
         if (s_font is not null && !s_font.WasCollected) return s_font;
+        long nowTick = Environment.TickCount64;
+        if (s_nextFontSearchTick != long.MinValue && nowTick < s_nextFontSearchTick) return null;
         s_font = TryGetDefaultFont();
-        if ((s_font is null || s_font.WasCollected) && Time.time >= s_nextFontSearchTime)
+        if (s_font is null || s_font.WasCollected)
         {
-            s_nextFontSearchTime = Time.time + 3.0f;
+            s_nextFontSearchTick = nowTick + 3_000;
             // 1. 언어 설정(LocalizeTMPFont) 컴포넌트의 폰트 우선 탐색 (CJK/중국어 글리프 보장)
             if (!HookGuard.IsDisabled("PlayOverlay.LocalizeTMPFont"))
             {
@@ -365,14 +379,18 @@ internal static class PlayOverlay
     private static TMP_FontAsset TryFindLocalizedFont()
     {
         var loc = UnityEngine.Object.FindObjectOfType<Il2CppPlatinaLab.Main.Common.Font.LocalizeTMPFont>();
-        return loc != null && loc._text != null ? loc._text.font : null;
+        if (loc == null || loc._text == null) return null;
+        var font = loc._text.font;
+        return font != null ? font : null;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("PlayOverlay.AnyTMPFont")]
     private static TMP_FontAsset TryFindAnyTmpFont()
     {
         var any = UnityEngine.Object.FindObjectOfType<TextMeshProUGUI>();
-        return any != null ? any.font : null;
+        if (any == null) return null;
+        var font = any.font;
+        return font != null ? font : null;
     }
 
     /// <summary>왼쪽 위 기준 픽셀 사각형(sxtg2 좌표계)을 캔버스(왼쪽 아래 기준)에 놓는다.</summary>
@@ -814,7 +832,7 @@ internal static class PlayOverlay
     /// <summary>shape: 1 = 알약 캡슐, 2 = 삼각/다이아몬드. 크기별로 캐시.</summary>
     private static Sprite ShapeSprite(int shape, int w, int h)
     {
-        if (w < 2 || h < 2) return null;
+        if (w < 2 || h < 2 || w > 2048 || h > 2048) return null;
         if (s_shapeSprites.TryGetValue((shape, w, h), out var cached) && cached is not null && !cached.WasCollected) return cached;
         ClearShapeSpritesIfFull();
         Texture2D tex = null;

@@ -30,6 +30,8 @@ internal static class TextSanitizer
         @"[\u00A0\u1680\u2000-\u200B\u202F\u205F\u3000\s]+",
         RegexOptions.Compiled);
 
+    private static bool IsSpaceOrZwsp(char c) => char.IsWhiteSpace(c) || c == '\u200B';
+
     /// <summary>
     /// 문자열의 공백 및 따옴표를 정규화한다. 정상 문자열은 단일 패스 검사 후 추가 할당 없이 그대로 돌려준다 (30차).
     /// </summary>
@@ -37,7 +39,7 @@ internal static class TextSanitizer
     {
         if (string.IsNullOrWhiteSpace(input)) return string.Empty;
 
-        bool hasSpecialQuote = false, hasSpaceAroundQuote = false, needsSpaceNorm = char.IsWhiteSpace(input[0]) || char.IsWhiteSpace(input[^1]);
+        bool hasSpecialQuote = false, hasSpaceAroundQuote = false, needsSpaceNorm = IsSpaceOrZwsp(input[0]) || IsSpaceOrZwsp(input[^1]);
         bool prevSpace = false;
         for (int i = 0; i < input.Length; i++)
         {
@@ -45,13 +47,13 @@ internal static class TextSanitizer
             if (c is '’' or '‘' or '`' or '´' or '＇' or 'ʼ')
             {
                 hasSpecialQuote = true;
-                if ((i > 0 && char.IsWhiteSpace(input[i - 1])) || (i + 1 < input.Length && char.IsWhiteSpace(input[i + 1])))
+                if ((i > 0 && IsSpaceOrZwsp(input[i - 1])) || (i + 1 < input.Length && IsSpaceOrZwsp(input[i + 1])))
                     hasSpaceAroundQuote = true;
                 prevSpace = false;
             }
             else if (c == '\'')
             {
-                if ((i > 0 && char.IsWhiteSpace(input[i - 1])) || (i + 1 < input.Length && char.IsWhiteSpace(input[i + 1])))
+                if ((i > 0 && IsSpaceOrZwsp(input[i - 1])) || (i + 1 < input.Length && IsSpaceOrZwsp(input[i + 1])))
                     hasSpaceAroundQuote = true;
                 prevSpace = false;
             }
@@ -60,7 +62,7 @@ internal static class TextSanitizer
                 if (prevSpace) needsSpaceNorm = true;
                 prevSpace = true;
             }
-            else if (char.IsWhiteSpace(c) || c == '\u200B')
+            else if (IsSpaceOrZwsp(c))
             {
                 needsSpaceNorm = true;
                 prevSpace = false;
@@ -87,16 +89,16 @@ internal static class TextSanitizer
                 .Replace('ʼ', '\'');
         }
 
-        // 2~3. 아포스트로피 주변에 공백이 있을 때만 영문 축약형/단어 사이 공백 교정
+        // 2. 앞뒤·연속·특수 공백(\u200B 포함)을 먼저 단일 공백으로 정규화해 \u200B 인접 아포스트로피도 축약형 교정 대상이 되게 한다
+        if (needsSpaceNorm)
+            text = s_multipleSpacesRegex.Replace(text, " ").Trim();
+
+        // 3. 아포스트로피 주변에 공백이 있을 때만 영문 축약형/단어 사이 공백 교정
         if (hasSpaceAroundQuote)
         {
             text = s_contractionRegex.Replace(text, "$1'$2");
             text = s_generalApostropheRegex.Replace(text, "$1'$2");
         }
-
-        // 4. 앞뒤·연속·특수 공백이 있을 때만 정규화
-        if (needsSpaceNorm)
-            text = s_multipleSpacesRegex.Replace(text, " ").Trim();
 
         return text;
     }
