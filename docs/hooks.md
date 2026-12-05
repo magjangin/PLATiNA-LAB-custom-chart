@@ -2,7 +2,7 @@
 
 Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, `Il2CppPlatinaLab.DataModel.dll`, `Il2CppHighendGames.HEAudio.dll`, `Il2CppR3.dll`, `Unity.Addressables.dll`)에서 현재 모드가 실제로 후킹하는 메서드 목록입니다.
 
-> **검증 기준:** Build `26909943` (`GameAssembly.dll` 107,589,120바이트), `[HarmonyPatch]` 72개(오프라인 전용 44개 포함) + 동적 `Locate` 3건 + 선택 진단 패치 5건.
+> **검증 기준:** Build `26909943` (`GameAssembly.dll` 107,589,120바이트), v1.5.16, `[HarmonyPatch]` 72개(오프라인 전용 44개 포함) + 동적 `Locate` 3건 + 선택 진단 패치 5건.
 > **필수 패치(`ModHealth.s_requiredPatches`)**는 굵게(**필수**) 표기했습니다. 필수 패치가 하나라도 누락되면 커스텀 곡 주입이 자동으로 꺼집니다.
 
 ---
@@ -41,7 +41,7 @@ Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 | `CoverManager` | `GetCoverSprite(string)` | Postfix (`CustomMedia.cs`) | 커스텀 곡 커버 이미지 교체 (LRU 24개 캐시, Unity 6 icall 이중 래퍼) |
 | `PreviewSoundController` | `Play(string)` | Prefix (`CustomMedia.cs`) | 미리듣기 중인 커스텀 곡 추적 및 미디어 캐시 갱신 |
 | `PreviewSoundController` | `Stop()` | Prefix (`CustomMedia.cs`) | 미리듣기 중단 시 잔류 `PreviewSong` 참조 즉시 해제 (음원 오염·캐시 방출 차단 방지) |
-| `SoundData` | `FromHEAudioClip(HEAudioClip, bool, Action)` | Prefix (`CustomMedia.cs`) | 미리듣기·인게임 BGM을 `music.ogg`/`music.wav` 기반 `HEAudioClip`으로 교체 (LRU 8개 캐시) |
+| `SoundData` | `FromHEAudioClip(HEAudioClip, bool, Action)` | Prefix (`CustomMedia.cs`, 미사용 `isLooping` 인자 미바인딩) | 미리듣기·인게임 BGM을 `music.ogg`/`music.wav` 기반 `HEAudioClip`으로 교체 (LRU 8개 캐시) |
 | `BGAPlayer` | `SetClip(...)` | Postfix (`CustomMedia.cs`) | 커스텀 곡 BGA를 `video.mp4` URL 모드로 전환 (Unity 6 `set_url_Injected` 이중 래퍼) |
 
 ---
@@ -98,8 +98,8 @@ Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 | `HttpRequestInterceptor.IsCriticalError` / `HandleCriticalError`, `ErrorDialogCollection.FatalAPIServerError` / `APIServerError` / `ShowErrorForCode`(int·SurfaceResult) / `ShowNotLoggedInDialogAndRestart` / `ShowMaintenanceDialogAndQuit` | Prefix (`SteamBypassPatches.cs`) | 서버 오류 팝업·재시작·종료 차단. 막을 때마다 `Offline.NoteBlockedError`, 경고 로그는 키마다 10초에 한 번(`Offline.WarnThrottled`) |
 | `Application.Quit()` / `Quit(int)` | Prefix (`SteamBypassPatches.cs`) | `Offline.ShouldBlockQuit`: 로그인 완료 전(시작 후 최대 180초)이거나 오류 차단 후 15초 안일 때만 막는다 (사용자의 메뉴 종료는 허용). `Quit(int)`는 20차 추가 |
 | `StoryManager.IsPrologueFirstHalfRead` / `IsPrologueSecondHalfRead` / `IsStoryRead`, `TitleDirector.LoadPrologueScene`, `TutorialLauncher.Enter`, `StorySequenceDirector.AskTutorialAndProceed` / `LoadTutorialScene` | Prefix (`SteamBypassPatches.cs`) | 프롤로그·튜토리얼 건너뛰기 |
-| `AiringCurtainController.Leave`, `FadingCurtainController.Leave`, `SongSelectDirector.Awake` / `OnSceneVisible`, `DetailViewerManager.SetSong` | Postfix (`CurtainBypassPatches.cs`) | 닫힌 채 남은 `ACCESSING..` 커튼 비활성화. `SetSong` 경로는 1초에 한 번, 그리고 직전 정리에서 잔류 커튼이 없었으면 다음 씬 전환 신호(`Awake`·`OnSceneVisible`·`Leave`)까지 씬 전체를 찾지 않는다 (20차) |
-| `SectionController.Initialize` | Prefix (`CurtainBypassPatches.cs`, 모드 무관) | 커스텀 패턴(섹션 캐시 없음)은 초기화를 건너뛴다 |
+| `AiringCurtainController.Leave`, `FadingCurtainController.Leave`, `SongSelectDirector.Awake` / `OnSceneVisible`, `DetailViewerManager.SetSong` | Postfix (`CurtainBypassPatches.cs`, `SetSong` 인자 미바인딩) | 닫힌 채 남은 `ACCESSING..` 커튼 비활성화. `SetSong` 경로는 1초에 한 번, 그리고 직전 정리에서 잔류 커튼이 없었으면 다음 씬 전환 신호(`Awake`·`OnSceneVisible`·`Leave`)까지 씬 전체를 찾지 않는다 (20차) |
+| `SectionController.Initialize` | Prefix (`CurtainBypassPatches.cs`, 모드 무관, `patternInfo`만 바인딩) | 커스텀 패턴(섹션 캐시 없음)은 초기화를 건너뛴다 |
 
 ---
 

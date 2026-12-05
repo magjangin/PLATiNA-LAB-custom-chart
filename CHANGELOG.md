@@ -8,24 +8,24 @@
 ## [1.5.16] - 2026-12-05
 
 ### 수정 (업데이트 내성 · 유출 차단 · 파싱 안정성)
-- `HookGuard`: `IsBindingFailure`가 `Unwrap` 이후 `FileLoadException`·`InvalidProgramException` 및 CLR 어셈블리 로드 실패 `FileNotFoundException`(일반 디스크 파일 제외)까지 바인딩 실패로 인식하도록 확장하고, `Precheck`에서 `FileNotFoundException` 발생 시 즉시 해당 훅을 비활성화하도록 보강했다.
-- `OfflineSession`: `InGameSurface.SendGameEnd` Prefix에서 `CustomSongs.IsCustom` 호출 직후에도 `PatternIndexHook` 비활성화 여부를 재확인해 첫 런타임 실패 순간에도 커스텀 곡 점수가 서버로 전송되지 않도록 차단하고, `PlayResult` 설정을 `CreateEndGameResponse` 내부로 이동해 `BuildLocalRecord`의 게임 멤버 결합을 줄였다.
-- `UpdateResilience`: `FindDeclaredProperty`를 분리해 `AmbiguousMatchException` 발생 시 선언 프로퍼티 직접 순회로 비인덱서 프로퍼티를 찾고 베이스 클래스 탐색을 이어가도록 수정했으며, `FindBackingUncached`에 선행 `_` 제거 후보를 추가했다.
-- `CustomMedia`: `GetCover`의 `File.ReadAllBytes`를 `try/catch`로 감싸 일시적 I/O 실패 시 `HookGuard.Fail`·`s_failedCovers` 오염을 막고, `s_failedCovers`에 `CheckedAt` 1초 stat 스로틀을 적용했다.
-- `CustomSongs` & `CustomSongPatches`: `CustomSong.Load` BOM+공백 방어, `PrepareChart` 빈 `custom` 가드 및 `baseChart` 파싱 격리, `Create`/`CreateFallback` null 가드를 추가했다.
-- `BmsConverter`: 건너뛴 `#IF` 내 `#RANDOM`·`#ENDRANDOM`이 바깥 분기 스택을 오염시키거나 pop하지 못하게 `randomDepth` 추적을 추가하고, `#ENDIF`/`#ELSEIF`/`#ELSE`에서 미종료 내부 `#RANDOM`을 자동 정리하며, `IsFinite`·`InvariantCulture`·BOM+선행 공백 방어를 보강했다.
+- `HookGuard`: `IsBindingFailure`가 `Unwrap` 이후 `FileLoadException`·`InvalidProgramException` 및 CLR 어셈블리 로드 실패 `FileNotFoundException`(일반 디스크 파일 제외)까지 바인딩 실패로 인식하도록 확장하고, `Precheck`에서 `FileNotFoundException` 발생 시 즉시 해당 훅을 비활성화하며 후속 `required: true` 보고 시 커스텀 곡 주입 차단을 놓치지 않도록 보강했다.
+- `OfflineSession`: `InGameSurface.SendGameEnd` Prefix에서 `CustomSongs.IsCustom` 호출 직후에도 `PatternIndexHook` 비활성화 여부를 재확인해 첫 런타임 실패 순간에도 커스텀 곡 점수가 서버로 전송되지 않도록 차단하고, `PlayResult` 설정을 `CreateEndGameResponse` 내부로 이동해 `BuildLocalRecord`의 게임 멤버 결합을 줄였으며 `ComputeAccuracy`/`ComputeMastery`에 null 가드를 추가했다.
+- `UpdateResilience`: `FindDeclaredProperty`를 분리해 `AmbiguousMatchException` 발생 시 선언 프로퍼티 직접 순회로 비인덱서 프로퍼티를 찾고 베이스 클래스 탐색을 이어가도록 수정했으며, `FindBackingUncached`에 선행 `_` 제거 및 `m_*` 후보를 추가했다.
+- `CustomMedia`: `GetCover`의 `File.ReadAllBytes`를 `try/catch`로 감싸 일시적 I/O 실패 시 `HookGuard.Fail`·`s_failedCovers` 오염을 막고, `s_failedCovers`에 `CheckedAt` 1초 stat 스로틀을 적용했다. 또한 `SoundData.FromHEAudioClip` 미사용 `isLooping` 인자 제거·`WasCollected` 가드, `GetCoverSprite` `ById` 1회 조회 통합, `GetClip` 락 밖 경로 조회로 락 보유 중 디스크 `File.Exists`를 제거했다.
+- `CustomSongs` & `CustomSongPatches`: `CustomSong.Load` BOM+공백 방어 및 전각 구분자(`：`, `＝`)·전각 쉼표(`，`, `、`) 지원, `ResolveSongIdFromPtr` null 가드, `PrepareChart` 빈 `custom` 가드·`baseChart` 파싱 격리, `ExtendToMediaLength` BPM 범위(`0.1~100000`)·`NaN`/`Infinity` 방어, `Create`/`CreateFallback` null 가드를 추가했다.
+- `BmsConverter`: 건너뛴 `#IF` 내 `#RANDOM`·`#ENDRANDOM`이 바깥 분기 스택을 오염시키거나 pop하지 못하게 `randomDepth` 추적을 추가하고, `#ENDIF`/`#ELSEIF`/`#ELSE`에서 미종료 내부 `#RANDOM`을 자동 정리했다. 또한 비오디오 메타 채널(`03`/`04`/`06`/`07`/`08`/`09`)을 BGM 시작 탐색·노트 변환에서 제외해 유령 피치 노트/BGM 오인식을 막고, 3자리 `#WAV` 폭 차트에서도 2자리 `09`(STOP)를 파싱하며, `PositionAfterSeconds` 극단 BPM(`0.1~100000`·`IsFinite`)·`InvariantCulture`·BOM+선행 공백 방어를 보강했다.
 - `TextSanitizer`: `\u200B`(제로 폭 공백) 정규화를 축약형·아포스트로피 공백 제거보다 먼저 실행하도록 수정해 `"don\u200B'\u200Bt"` → `"don't"`가 정상 교정되도록 고쳤다.
-- `PlayOverlay` & `ModConfig` & `JsonMapFile` & `AddressableKeyRedirect` & `PlayAssist` & `CurtainBypassPatches` & `SteamBypassPatches`: `PlayOverlay.s_warned`·`ModConfig.s_warned`를 `ConcurrentDictionary`로 스레드 안전화하고, `PlayOverlay.Reset()` UI 비활성화 쓰기 예외 보호, `JsonMapFile.Write` 빈 경로 가드, `AddressableKeyRedirect.Prefix` `NativeClassPtr == IntPtr.Zero` 가드, `PlayAssist.RestoreAutoPlay` `Interlocked.Exchange` 원자 전환, `DetailViewerManager.SetSong`·`SectionController.Initialize` 미사용 패치 인자 제거, `SteamBypassPatches.SetReactiveValue` 인덱서/예외 보호 및 `Application.Quit` 로그 스로틀(`WarnThrottled`)을 적용했다.
+- `PlayOverlay` & `ModConfig` & `JsonMapFile` & `AddressableKeyRedirect` & `PlayAssist` & `OfflineMode` & `CurtainBypassPatches` & `SteamBypassPatches`: `PlayOverlay.s_warned`·`ModConfig.s_warned`를 `ConcurrentDictionary`로 스레드 안전화하고, `PlayOverlay.Reset()` UI 비활성화 쓰기 예외 보호·`RegisterHit` `NaN`/`Infinity` 차단·`EnsureFontApplied` 폰트 재확인·`Update` 예외 시 즉시 재검사·`ShapeSprite` 2048px 상한·`ModConfig` `#RGB`/`#RGBA` 주석 보완을 적용했다. 또한 `JsonMapFile.Write` 빈 경로 가드, `AddressableKeyRedirect.Prefix` `NativeClassPtr == IntPtr.Zero` 가드, `PlayAssist.RestoreAutoPlay`·`Offline.Init`·`SongOwnership` 원자 전환, `DetailViewerManager.SetSong`·`SectionController.Initialize` 미사용 패치 인자 제거, `SteamBypassPatches.SetReactiveValue` 인덱서/예외 보호 및 `Application.Quit` 로그 스로틀(`WarnThrottled`)을 적용했다.
 
 ### 성능 (할당 · 락 경합 · IL2CPP 호출 제거)
-- `MediaDuration.ReadOgg`: 8KB·128KB 버퍼를 `ArrayPool<byte>.Shared`로 대여/반환해 Ogg 길이 계산당 LOH(128KB) 힙 할당을 제거하고, `Cached`의 `.Count` 선검사를 `!ContainsKey` 이후로 이동했다.
+- `MediaDuration.ReadOgg`: 8KB·128KB 버퍼를 `ArrayPool<byte>.Shared`로 대여/반환해 Ogg 길이 계산당 LOH(128KB) 힙 할당을 제거하고, `(tail[i + 5] & 0xF8) != 0` 예약 비트 검사로 가짜 `OggS` 페이지 오판을 차단하며, `Cached`의 `.Count` 선검사를 `!ContainsKey` 이후로 이동했다.
 - `SongOwnershipStore.Record` & `OfflineMode`: 온라인(`OfflineMode=0`) 선곡 스크롤 중 이미 기록된 곡에 대해 락 프리 빠른 경로를 적용해 `lock (_lock)` 경합을 제거하고, `Offline.SteamId64`를 `Init()`에서 1회 계산으로 전환했다.
 - `PlayOverlay.FindFont`: `Time.time` 대신 `Environment.TickCount64` 3초 쿨다운을 사용하고 쿨다운 중 `TryGetDefaultFont()` IL2CPP 호출을 건너뛰도록 개선했다.
 
 ### 도구 · 검증 · 문서 완결
-- `tools/interop-harness`: `VerifyTextSanitizer`(19건)·`PureLogicTests`(BMS 건너뛴 `#IF` 내 `#RANDOM`/BOM+공백/`Infinity` BPM·`SongOwnershipStore` 락 프리 6건 추가)·`VerifyPatchMethodParameters`(`Prefix`/`Finalizer` 반환 타입 및 `__state` 타입 일치)·`VerifyDiagnosticTargets`(핸들러 바인딩)·`VerifyNativeFields`(모드 전체 개수 대조)·`OfflineCheck`(`declaringType`·제네릭 컨텍스트)·`ReflectCheck`(`[GuardKey]` 보고 전용 0종 강제)·`VerifyModHelpers`(`HookGuard.IsBindingFailure`·`UpdateResilience` 단위 테스트)를 확장했다.
-- `tools/release.ps1` & `.gitignore`: 검증 전용 실행 시 빈 `dist/` 디렉터리를 생성하지 않도록 수정하고, `.gitignore` 줄바꿈을 CRLF로 통일했다.
-- `README.md` 외 전 문서(`CHANGELOG.md`, `PROGRESS.md`, `AGENTS.md`, `docs/chart_format.md`, `docs/handover/*`, `docs/update_resilience_audit.md`)를 45차 감사(v1.5.16) 기준으로 완결 동기화했다.
+- `tools/interop-harness`: `VerifyTextSanitizer`(19건)·`PureLogicTests`(BMS 건너뛴 `#IF` 내 `#RANDOM`/BOM+공백/`Infinity`·극단 BPM/비오디오 채널 격리·3자리 `09` STOP/Ogg 예약 비트/`SongOwnershipStore` 락 프리 추가)·`VerifyPatchMethodParameters`(`Prefix`/`Finalizer` 반환 타입, `Prefix` `__result` `ref` 강제 및 `__state` 타입 일치)·`VerifyDiagnosticTargets`(핸들러 바인딩)·`VerifyNativeFields`(모드 전체 개수 대조)·`OfflineCheck`(`declaringType`·제네릭 컨텍스트)·`ReflectCheck`(`[GuardKey]` 보고 전용 0종 강제)·`VerifyModHelpers`(`HookGuard.IsBindingFailure`·`UpdateResilience` 단위 테스트)를 확장했다.
+- `tools/release.ps1` & `.gitignore`: 검증 전용 실행 시 빈 `dist/` 디렉터리를 생성하지 않도록 수정하고, `-Publish` 시 로컬 태그 중복 검사·게시 후 임시 노트 및 빈 `dist/` 정리를 추가했으며 `.gitignore` 줄바꿈을 CRLF로 통일했다.
+- `README.md` 외 전 문서(`CHANGELOG.md`, `PROGRESS.md`, `AGENTS.md`, `docs/hooks.md`, `docs/chart_format.md`, `docs/handover/*`, `docs/update_resilience_audit.md`)를 45차 감사(v1.5.16) 기준으로 완결 동기화했다.
 
 ## [1.5.15] - 2026-12-02
 
