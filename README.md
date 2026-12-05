@@ -80,7 +80,7 @@ PLATiNA LAB\
 
 ### info.txt
 
-`키 : 값` 또는 `키 = 값` 형식입니다. 한국어, 영어, 중국어를 모두 지원하며, 비워 둔 제목·아티스트·BPM·레벨은 같은 폴더 BMS 헤더(`#TITLE`, `#ARTIST`, `#BPM`, `#PLAYLEVEL`)에서 자동으로 채웁니다.
+`키 : 값` 또는 `키 = 값` 형식입니다(중국어·일본어 전각 기호 `：`, `＝` 및 전각 쉼표 `，`, `、`, 반각 쉼표 `,` 모두 지원). 한국어, 영어, 중국어를 모두 지원하며, 비워 둔 제목·아티스트·BPM·레벨은 같은 폴더 BMS 헤더(`#TITLE`, `#ARTIST`, `#BPM`, `#PLAYLEVEL`)에서 자동으로 채웁니다.
 
 ```
 title  : My Song
@@ -138,7 +138,7 @@ EnableJudgmentBar=1
 JudgmentBarVertical=1
 JudgmentBarSide=Center
 
-# 실시간 키뷰어 표시
+# 키를 눌렀을 때 색 (일반 노트 키, #RGB/#RGBA/#RRGGBB/#RRGGBBAA/R,G,B,A/색 이름 지원)
 EnableKeyViewer=1
 KeyViewerPressedColor=#26BFD9D9
 
@@ -204,7 +204,7 @@ dotnet build mod\PLATiNALAB.Mod.csproj -c Release
 - `필수 패치 누락` 또는 `[HookGuard] ... 훅을 끕니다`: 해당 기능(또는 커스텀 곡 주입)이 자동으로 꺼지고 게임 원본 동작은 유지됩니다. 일반 곡 플레이는 영향이 없도록 설계했습니다.
 - `[Init] ... 실패`: 해당 초기화 단계만 건너뛴 것입니다.
 
-게임 없이 먼저 확인하려면 `tools/interop-harness`에서 `dotnet run -c Release`를 실행하세요 (종료 코드 0 = 통과. 훅 대상·JIT 바인딩·필드 레이아웃·리플렉션 폴백 이름·HookGuard 키·오프라인 전용 패치 게이트까지 확인). 자세한 확인 순서는 [`docs/update_resilience_audit.md`](docs/update_resilience_audit.md)에 있습니다.
+게임 없이 먼저 확인하려면 `tools/interop-harness`에서 `dotnet run -c Release`를 실행하세요 (종료 코드 0 = 통과. 훅 대상·인자 바인딩·JIT 바인딩·필드 레이아웃·리플렉션 폴백 이름·HookGuard 키·`[ModHelpers]` 단위 검증·오프라인 전용 패치 게이트까지 확인). 자세한 확인 순서는 [`docs/update_resilience_audit.md`](docs/update_resilience_audit.md)에 있습니다.
 
 ## 저장소 구성
 
