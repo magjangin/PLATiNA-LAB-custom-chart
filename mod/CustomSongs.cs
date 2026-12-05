@@ -23,7 +23,8 @@ internal sealed class CustomSong
     public readonly List<string> Lanes = new();
     public readonly List<CustomChart> Charts = new();
 
-    private static readonly char[] KeyValueSeparators = { ':', '=' };
+    private static readonly char[] KeyValueSeparators = { ':', '=', '：', '＝' };
+    private static readonly char[] ListSeparators = { ',', '，', '、' };
     // WAV도 재생·길이 읽기를 지원하므로(CustomMedia.CreateAudioClip·MediaDuration.Audio가 RIFF 헤더로 판별) 같은 이름의 .wav도 찾는다.
     // 예전에는 .ogg만 찾아서 music.wav는 무시되고 기반 곡 음원이 나왔다. 같은 이름이면 .ogg가 우선.
     private static readonly string[] MusicNames =
@@ -95,9 +96,9 @@ internal sealed class CustomSong
         {
             foreach (var raw in EncodingHelper.ReadAllLinesSafe(info))
             {
-                var line = raw.Trim().TrimStart('﻿');
+                var line = raw.Trim().TrimStart('\uFEFF').Trim();
                 int sep = line.IndexOfAny(KeyValueSeparators);
-                if (line.StartsWith("#") || sep <= 0) continue;
+                if (line.StartsWith("#", StringComparison.Ordinal) || sep <= 0) continue;
                 var key = line[..sep].Trim().ToLowerInvariant().Replace(" ", "");
                 var value = line[(sep + 1)..].Trim();
                 switch (key)
@@ -132,7 +133,7 @@ internal sealed class CustomSong
                     case "레인": case "lanes":
                     case "轨道": case "键位": case "按键":
                         song.Lanes.Clear();
-                        foreach (var rawLane in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                        foreach (var rawLane in value.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                         {
                             var lane = rawLane.ToUpperInvariant();
                             if (lane.Length == 2 && !song.Lanes.Contains(lane, StringComparer.OrdinalIgnoreCase))
@@ -141,7 +142,7 @@ internal sealed class CustomSong
                         break;
                     case "난이도": case "difficulty": case "difficulties":
                     case "难度":
-                        difficulties.AddRange(value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        difficulties.AddRange(value.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                             .Select(d => NormalizeDifficulty(d)));
                         break;
                     default:
@@ -462,7 +463,8 @@ internal static class CustomSongs
         if (idPtr == IntPtr.Zero) return null;
         if (s_idByNativeString.TryGetValue(idPtr, out var cached) && NativeStrings.EqualsManaged(idPtr, cached)) return cached;
         var id = Il2CppInterop.Runtime.IL2CPP.Il2CppStringToManaged(idPtr);
-        if (s_idByNativeString.Count >= 8192) s_idByNativeString.Clear(); // 카탈로그 재생성이 반복돼도 무한히 자라지 않게
+        if (id == null) return null;
+        if (!s_idByNativeString.ContainsKey(idPtr) && s_idByNativeString.Count >= 8192) s_idByNativeString.Clear(); // 카탈로그 재생성이 반복돼도 무한히 자라지 않게
         s_idByNativeString[idPtr] = id;
         return id;
     }
@@ -809,9 +811,9 @@ internal static class CustomSongs
         UpdateResilience.SafeSetFieldOrProperty(meta, "Title", custom.Title);
         UpdateResilience.SafeSetFieldOrProperty(meta, "Artist", custom.Artist);
         UpdateResilience.SafeSetFieldOrProperty(meta, "Composer", custom.Artist);
-        string baseBpm = baseMeta != null ? UpdateResilience.SafeGetFieldOrProperty<string>(baseMeta, "BPM") : null;
+        string baseBpm = baseMeta is not null ? UpdateResilience.SafeGetFieldOrProperty<string>(baseMeta, "BPM") : null;
         UpdateResilience.SafeSetFieldOrProperty(meta, "BPM", custom.Bpm ?? baseBpm);
-        if (baseMeta != null)
+        if (baseMeta is not null)
         {
             var genre = UpdateResilience.SafeGetFieldOrProperty<string>(baseMeta, "Genre");
             if (genre != null) UpdateResilience.SafeSetFieldOrProperty(meta, "Genre", genre);
@@ -935,10 +937,16 @@ internal static class CustomSongs
     /// </summary>
     public static byte[] PrepareChart(byte[] custom, byte[] baseChart, CustomSong song)
     {
+        if (custom == null || custom.Length == 0) return baseChart ?? Array.Empty<byte>();
         try
         {
             var root = JsonNode.Parse(custom)!.AsObject();
-            var baseRoot = baseChart != null ? JsonNode.Parse(baseChart) as JsonObject : null;
+            JsonObject baseRoot = null;
+            if (baseChart != null && baseChart.Length > 0)
+            {
+                try { baseRoot = JsonNode.Parse(baseChart) as JsonObject; }
+                catch (Exception e) { Core.Log.Warning($"[CustomSongs] 기반 차트 JSON 파싱 실패(무시하고 진행): {e.Message}"); }
+            }
             return PrepareChart(root, baseRoot, song);
         }
         catch (Exception e)
@@ -1008,7 +1016,7 @@ internal static class CustomSongs
 
         // 값을 읽을 때 GetValue<double>()을 쓰면 int로 만든 값·문자열 숫자에서 예외가 나 연장 전체가 빠진다 → ReadDouble
         double bpm = BmsConverter.ReadDouble(root["initialBpm"], 120);
-        if (bpm <= 0) bpm = 120;
+        if (bpm < 0.1 || bpm > 100000) bpm = 120;
         double bgmPos = 1;
         if (root["bgms"] is JsonArray bgmsArr)
         {
@@ -1026,7 +1034,7 @@ internal static class CustomSongs
         var bpms = root["bpms"] as JsonObject;
         double needed = Math.Ceiling(BmsConverter.PositionAfterSeconds(bgmPos, seconds + 1.0, bpm, bpms));
         double current = BmsConverter.ReadDouble(root["endPosition"], 0);
-        if (needed <= current) return;
+        if (double.IsNaN(needed) || double.IsInfinity(needed) || needed <= current) return;
         root["endPosition"] = needed;
         Core.Log.Msg($"[CustomSongs] {song.Id} endPosition {current} → {needed} (music {(music.HasValue ? $"{music.Value:F1}s" : "없음")}, video {(video.HasValue ? $"{video.Value:F1}s" : "없음")}, bpm {bpm})");
     }

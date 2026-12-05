@@ -165,7 +165,6 @@ static class ReflectCheck
             failed++;
             Console.WriteLine($"   [FAIL GuardKey] {where}(\"{key}\"): [Guarded]·HookGuard.Fail 어디에도 없는 키 — 이 단락은 절대 켜지지 않음");
         }
-        // [Guarded]인데 Fail로도 IsDisabled로도 쓰이지 않는 키는 사전 점검에서만 보고되는 "보고 전용" 이름이다 (정상, 개수만 표시)
         var checkedKeys = new HashSet<string>(checks.Select(c => c.key));
         // Fail로 끄기만 하고 IsDisabled로 단락하지 않는 키: 꺼진 뒤에도 매 호출 같은 바인딩 예외가 반복된다 (9·10차 U9-3·U10-2·U10-3 유형)
         foreach (var k in failKeys.Where(k => !checkedKeys.Contains(k)).OrderBy(k => k))
@@ -173,7 +172,13 @@ static class ReflectCheck
             failed++;
             Console.WriteLine($"   [FAIL GuardKey] '{k}': HookGuard.Fail로 끄지만 IsDisabled로 단락하는 곳이 없음 — 꺼진 뒤에도 매 호출 예외 반복");
         }
-        int reportOnly = guarded.Count(k => !checkedKeys.Contains(k));
+        var reportOnlyKeys = guarded.Where(k => !checkedKeys.Contains(k)).OrderBy(k => k).ToList();
+        int reportOnly = reportOnlyKeys.Count;
+        foreach (var k in reportOnlyKeys)
+        {
+            failed++;
+            Console.WriteLine($"   [FAIL GuardKey] '{k}': [Guarded]가 있지만 HookGuard.IsDisabled 단락이 없음 (보고 전용 금지)");
+        }
         Console.WriteLine($"[GuardKey] HookGuard 키 정합성: IsDisabled 호출 {checks.Count}개·Fail 키 {failKeys.Count}종·[Guarded] 키 {guarded.Count}종(보고 전용 {reportOnly}종) 중 실패 {failed}개");
         return checks.Count == 0 ? 1 : failed;
     }

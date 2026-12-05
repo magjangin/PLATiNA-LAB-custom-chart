@@ -33,19 +33,22 @@ internal static class HookGuard
 
     public static IReadOnlyCollection<string> Disabled => s_disabled.Keys.ToArray();
 
-    /// <summary>훅 예외 보고. 바인딩 실패면 그 훅을 끄고 true를 돌려준다.</summary>
-    public static bool Fail(string hook, Exception e, bool required = false)
+    /// <summary>훅 예외 보고. 바인딩 실패면 그 훅을 꺼서 게임 원본 동작을 남긴다.</summary>
+    public static bool Fail(string hook, Exception e, bool required = false) =>
+        FailCore(hook, e, required, forceBinding: false);
+
+    private static bool FailCore(string hook, Exception e, bool required, bool forceBinding)
     {
         var root = Unwrap(e);
-        if (IsBindingFailure(root))
+        if (forceBinding || IsBindingFailure(root))
         {
             if (s_disabled.TryAdd(hook, root.GetType().Name))
             {
                 s_any = true;
                 Core.Log.Error($"[HookGuard] {hook} 훅을 끕니다 ({root.GetType().Name}: {root.Message}). " +
                                "게임 업데이트로 멤버가 바뀐 것으로 보입니다 — 게임 원본 동작은 유지되며, 모드를 다시 빌드해야 합니다.");
-                if (required) ModHealth.DisableCustomSongs($"{hook} 바인딩 실패");
             }
+            if (required) ModHealth.DisableCustomSongs($"{hook} 바인딩 실패");
             return true;
         }
         var warnKey = $"{hook}|{root.GetType().FullName}|{root.Message}";
@@ -55,8 +58,16 @@ internal static class HookGuard
     }
 
     /// <summary>JIT 바인딩 단계의 실패 = 컴파일 시점 인터롭과 런타임 인터롭이 어긋남. 재시도해도 계속 실패한다.</summary>
-    public static bool IsBindingFailure(Exception e) =>
-        e is MissingMemberException or TypeLoadException or BadImageFormatException;
+    public static bool IsBindingFailure(Exception e)
+    {
+        var root = Unwrap(e);
+        return root is MissingMemberException or TypeLoadException or BadImageFormatException
+            or FileLoadException or InvalidProgramException
+            || (root is FileNotFoundException fnf && IsAssemblyNotFound(fnf));
+    }
+
+    private static bool IsAssemblyNotFound(FileNotFoundException e) =>
+        !string.IsNullOrEmpty(e.FileName) && e.FileName.Contains(", Version=", StringComparison.Ordinal);
 
     /// <summary>
     /// [Guarded] 메서드를 시작 시 미리 JIT해서 바인딩 실패를 첫 호출 전에 찾는다.
@@ -85,7 +96,8 @@ internal static class HookGuard
                     catch (Exception e)
                     {
                         failed++;
-                        Fail(attr.Hook, e, attr.Required);
+                        var root = Unwrap(e);
+                        FailCore(attr.Hook, root, attr.Required, forceBinding: root is FileNotFoundException);
                     }
                 }
             }
@@ -105,7 +117,7 @@ internal static class HookGuard
 /// <summary>
 /// 게임 멤버를 직접 참조하는 격리 메서드 표시. HookGuard.Precheck가 시작 시 미리 JIT해서
 /// 바인딩이 깨졌으면 <see cref="Hook"/> 이름의 훅을 끈다. <see cref="Required"/>면 커스텀 곡 주입도 끈다.
-/// 폴백 경로가 따로 있는 메서드는 Hook에 설명 이름을 넣어 보고만 하게 한다(IsDisabled로 확인하는 곳이 없음).
+/// 모든 [Guarded] 키는 HookGuard.IsDisabled로 단락해 업데이트 후 매 호출 예외 반복을 막는다(하네스 [GuardKey]가 보고 전용 0종을 강제).
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
 internal sealed class GuardedAttribute : Attribute

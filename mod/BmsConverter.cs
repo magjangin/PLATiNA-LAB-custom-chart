@@ -169,40 +169,51 @@ internal static class BmsConverter
 
         // #RANDOM n / #IF k / #ELSEIF / #ELSE / #ENDIF(#IFEND) / #ENDRANDOM: 중첩 분기를 스택으로 추적한다.
         var randomStack = new Stack<int>();
-        var ifStack = new Stack<(bool outerSkip, bool branchTaken, bool active)>();
+        var ifStack = new Stack<(bool outerSkip, bool branchTaken, bool active, int randomDepth)>();
         int loggedRoll = 1;
         bool skipping = false, sawRandom = false;
 
         // UTF-8, GBK(중국어), Shift-JIS(일본어), CP949(한국어) 자동 감지 적용
         foreach (var raw in EncodingHelper.ReadAllLinesSafe(path))
         {
-            var line = raw.Trim().TrimStart('﻿');
-            if (!line.StartsWith("#")) continue;
+            var line = raw.Trim().TrimStart('\uFEFF').Trim();
+            if (!line.StartsWith("#", StringComparison.Ordinal)) continue;
 
             if (IsDirective(line, "#ENDIF") || IsDirective(line, "#IFEND"))
             {
-                if (ifStack.Count > 0) ifStack.Pop();
+                if (ifStack.Count > 0)
+                {
+                    var popped = ifStack.Pop();
+                    while (randomStack.Count > popped.randomDepth) randomStack.Pop();
+                }
                 skipping = ifStack.Count > 0 && !ifStack.Peek().active;
                 continue;
             }
             if (IsDirective(line, "#ENDRANDOM"))
             {
-                if (randomStack.Count > 0) randomStack.Pop();
+                int minDepth = ifStack.Count > 0 ? ifStack.Peek().randomDepth : 0;
+                if (randomStack.Count > minDepth) randomStack.Pop();
                 continue;
             }
             if (IsDirective(line, "#RANDOM"))
             {
                 sawRandom = true;
-                loggedRoll = 1;
-                randomStack.Push(1);
+                if (!skipping)
+                {
+                    loggedRoll = 1;
+                    randomStack.Push(1);
+                }
                 continue;
             }
             if (IsDirective(line, "#SETRANDOM"))
             {
                 sawRandom = true;
-                int fixedRoll = int.TryParse(line[10..].Trim(), out var r) && r > 0 ? r : 1;
-                loggedRoll = fixedRoll;
-                randomStack.Push(fixedRoll);
+                if (!skipping)
+                {
+                    int fixedRoll = int.TryParse(line[10..].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var r) && r > 0 ? r : 1;
+                    loggedRoll = fixedRoll;
+                    randomStack.Push(fixedRoll);
+                }
                 continue;
             }
             if (IsDirective(line, "#ELSEIF"))
@@ -210,10 +221,11 @@ internal static class BmsConverter
                 sawRandom = true;
                 if (ifStack.Count > 0)
                 {
-                    var (outerSkip, taken, _) = ifStack.Pop();
+                    var (outerSkip, taken, _, randomDepth) = ifStack.Pop();
+                    while (randomStack.Count > randomDepth) randomStack.Pop();
                     int roll = randomStack.Count > 0 ? randomStack.Peek() : 1;
                     bool matched = !outerSkip && !taken && IsRolledBranch(line[7..], roll);
-                    ifStack.Push((outerSkip, taken || matched, matched));
+                    ifStack.Push((outerSkip, taken || matched, matched, randomDepth));
                     skipping = !matched;
                 }
                 continue;
@@ -223,9 +235,10 @@ internal static class BmsConverter
                 sawRandom = true;
                 if (ifStack.Count > 0)
                 {
-                    var (outerSkip, taken, _) = ifStack.Pop();
+                    var (outerSkip, taken, _, randomDepth) = ifStack.Pop();
+                    while (randomStack.Count > randomDepth) randomStack.Pop();
                     bool active = !outerSkip && !taken;
-                    ifStack.Push((outerSkip, true, active));
+                    ifStack.Push((outerSkip, true, active, randomDepth));
                     skipping = !active;
                 }
                 continue;
@@ -236,7 +249,7 @@ internal static class BmsConverter
                 bool outerSkip = skipping;
                 int roll = randomStack.Count > 0 ? randomStack.Peek() : 1;
                 bool matched = !outerSkip && IsRolledBranch(line[3..], roll);
-                ifStack.Push((outerSkip, matched, matched));
+                ifStack.Push((outerSkip, matched, matched, randomStack.Count));
                 skipping = !matched;
                 continue;
             }
@@ -288,7 +301,7 @@ internal static class BmsConverter
                     chart.MeterChanges.Add(measure);
                 continue;
             }
-            int w = (channel == "03" || channel == "08") ? 2 : width; // 03(16진) 및 08(#BPMxx 2자리)은 wav 폭과 무관하게 2자리 고정
+            int w = (channel is "03" or "08" or "09") ? 2 : width; // 03(16진)·08(#BPMxx 2자리)·09(STOP 2자리)은 wav 폭과 무관하게 2자리 고정
             int count = data.Length / w;
             for (int i = 0; i < count; i++)
             {
@@ -315,7 +328,10 @@ internal static class BmsConverter
         return true;
     }
 
-    private static bool IsRolledBranch(string arg, int roll) => int.TryParse(arg.Trim(), out var branch) && branch == roll;
+    private static bool IsRolledBranch(string arg, int roll) =>
+        int.TryParse(arg.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var branch) && branch == roll;
+
+    private static bool IsNonAudioChannel(string ch) => ch is "03" or "04" or "06" or "07" or "08" or "09";
 
     /// <summary>
     /// JSON 숫자를 내부 형식(double/int/long/JsonElement/문자열)과 무관하게 읽는다.
@@ -361,6 +377,7 @@ internal static class BmsConverter
         double bgmPosition = 1;
         foreach (var o in bms.Objects)
         {
+            if (IsNonAudioChannel(o.Channel)) continue;
             if (wavRoles.TryGetValue(o.Value, out var winfo) && winfo.isMusic) { bgmPosition = o.Position; break; }
         }
 
@@ -375,7 +392,7 @@ internal static class BmsConverter
         if (lanes == null || lanes.Count == 0)
         {
             var used = bms.Objects
-                .Where(o => !(wavRoles.TryGetValue(o.Value, out var wi) && (wi.isMusic || wi.role == Role.Pitch)))
+                .Where(o => !IsNonAudioChannel(o.Channel) && !(wavRoles.TryGetValue(o.Value, out var wi) && (wi.isMusic || wi.role == Role.Pitch)))
                 .Select(o => NoteChannel(o.Channel))
                 .ToHashSet();
             lanes = DefaultChannelOrder.Where(used.Contains).ToList();
@@ -394,6 +411,7 @@ internal static class BmsConverter
 
         foreach (var o in bms.Objects)
         {
+            if (IsNonAudioChannel(o.Channel)) continue;
             var hasWav = wavRoles.TryGetValue(o.Value, out var wavInfo);
             if (hasWav && wavInfo.isMusic) continue;
             var channel = NoteChannel(o.Channel);
@@ -522,7 +540,7 @@ internal static class BmsConverter
         foreach (var o in bms.Objects)
         {
             if (o.Channel == "09") { hasStop = true; continue; }
-            double? bpm = o.Channel == "03" && int.TryParse(o.Value, NumberStyles.HexNumber, null, out var hex) ? hex
+            double? bpm = o.Channel == "03" && int.TryParse(o.Value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex) ? hex
                 : o.Channel == "08" && bms.BpmTable.TryGetValue(o.Value, out var t) ? t : null;
             if (bpm > 0) bpms[o.Position.ToString("R", CultureInfo.InvariantCulture)] = bpm.Value;
         }
@@ -534,7 +552,7 @@ internal static class BmsConverter
         if (unpaired > 0)
             Core.Log.Warning($"[BMS] {log}: 짝이 맞지 않는 롱노트 오브젝트 {unpaired}개 (끝 없는 시작은 단노트로, 시작 없는 끝은 무시)");
 
-        double initialBpm = bms.Bpm > 0 ? bms.Bpm : 130;
+        double initialBpm = double.IsFinite(bms.Bpm) && bms.Bpm > 0 ? bms.Bpm : 130;
         Core.Log.Msg($"[BMS] {log}: 노트 {notes.Count} (롱 {holds}, 피치 {pitches}), 레인 [{string.Join(",", lanes.Select((c, i) => $"{i + 1}={c}"))}], " +
                      $"bpm {initialBpm}, BGM 시작 {bgmPosition}, 무시한 오브젝트 {ignored}");
 
@@ -572,7 +590,7 @@ internal static class BmsConverter
             {
                 // 값의 내부 형식(int/double/JsonElement)과 무관하게 읽는다 (ReadDouble 설명 참고)
                 double b = ReadDouble(kv.Value, 0);
-                if (TryDouble(kv.Key, out var p) && p >= 0 && b > 0)
+                if (TryDouble(kv.Key, out var p) && p >= 0 && b >= 0.1 && b <= 100000)
                     changes.Add((p, order++, b));
             }
             changes.Sort((a, c) =>
@@ -582,7 +600,7 @@ internal static class BmsConverter
             });
         }
 
-        double bpm = initialBpm > 0 ? initialBpm : 120;
+        double bpm = double.IsFinite(initialBpm) && initialBpm >= 0.1 && initialBpm <= 100000 ? initialBpm : 120;
         int i = 0;
         while (i < changes.Count && changes[i].pos <= startPos) bpm = changes[i++].bpm; // 시작 위치에서 이미 적용 중인 BPM
         double pos = startPos, remaining = Math.Max(seconds, 0);
@@ -596,7 +614,8 @@ internal static class BmsConverter
             bpm = changes[i].bpm;
             i++;
         }
-        return pos + remaining * bpm / 240.0;
+        double result = pos + remaining * bpm / 240.0;
+        return double.IsFinite(result) ? result : startPos;
     }
 
     private const int MaxTicksPerNote = 65536;

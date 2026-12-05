@@ -127,7 +127,12 @@ internal static class InGameSurface_SendGameEnd_Patch
             custom = CustomSongs.LastStarted != null;
         else
         {
-            try { custom = CustomSongs.IsCustom(patternInfo); }
+            try
+            {
+                custom = CustomSongs.IsCustom(patternInfo);
+                if (!custom && (patternInfo is null || HookGuard.IsDisabled(CustomSongs.PatternIndexHook)))
+                    custom = CustomSongs.LastStarted != null;
+            }
             catch (Exception e)
             {
                 HookGuard.Fail(Hook, e, required: true);
@@ -210,11 +215,7 @@ internal static class InGameSurface_SendGameEnd_Patch
         try { EnsureSectionRecords(request); }
         catch { }
 
-        var response = TryCreateEndGameResponse();
-
         int finalScore = FinalScore(request);
-        var snapshot = new GameEndResultSnapShot();
-
         // 서버 응답에 들어 있던 정확도/P.A.T.C.H.를 게임의 계산식으로 직접 구한다 (없으면 결과 화면이 0%, 랭크 C로 나옴)
         int accuracy = 0, mastery = 0;
         if (!HookGuard.IsDisabled(ComputeAccuracyHook))
@@ -237,12 +238,8 @@ internal static class InGameSurface_SendGameEnd_Patch
             }
         }
 
-        if (response?.PlayResult is not null)
-        {
-            bool acc = UpdateResilience.SafeSetFieldOrProperty(response.PlayResult, "NormalizedAccuracy", accuracy);
-            bool mas = UpdateResilience.SafeSetFieldOrProperty(response.PlayResult, "MasteryNormalized", mastery);
-            Core.Log.Msg($"[OfflineSession] 로컬 판정 계산: accuracy={accuracy} mastery={mastery} (PlayResult 설정 acc={acc}, mastery={mas})");
-        }
+        var response = TryCreateEndGameResponse(accuracy, mastery);
+        var snapshot = new GameEndResultSnapShot();
 
         if (!HookGuard.IsDisabled(FillSnapshotHook))
         {
@@ -337,10 +334,10 @@ internal static class InGameSurface_SendGameEnd_Patch
     private const string FillSnapshotHook = "OfflineSession.FillSnapshot";
     private const string ResponseArraysHook = "OfflineSession.ResponseArrays";
 
-    private static EndGameResponse TryCreateEndGameResponse()
+    private static EndGameResponse TryCreateEndGameResponse(int accuracy, int mastery)
     {
         if (HookGuard.IsDisabled(CreateEndGameResponseHook)) return null;
-        try { return CreateEndGameResponse(); }
+        try { return CreateEndGameResponse(accuracy, mastery); }
         catch (Exception e)
         {
             if (!HookGuard.Fail(CreateEndGameResponseHook, e))
@@ -350,10 +347,14 @@ internal static class InGameSurface_SendGameEnd_Patch
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(CreateEndGameResponseHook)]
-    private static EndGameResponse CreateEndGameResponse()
+    private static EndGameResponse CreateEndGameResponse(int accuracy, int mastery)
     {
         var response = new EndGameResponse();
-        response.PlayResult = new PlayResult();
+        var playResult = new PlayResult();
+        bool acc = UpdateResilience.SafeSetFieldOrProperty(playResult, "NormalizedAccuracy", accuracy);
+        bool mas = UpdateResilience.SafeSetFieldOrProperty(playResult, "MasteryNormalized", mastery);
+        Core.Log.Msg($"[OfflineSession] 로컬 판정 계산: accuracy={accuracy} mastery={mastery} (PlayResult 설정 acc={acc}, mastery={mas})");
+        response.PlayResult = playResult;
         if (!HookGuard.IsDisabled(ResponseArraysHook))
         {
             try { SetEmptyResponseArrays(response); }

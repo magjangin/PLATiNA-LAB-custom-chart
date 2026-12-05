@@ -3,6 +3,7 @@
 > `AGENTS.md`에서 2026-12-01에 분리한 원문입니다 (내용 무손실, 상대 링크만 `../../` 기준으로 보정). 허브: [AGENTS.md](../../AGENTS.md)
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 45차(v1.5.16) 인게임 확인: `SendGameEnd` 커스텀 곡 유출 차단 및 결과 화면(`CreateEndGameResponse`), `PlayOverlay.FindFont` 지연 복구 및 `Reset()` 예외 방어, `CustomMedia.GetCover` 실패 커버 스로틀, 온라인 선곡 스크롤(`SongOwnershipStore` 락 프리) 정상 동작 확인.
 - 44차(v1.5.15) 인게임 확인: `PlayOverlay` 창 최소화/복원 시 UI 안전 유지, 지연 폰트 적용(`EnsureFontApplied`), `BindKeys` 재바인딩 및 `LoadRanges` NaN 차단 정상 동작 확인.
 - 43차(v1.5.14) 인게임 확인: 중첩 `#RANDOM`/`#IF` BMS 차트 변환, `PatternParser.Parse(Stream)` 단독 경로 커스텀 곡 교체, `ExtendToMediaLength`의 `bgms` 다중 항목·미디어 부재 로그 정상 출력 확인.
 - 42차(v1.5.13) 인게임 확인: `config.txt` 편집기 저장 중 핫리로드(공유 위반 시 이전 값 유지), `OfflineUserId` 빈 GUID/`0` 차단 경고 확인.

@@ -1,3 +1,4 @@
+using System.Globalization;
 using MelonLoader.Utils;
 
 namespace PLATiNALAB.Mod;
@@ -16,23 +17,23 @@ namespace PLATiNALAB.Mod;
 internal static class Offline
 {
     public static bool Enabled { get; private set; }
-    public static bool Initialized { get; private set; }
+    private static int s_initialized;
+    public static bool Initialized => Volatile.Read(ref s_initialized) != 0;
 
     public static string Nickname { get; private set; } = ModConfig.DefaultOfflineNickname;
     public static string UserId { get; private set; } = ModConfig.DefaultOfflineUserId;
 
-    /// <summary>UserId를 CSteamID 값으로. GUID 등 숫자가 아니면 기본 64비트 스팀 ID를 돌려준다.</summary>
-    public static ulong SteamId64 =>
-        ulong.TryParse(UserId, out var v) ? v
-        : (ulong.TryParse(ModConfig.DefaultOfflineUserId, out var def) ? def : 76561197960265729UL);
+    /// <summary>UserId를 CSteamID 값으로. GUID 등 숫자가 아니면 기본 64비트 스팀 ID를 돌려준다 (Init에서 1회 계산).</summary>
+    public static ulong SteamId64 { get; private set; } = 76561197960265729UL;
 
     public static void Init()
     {
-        if (Initialized) return;
+        if (Interlocked.Exchange(ref s_initialized, 1) != 0) return;
         Enabled = ModConfig.OfflineMode;
         Nickname = string.IsNullOrWhiteSpace(ModConfig.OfflineNickname) ? ModConfig.DefaultOfflineNickname : ModConfig.OfflineNickname;
         UserId = string.IsNullOrWhiteSpace(ModConfig.OfflineUserId) ? ModConfig.DefaultOfflineUserId : ModConfig.OfflineUserId;
-        Initialized = true;
+        SteamId64 = ulong.TryParse(UserId, NumberStyles.None, CultureInfo.InvariantCulture, out var sid) && sid > 0 ? sid
+            : (ulong.TryParse(ModConfig.DefaultOfflineUserId, NumberStyles.None, CultureInfo.InvariantCulture, out var def) && def > 0 ? def : 76561197960265729UL);
         s_initTick = Environment.TickCount64;
         SongOwnership.Load();
         if (Enabled)
@@ -87,12 +88,12 @@ internal static class Offline
         if (!s_warnState.TryGetValue(key, out var st))
         {
             if (s_warnState.Count >= 256) s_warnState.Clear();
-            st = s_warnState.GetOrAdd(key, new long[] { 0, 0 });
+            st = s_warnState.GetOrAdd(key, new long[] { long.MinValue, 0 });
         }
         long now = Environment.TickCount64;
         lock (st)
         {
-            if (st[0] > 0 && now - st[0] < WindowMs) { st[1]++; return; }
+            if (st[0] != long.MinValue && now - st[0] < WindowMs) { st[1]++; return; }
             long skipped = st[1];
             st[0] = now;
             st[1] = 0;
@@ -163,7 +164,7 @@ internal static class SongOwnership
             return true;
         }
         result = s_store.Resolve(id, kind, out bool known);
-        if (!known && id != null && Interlocked.Increment(ref s_missingLogged) == 1)
+        if (!known && id != null && Interlocked.CompareExchange(ref s_missingLogged, 1, 0) == 0)
             Core.Log.Warning($"[Ownership] 소유 기록이 없는 공식 곡('{id}' 등)은 잠긴 상태로 표시합니다. " +
                              "OfflineMode=0으로 스팀 온라인 실행 후 선곡 화면을 한 번 열면 보유한 곡이 기록됩니다.");
         return false;
