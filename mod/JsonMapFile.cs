@@ -84,6 +84,7 @@ internal static class JsonMapFile
 
     public static bool Write(string path, IReadOnlyDictionary<string, int> map, Action<string> warn)
     {
+        if (string.IsNullOrEmpty(path)) return false;
         lock (s_writeLock)
         {
             try

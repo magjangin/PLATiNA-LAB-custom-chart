@@ -55,6 +55,8 @@ static class OfflineCheck
             if (d.AttributeType.Name is not ("HarmonyPatch" or "HarmonyPatchAttribute")) continue;
             foreach (var arg in d.ConstructorArguments)
                 if (arg.Value is Type t) return t;
+            foreach (var named in d.NamedArguments)
+                if (named.MemberName == "declaringType" && named.TypedValue.Value is Type dt) return dt;
         }
         return null;
     }
@@ -64,6 +66,8 @@ static class OfflineCheck
         byte[] il;
         try { il = m.GetMethodBody()?.GetILAsByteArray(); } catch { return false; }
         if (il == null) return false;
+        Type[] typeArgs = m.DeclaringType?.IsGenericType == true ? m.DeclaringType.GetGenericArguments() : null;
+        Type[] methodArgs = m.IsGenericMethod ? m.GetGenericArguments() : null;
         int i = 0;
         while (i < il.Length)
         {
@@ -76,7 +80,7 @@ static class OfflineCheck
                 {
                     try
                     {
-                        var member = m.Module.ResolveMethod(BitConverter.ToInt32(il, i));
+                        var member = m.Module.ResolveMethod(BitConverter.ToInt32(il, i), typeArgs, methodArgs);
                         if (member?.DeclaringType?.FullName == "PLATiNALAB.Mod.Offline" && member.Name is "get_Enabled" or "ShouldBlockQuit")
                             return true;
                     }

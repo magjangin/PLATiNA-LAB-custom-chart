@@ -203,6 +203,7 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
         if (donor == null && collection._categoryResourceDataSet?.Length > 0) donor = collection._categoryResourceDataSet[0];
 
         var ds = UnityEngine.ScriptableObject.CreateInstance(Il2CppType.Of<SongCategoryResourceDataSet>()).Cast<SongCategoryResourceDataSet>();
+        if (ds is null) return null;
         ds.hideFlags = UnityEngine.HideFlags.DontUnloadUnusedAsset;
         ds._categoryKey = CustomSongs.CategoryTag;
         ds._displayedName = DisplayedName;
@@ -226,6 +227,7 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
     {
         var donor = collection.GetDataSet(DonorKey);
         var ds = UnityEngine.ScriptableObject.CreateInstance(Il2CppType.Of<SongCategoryResourceDataSet>()).Cast<SongCategoryResourceDataSet>();
+        if (ds is null) return null;
         ds.hideFlags = UnityEngine.HideFlags.DontUnloadUnusedAsset;
         UpdateResilience.SafeSetFieldOrProperty(ds, "categoryKey", CustomSongs.CategoryTag);
         UpdateResilience.SafeSetFieldOrProperty(ds, "displayedName", DisplayedName);
