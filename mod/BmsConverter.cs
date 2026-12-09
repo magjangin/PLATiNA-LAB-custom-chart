@@ -51,6 +51,8 @@ internal static class BmsConverter
 
     public const int PitchKey = 255;
     private static readonly string[] DefaultChannelOrder = { "16", "11", "12", "13", "14", "15", "18", "19" };
+    /// <summary>1P 채널에 노트가 하나도 없을 때(2P 쪽에만 찍은 차트) 쓰는 2P 순서 (48차: 예전에는 노트 0개로 조용히 변환됐다).</summary>
+    private static readonly string[] DefaultChannelOrder2P = { "26", "21", "22", "23", "24", "25", "28", "29" };
     private static readonly string[] Extensions = { ".bms", ".bme", ".bml", ".pms" };
     private static readonly char[] HeaderSeparators = { ' ', '\t' };
 
@@ -396,6 +398,12 @@ internal static class BmsConverter
                 .Select(o => NoteChannel(o.Channel))
                 .ToHashSet();
             lanes = DefaultChannelOrder.Where(used.Contains).ToList();
+            if (lanes.Count == 0)
+            {
+                lanes = DefaultChannelOrder2P.Where(used.Contains).ToList();
+                if (lanes.Count > 0)
+                    Core.Log.Warning($"[BMS] {log}: 1P 노트 채널이 없어 2P 채널({string.Join(",", lanes)})을 레인으로 씁니다");
+            }
             if (lanes.Count > 4)
                 Core.Log.Warning($"[BMS] {log}: 노트 채널 {lanes.Count}개 ({string.Join(",", lanes)}) → 앞 4개만 사용. info.txt `lanes = ..`로 지정 가능");
             lanes = lanes.Take(4).ToList();
@@ -697,6 +705,23 @@ internal static class BmsConverter
                 level = Math.Clamp(rounded, 1, 99);
                 return true;
             }
+        }
+        // 48차: "12+", "Lv.7", "★5" 같은 표기는 예전에 레벨 1로 떨어졌다 → 첫 숫자 덩어리를 쓴다 (음수 부호는 보지 않음)
+        if (string.IsNullOrEmpty(s)) return false;
+        int start = -1, end = -1;
+        for (int i = 0; i < s.Length; i++)
+        {
+            bool digit = s[i] is >= '0' and <= '9';
+            if (digit && start < 0) start = i;
+            else if (!digit && start >= 0) { end = i; break; }
+        }
+        if (start < 0) return false;
+        if (end < 0) end = s.Length;
+        if (start > 0 && s[start - 1] == '-') return false;
+        if (int.TryParse(s.AsSpan(start, Math.Min(end - start, 6)), NumberStyles.None, CultureInfo.InvariantCulture, out var lead) && lead > 0)
+        {
+            level = Math.Clamp(lead, 1, 99);
+            return true;
         }
         return false;
     }

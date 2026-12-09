@@ -2,7 +2,7 @@
 
 Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, `Il2CppPlatinaLab.DataModel.dll`, `Il2CppHighendGames.HEAudio.dll`, `Il2CppR3.dll`, `Unity.Addressables.dll`)에서 현재 모드가 실제로 후킹하는 메서드 목록입니다.
 
-> **검증 기준:** Build `26909943` (`GameAssembly.dll` 107,589,120바이트), v1.5.18, `[HarmonyPatch]` 72개(오프라인 전용 44개 포함) + 동적 `Locate` 3건 + 선택 진단 패치 5건.
+> **검증 기준:** Build `26909943` (`GameAssembly.dll` 107,589,120바이트), v1.5.19, `[HarmonyPatch]` 72개(오프라인 전용 44개 포함) + 동적 `Locate` 3건 + 선택 진단 패치 5건.
 > **필수 패치(`ModHealth.s_requiredPatches`)**는 굵게(**필수**) 표기했습니다. 필수 패치가 하나라도 누락되면 커스텀 곡 주입이 자동으로 꺼집니다.
 
 ---
