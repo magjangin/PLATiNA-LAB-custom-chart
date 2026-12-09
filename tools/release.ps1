@@ -88,4 +88,12 @@ finally {
     if (Test-Path $notesFile) { Remove-Item $notesFile -Force -ErrorAction SilentlyContinue }
     if ((Test-Path $dist) -and @(Get-ChildItem -Force $dist).Count -eq 0) { Remove-Item $dist -Force -ErrorAction SilentlyContinue }
 }
+# 55차: 업로드된 에셋이 로컬 DLL과 같은 크기인지 확인한다 (네트워크 중단으로 잘린 업로드·다른 파일 업로드를 배포 직후 잡는다)
+$localSize = (Get-Item $dll).Length
+$assetJson = & gh release view $tag --json assets
+if ($LASTEXITCODE -ne 0) { throw "릴리즈 $tag 확인 실패 (gh release view)" }
+$asset = ($assetJson | ConvertFrom-Json).assets | Where-Object { $_.name -eq 'PLATiNALAB.Mod.dll' } | Select-Object -First 1
+if ($null -eq $asset) { throw "릴리즈 $tag 에 PLATiNALAB.Mod.dll 에셋이 없습니다" }
+if ([long]$asset.size -ne $localSize) { throw "릴리즈 에셋 크기($($asset.size))가 로컬 DLL($localSize)과 다릅니다 — 에셋을 지우고 다시 올리세요" }
+Write-Host "에셋 확인: PLATiNALAB.Mod.dll $localSize 바이트 일치"
 Write-Host "릴리즈 게시 완료: $tag"
