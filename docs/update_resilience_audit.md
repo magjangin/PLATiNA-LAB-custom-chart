@@ -1027,6 +1027,22 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - `StoryManager.IsStoryRead`는 오프라인에서 모든 스토리를 읽음으로 답한다 (프롤로그 스킵 설계, 기존 동작).
 - 커튼 정리·`SongOwnershipStore`는 문제 없음.
 
+## 52차 (2026-12-09): `ModConfig`·`EncodingHelper`·`TextSanitizer` 정독 — 설정 줄 끝 주석 · 전각 구분자 → v1.5.23
+
+대상: `ModConfig.cs`(341줄)·`EncodingHelper.cs`(231줄)·`TextSanitizer.cs`(105줄) 전수 정독 (10회 연속 감사의 7회차).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0. **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C52-1 | `ModConfig.Load` | `키=값 # 설명` 형식이 값 해석 실패 → 기본값 | `StripInlineComment`: 공백/탭 뒤의 `#`·`//`부터 제거 |
+| C52-2 | `ModConfig.Load` | 구분자가 `=`뿐 → `AutoPlay＝1` 무시 | `=`·`＝` 둘 다 |
+| C52-3 | `OfflineNickname` | 특수 공백·따옴표 미정규화 | `TextSanitizer.Sanitize` 후 32자 제한 |
+
+확인만 하고 고치지 않은 것:
+- `StripInlineComment`는 하네스 단위 테스트를 넣지 않았다: `ModConfig` 정적 초기화가 Unity `Color` 생성자(IL2CPP)를 불러 하네스(순수 .NET)에서 타입 초기화가 실패한다.
+- `EncodingHelper`: 깨진 바이트 한 개로 후보에서 빠지는 엄격 채점, 전부 무효면 CP949 — 기존 설계 유지. `TextSanitizer`: 문제 없음.
+- 셸 heredoc이 `'\t'`를 실제 탭으로 바꿔 넣는 일이 다시 있었다 (48차의 `'\n'`과 같은 원인, 스크립트 파일로 우회).
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

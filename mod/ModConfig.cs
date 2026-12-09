@@ -151,9 +151,10 @@ DiagnosticLogs=0
             {
                 var line = raw.Trim().TrimStart('\uFEFF').Trim();
                 if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal) || line.StartsWith("//", StringComparison.Ordinal)) continue;
-                int eq = line.IndexOf('=');
+                // 52차: 중국어·일본어 IME의 전각 '＝'도 구분자로 받는다 (info.txt와 같은 기준)
+                int eq = line.IndexOfAny(Separators);
                 if (eq <= 0) continue;
-                Apply(line[..eq].Trim(), line[(eq + 1)..].Trim());
+                Apply(line[..eq].Trim(), StripInlineComment(line[(eq + 1)..]).Trim());
             }
             s_lastStamp = stamp;
             if (DiagnosticLogs && Core.Patcher != null) DiagnosticPatches.Apply(Core.Patcher);
@@ -165,6 +166,23 @@ DiagnosticLogs=0
         {
             Core.Log.Warning($"[Config] config.txt 읽기 실패, 이전 값 유지: {e.Message}");
         }
+    }
+
+    private static readonly char[] Separators = { '=', '＝' };
+
+    /// <summary>
+    /// 값 뒤의 줄 끝 주석(공백 + # 또는 //)을 뗀다 (52차). 예전에는 "AutoPlay=1 # 켜기"가 켜기/끄기로 해석되지 않아
+    /// 경고와 함께 기본값(꺼짐)으로 떨어졌다. 색 값처럼 #으로 시작하는 값은 앞에 공백이 없으므로 그대로 남는다.
+    /// </summary>
+    internal static string StripInlineComment(string value)
+    {
+        for (int i = 1; i < value.Length; i++)
+        {
+            if (value[i - 1] is not (' ' or '\t')) continue;
+            if (value[i] == '#' || (value[i] == '/' && i + 1 < value.Length && value[i + 1] == '/'))
+                return value[..i];
+        }
+        return value;
     }
 
     private static void ResetToDefaults()
@@ -197,7 +215,7 @@ DiagnosticLogs=0
             case "allperfect": AllPerfect = Bool(key, value, AllPerfect); break;
             case "diagnosticlogs": DiagnosticLogs = Bool(key, value, DiagnosticLogs); break;
             case "offlinemode": OfflineMode = Bool(key, value, OfflineMode); break;
-            case "offlinenickname": OfflineNickname = Text(key, value, DefaultOfflineNickname, 32); break;
+            case "offlinenickname": OfflineNickname = Text(key, TextSanitizer.Sanitize(value), DefaultOfflineNickname, 32); break;
             case "offlineuserid":
                 if ((ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id64) && id64 > 0) ||
                     (Guid.TryParse(value, out var g) && g != Guid.Empty))
