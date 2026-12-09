@@ -981,7 +981,7 @@ internal static class Application_Quit_Patch
     private static bool Prefix()
     {
         if (!Offline.ShouldBlockQuit(out var reason)) return true;
-        Offline.WarnThrottled("Application.Quit", $"[SteamBypass] Application.Quit() 차단 ({reason}) — 오프라인 실행 유지. 다시 종료하려면 잠시 뒤 메뉴에서 종료하세요.");
+        Offline.WarnThrottled("Application.Quit", $"[SteamBypass] Application.Quit() 차단 ({reason}) — 오프라인 실행 유지. 종료하려면 2초 뒤 다시 종료를 누르세요.");
         return false;
     }
 }
@@ -997,7 +997,7 @@ internal static class Application_QuitExitCode_Patch
     private static bool Prefix(int exitCode)
     {
         if (!Offline.ShouldBlockQuit(out var reason)) return true;
-        Offline.WarnThrottled("Application.QuitExitCode", $"[SteamBypass] Application.Quit({exitCode}) 차단 ({reason}) — 오프라인 실행 유지. 다시 종료하려면 잠시 뒤 메뉴에서 종료하세요.");
+        Offline.WarnThrottled("Application.QuitExitCode", $"[SteamBypass] Application.Quit({exitCode}) 차단 ({reason}) — 오프라인 실행 유지. 종료하려면 2초 뒤 다시 종료를 누르세요.");
         return false;
     }
 }
