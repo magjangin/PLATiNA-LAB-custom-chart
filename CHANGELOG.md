@@ -5,6 +5,15 @@
 
 ## [Unreleased]
 
+## [1.5.21] - 2026-12-09
+
+### 수정 (미디어 길이)
+- 조각(fragmented) MP4는 `mvhd` 길이가 0/미정이라 영상 길이를 못 읽어 곡이 기반 곡 길이에서 끝날 수 있던 문제. `moov/mvex/mehd`의 `fragment_duration`(v0/v1)을 읽는다.
+- `fmt` 청크의 byteRate를 0으로 적은 WAV를 샘플레이트 × blockAlign으로 계산한다.
+
+### 하네스
+- `[PureLogic]`에 조각 MP4(mehd 7.0초)·byteRate 0 WAV(2.0초) 회귀 테스트 추가.
+
 ## [1.5.20] - 2026-12-09
 
 ### 수정 (키뷰어)

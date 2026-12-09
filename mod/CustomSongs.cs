@@ -1057,7 +1057,7 @@ internal static class CustomSongs
         if (song.MusicPath != null && music == null)
             Core.Log.Warning($"[CustomSongs] {song.Id} 음원 길이를 읽지 못했습니다 ({Path.GetFileName(song.MusicPath)}: Ogg Vorbis/WAV만 지원). 곡이 중간에 끝날 수 있으니 chart endPosition을 직접 확인하세요.");
         if (song.VideoPath != null && video == null)
-            Core.Log.Warning($"[CustomSongs] {song.Id} 영상 길이를 읽지 못했습니다 ({Path.GetFileName(song.VideoPath)}: moov가 앞/뒤에 있는 일반 MP4만 지원).");
+            Core.Log.Warning($"[CustomSongs] {song.Id} 영상 길이를 읽지 못했습니다 ({Path.GetFileName(song.VideoPath)}: moov가 앞/뒤에 있는 MP4와 mehd가 있는 조각 MP4만 지원).");
         double seconds = Math.Max(music ?? 0, video ?? 0);
         if (seconds <= 0) return;
 
