@@ -396,6 +396,7 @@ internal static class InGameSurface_SendGameEnd_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(ComputeMasteryHook)]
     private static int ComputeMastery(PatternInfo patternInfo, int accuracy)
     {
+        if (patternInfo is null) return 0; // 46차: null이면 게임 계산식이 NRE → 매 결과마다 경고만 남기던 것을 조용히 0
         var m = Il2CppPlatinaLab.Main.Mastery.Utility.MasteryV2Formula.CalcFromPatternInfo(patternInfo, accuracy);
         if (!HookGuard.IsDisabled(ReadMasteryRawDirectHook))
         {
