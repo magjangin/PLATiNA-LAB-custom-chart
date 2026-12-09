@@ -984,6 +984,20 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - `info.txt`의 알 수 없는 키도 `TryPlayLevel`로 레벨 후보가 되지만, 난이도 이름과 같은 키만 쓰이므로 영향 없음.
 - 하네스 소스 편집 시 셸 heredoc 안의 `'\n'`이 실제 줄바꿈으로 바뀌어 CS1010이 났다 (스크립트 파일로 우회).
 
+## 49차 (2026-12-09): `PlayOverlay` 정독 — 포커스 상실 시 키뷰어 고착 · 입력 스레드 IL2CPP 호출 제거 → v1.5.20
+
+대상: `PlayOverlay.cs`(888줄) 전수 정독 (10회 연속 감사의 4회차).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[Layout]` 420·`[Body]` 615). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C49-1 | 키뷰어 누름 상태 | 포커스를 잃으면 뗌 입력이 오지 않아 칸이 눌린 채 고착 | `CheckFocus`: `RecheckFrames`(30)마다 `Application.isFocused`를 읽어 잃는 순간 `s_pressed` 전부 해제 |
+| C49-2 | `ProcessInputEvent` Prefix (입력 스레드) | 키 이벤트마다 `player.LineMode` runtime invoke | `s_boundPlayer`(포인터) 일치 시 생략, `Reset`에서 비움 |
+
+확인만 하고 고치지 않은 것:
+- 판정 틱 만료는 `Time.time` 기준이라 일시정지 중에는 틱이 사라지지 않는다 (일시정지 화면에서 마지막 판정을 볼 수 있어 유지).
+- `OverlayScale`을 자주 바꾸면 모양 스프라이트 캐시가 최대 128개까지 쌓인다 (초과 시 일괄 파기, 기존 동작).
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
