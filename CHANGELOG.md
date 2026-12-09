@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+## [1.5.17] - 2026-12-09
+
+### 수정 (업데이트 내성 · 안정성)
+- `SongCategoryResourceCollection.GetDataSet`: custom 카테고리 리소스 세트를 기증 세트(`all`) 없이 처음 만들면 그 실행 내내 배경·색이 빈 세트로 고정되던 문제. 기증 세트가 없었으면 2초 간격으로 최대 5회 다시 만든다.
+- `OfflineSession.ComputeMastery`: `PatternInfo`가 없으면 게임 계산식이 NRE를 던져 결과마다 경고가 남던 것을 0으로 조용히 처리.
+- `SongInfo.IsNewSongMarkTarget` 훅의 HookGuard 키 문자열 중복을 `const`로 통일 (규칙 6).
+
 ## [1.5.16] - 2026-12-05
 
 ### 수정 (업데이트 내성 · 유출 차단 · 파싱 안정성)
