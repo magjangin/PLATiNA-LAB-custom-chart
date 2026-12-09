@@ -754,6 +754,25 @@ internal static class PureLogicTests
             failed++;
         }
 
+        // 2-b2) 50차: fragmented MP4 — mvhd duration 0, moov/mvex/mehd(version 0) fragment_duration=7000 → 7.0s
+        var fragPath = Path.Combine(tmp, "test_frag.mp4");
+        var frag = new byte[48 + 8 + 16];
+        mp4.CopyTo(frag, 0);
+        BinaryPrimitives.WriteUInt32BigEndian(frag.AsSpan(0, 4), (uint)frag.Length);
+        BinaryPrimitives.WriteUInt32BigEndian(frag.AsSpan(32, 4), 0); // mvhd duration 0
+        BinaryPrimitives.WriteUInt32BigEndian(frag.AsSpan(48, 4), 24);
+        Encoding.ASCII.GetBytes("mvex").CopyTo(frag, 52);
+        BinaryPrimitives.WriteUInt32BigEndian(frag.AsSpan(56, 4), 16);
+        Encoding.ASCII.GetBytes("mehd").CopyTo(frag, 60);
+        BinaryPrimitives.WriteUInt32BigEndian(frag.AsSpan(68, 4), 7000);
+        File.WriteAllBytes(fragPath, frag);
+        var fragSec = MediaDuration.Mp4(fragPath);
+        if (fragSec == null || Math.Abs(fragSec.Value - 7.0) > 0.001)
+        {
+            Console.WriteLine($"   [FAIL MediaDuration.Mp4] fragmented mehd {fragSec} (기대 7.0)");
+            failed++;
+        }
+
         // 2-c) WAV: fmt(byteRate=176400) + data(352800B) = 2.0s. Audio()가 RIFF 헤더로 WAV를 알아본다.
         var wavPath = Path.Combine(tmp, "test.wav");
         var wav = new byte[12 + 24 + 8 + 352800];
@@ -775,6 +794,17 @@ internal static class PureLogicTests
         if (wavSec == null || Math.Abs(wavSec.Value - 2.0) > 0.001)
         {
             Console.WriteLine($"   [FAIL MediaDuration.Audio] WAV {wavSec} (기대 2.0)");
+            failed++;
+        }
+        // 2-c2) 50차: byteRate=0으로 적힌 WAV는 샘플레이트 × blockAlign(44100 × 4)으로 계산
+        var wavZeroRatePath = Path.Combine(tmp, "test_zero_rate.wav");
+        var wavZr = (byte[])wav.Clone();
+        BinaryPrimitives.WriteUInt32LittleEndian(wavZr.AsSpan(28, 4), 0);
+        File.WriteAllBytes(wavZeroRatePath, wavZr);
+        var wavZrSec = MediaDuration.Audio(wavZeroRatePath);
+        if (wavZrSec == null || Math.Abs(wavZrSec.Value - 2.0) > 0.001)
+        {
+            Console.WriteLine($"   [FAIL MediaDuration.Audio] WAV byteRate=0 {wavZrSec} (기대 2.0)");
             failed++;
         }
         // 2-d) WAV data 청크가 fmt 청크보다 앞에 와도(표준 허용) 길이를 읽어야 한다
