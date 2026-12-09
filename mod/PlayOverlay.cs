@@ -54,6 +54,12 @@ internal static class PlayOverlay
     private static bool[] s_pressedBuffer = Array.Empty<bool>(); // GC allocation 방지용 재사용 버퍼
     private static int s_pitchIndex = -1;
     private static int s_mode = (int)LineModeType.None;
+    /// <summary>
+    /// 키 배열을 묶은 PatternPlayer 포인터 (49차). 예전에는 키 입력마다 입력 스레드에서 player.LineMode 게터(il2cpp_runtime_invoke)를
+    /// 불러 라인 모드가 바뀌었는지 확인했다. 곡 도중에는 라인 모드가 바뀌지 않으므로 같은 플레이어면 건너뛴다. Reset(곡 시작)에서 비운다.
+    /// </summary>
+    private static IntPtr s_boundPlayer;
+    private static bool s_focusLost;
 
     // ---------------- UI ----------------
     private static GameObject s_root;
@@ -116,7 +122,7 @@ internal static class PlayOverlay
     public static void Reset()
     {
         lock (s_lock) { s_pending.Clear(); s_hasPending = false; s_history.Clear(); s_last = null; }
-        lock (s_keyLock) { s_laneOfKey = null; s_mode = (int)LineModeType.None; s_pressed = Array.Empty<bool>(); s_labels = Array.Empty<string>(); }
+        lock (s_keyLock) { s_laneOfKey = null; s_boundPlayer = IntPtr.Zero; s_mode = (int)LineModeType.None; s_pressed = Array.Empty<bool>(); s_labels = Array.Empty<string>(); }
         // 곡 시작마다 설정 파일을 다시 읽으므로(색·모양·위치) 그리기 캐시도 비운다
         s_barLayoutValid = false;
         s_keyLayoutValid = false;
@@ -189,6 +195,7 @@ internal static class PlayOverlay
                 s_screenW = Screen.width;
                 s_screenH = Screen.height;
                 if (s_built && s_root == null) DestroyRoot(); // 누가 파괴했으면 정리 후 다시 만든다
+                if (showKeys) CheckFocus();
             }
             if (!s_built)
             {
@@ -220,6 +227,21 @@ internal static class PlayOverlay
                 try { DestroyRoot(); } catch { }
             }
         }
+    }
+
+    /// <summary>
+    /// 창이 포커스를 잃으면(Alt+Tab 등) 누르고 있던 키의 뗌 이벤트가 게임에 들어오지 않아 키뷰어 칸이 다음 입력까지 눌린 채 남았다 (49차).
+    /// 포커스를 잃는 순간 누름 상태를 모두 지운다. RecheckFrames마다 한 번만 읽는다 (Application.isFocused도 IL2CPP 호출).
+    /// </summary>
+    private static void CheckFocus()
+    {
+        bool focused;
+        try { focused = Application.isFocused; }
+        catch { return; }
+        if (focused) { s_focusLost = false; return; }
+        if (s_focusLost) return;
+        s_focusLost = true;
+        lock (s_keyLock) Array.Clear(s_pressed);
     }
 
     private static void DestroyRoot()
@@ -655,18 +677,23 @@ internal static class PlayOverlay
         [MethodImpl(MethodImplOptions.NoInlining), Guarded("PatternPlayer.ProcessInputEvent")]
         private static void HandleInput(PatternPlayer player, PatternPlayer.InputEvent input)
         {
-            var mode = player.LineMode;
+            var ptr = player.Pointer;
             lock (s_keyLock)
             {
-                if (s_laneOfKey == null || s_mode != (int)mode)
+                if (s_laneOfKey == null || s_boundPlayer != ptr)
                 {
-                    if (HookGuard.IsDisabled("PlayOverlay.BindKeys")) return;
-                    try { BindKeys(mode); }
-                    catch (Exception e)
+                    var mode = player.LineMode;
+                    if (s_laneOfKey == null || s_mode != (int)mode)
                     {
-                        HookGuard.Fail("PlayOverlay.BindKeys", e);
-                        return;
+                        if (HookGuard.IsDisabled("PlayOverlay.BindKeys")) return;
+                        try { BindKeys(mode); }
+                        catch (Exception e)
+                        {
+                            HookGuard.Fail("PlayOverlay.BindKeys", e);
+                            return;
+                        }
                     }
+                    s_boundPlayer = ptr;
                 }
                 if (s_laneOfKey != null && s_laneOfKey.TryGetValue(input.KeyCode, out var index) && index < s_pressed.Length)
                     s_pressed[index] = input.IsPressed;
