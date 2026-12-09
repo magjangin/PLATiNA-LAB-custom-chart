@@ -3,6 +3,7 @@
 > `AGENTS.md`에서 2026-12-01에 분리한 원문입니다 (내용 무손실, 상대 링크만 `../../` 기준으로 보정). 허브: [AGENTS.md](../../AGENTS.md)
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 46차(v1.5.17) 인게임 확인: 선곡 화면 진입 직후 custom 카테고리 라벨이 다른 카테고리와 같은 배경·색으로 보이는지(`[CustomSongs] custom 카테고리 리소스 세트 생성 (배경/색 차용: all)` 로그), 결과 화면 P.A.T.C.H. 정상.
 - 45차(v1.5.16) 인게임 확인: `SendGameEnd` 커스텀 곡 유출 차단 및 결과 화면(`CreateEndGameResponse`), `PlayOverlay.FindFont` 지연 복구·`Reset()` 예외 방어·`RegisterHit` NaN 차단, `CustomMedia.GetCover` 실패 커버 스로틀·`FromHEAudioClip` 인자 미바인딩, 온라인 선곡 스크롤(`SongOwnershipStore` 락 프리) 정상 동작 확인.
 - 44차(v1.5.15) 인게임 확인: `PlayOverlay` 창 최소화/복원 시 UI 안전 유지, 지연 폰트 적용(`EnsureFontApplied`), `BindKeys` 재바인딩 및 `LoadRanges` NaN 차단 정상 동작 확인.
 - 43차(v1.5.14) 인게임 확인: 중첩 `#RANDOM`/`#IF` BMS 차트 변환, `PatternParser.Parse(Stream)` 단독 경로 커스텀 곡 교체, `ExtendToMediaLength`의 `bgms` 다중 항목·미디어 부재 로그 정상 출력 확인.

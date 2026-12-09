@@ -940,6 +940,21 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 
 확인 항목 (인게임): `docs/handover/next-steps.md`의 45차 항목.
 
+## 46차 (2026-12-09): 세션·판정 패치 정독 — custom 카테고리 기증 세트 재시도 · P.A.T.C.H. null 가드 → v1.5.17
+
+대상: `OfflineSession`(443줄)·`CustomSongPatches`(448줄) 전수 정독 (10회 연속 감사의 1회차, 회차마다 파일 묶음을 나눠 정독).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[Layout]` 416·`[Body]` 611·`[GuardKey]` 보고 전용 0 포함 전 항목 실패 0). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C46-1 | `SongCategoryResourceCollection_GetDataSet_Patch` | 카테고리 UI가 `all` 리소스보다 먼저 그려지면 기증 세트 없이 만든 세트(배경·색 없음)를 `s_dataSet`에 영구 캐시 → custom 라벨이 실행 내내 빈 판 | `s_lastCreateHadDonor`로 기증 여부를 기록, 없었으면 2초 간격 최대 5회 재생성 (실패하면 이전 세트 유지) |
+| C46-2 | `OfflineSession.ComputeMastery` | `patternInfo`가 null이면 `MasteryV2Formula.CalcFromPatternInfo`가 NRE → 비바인딩 예외라 결과마다 경고 | null이면 0 |
+| C46-3 | `SongInfo_IsNewSongMarkTarget_Patch` | 키 `"EncryptedBool"` 문자열 리터럴 2곳 (규칙 6: 키는 const 한 곳) | `const string Hook` |
+
+확인만 하고 고치지 않은 것:
+- `SendGameEnd`에서 커스텀 곡인데 훅 자체가 꺼진 경우 `__result`를 기본값(`default(UniTask)`)으로 두고 원본을 막는다. 결과 화면이 비정상일 수 있지만 커스텀 점수를 서버로 보내지 않는 것이 우선이라 유지.
+- `PatternPlayer.DetermineRunning` 보류 플래그는 메인·입력 두 스레드가 동시에 세우고 지울 수 있으나, 실제 종료 신호를 지워도 다음 호출(`CurrentTime >= EndAt`)에서 게임이 다시 세우므로 자가 회복된다.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

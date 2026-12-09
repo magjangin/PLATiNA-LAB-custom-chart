@@ -121,15 +121,17 @@ internal static class SongInfo_IsLock_Patch
 [HarmonyPatch(typeof(SongInfo), nameof(SongInfo.IsNewSongMarkTarget))]
 internal static class SongInfo_IsNewSongMarkTarget_Patch
 {
+    private const string Hook = "EncryptedBool"; // SongInfo_IsLock_Patch와 같은 키 (EncryptedBool 변환이 깨지면 둘 다 끈다)
+
     /// <summary>커스텀 곡과 오프라인 모드의 공식 곡은 NEW 표시 정보(서버)가 없다 → false. 온라인 공식 곡은 원본.</summary>
     private static bool Prefix(SongInfo __instance, ref Il2CppPlatinaLab.Common.EncryptedPrimitives.EncryptedBool __result)
     {
-        if (HookGuard.IsDisabled("EncryptedBool")) return true;
+        if (HookGuard.IsDisabled(Hook)) return true;
         if (!Offline.Enabled && !CustomSongs.IsCustomSong(__instance)) return true;
         try { __result = CustomSongs.EncryptedFalse(); }
         catch (Exception e)
         {
-            HookGuard.Fail("EncryptedBool", e);
+            HookGuard.Fail(Hook, e);
             return true;
         }
         return false;
@@ -150,6 +152,17 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
     private const string DisplayedName = "CUSTOM";
     private static SongCategoryResourceDataSet s_dataSet;
 
+    /// <summary>
+    /// 기증 세트("all") 없이 만든 세트를 다시 만들어 볼 횟수·간격 (46차). 카테고리 UI가 "all" 리소스보다 먼저 그려지면
+    /// 배경·색이 빈 세트가 만들어지는데, 예전에는 그 세트를 실행 내내 캐시해 custom 라벨이 끝까지 빈 판으로 남았다.
+    /// </summary>
+    private const int MaxDonorRetries = 5;
+    private const long DonorRetryIntervalMs = 2_000;
+    private static bool s_hasDonor;
+    private static int s_donorRetries;
+    private static long s_nextDonorRetryAt;
+    private static bool s_lastCreateHadDonor;
+
     private static void Postfix(SongCategoryResourceCollection __instance, string categoryKey, ref SongCategoryResourceDataSet __result)
     {
         // 카테고리 UI를 그릴 때마다 모든 카테고리 키로 불린다. 문자열 비교(관리 코드)를 먼저 해서
@@ -157,8 +170,23 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
         if (categoryKey != CustomSongs.CategoryTag || __instance is null || HookGuard.IsDisabled(Hook)) return;
         try
         {
-            if (s_dataSet is null || s_dataSet.WasCollected)
-                s_dataSet = CreateOrFallback(__instance);
+            bool retryDonor = !s_hasDonor && s_dataSet is not null && s_donorRetries < MaxDonorRetries
+                              && Environment.TickCount64 >= s_nextDonorRetryAt;
+            if (s_dataSet is null || s_dataSet.WasCollected || retryDonor)
+            {
+                s_lastCreateHadDonor = false;
+                var created = CreateOrFallback(__instance);
+                if (created is not null)
+                {
+                    s_dataSet = created;
+                    s_hasDonor = s_lastCreateHadDonor;
+                    if (!s_hasDonor)
+                    {
+                        s_donorRetries++;
+                        s_nextDonorRetryAt = Environment.TickCount64 + DonorRetryIntervalMs;
+                    }
+                }
+            }
             if (s_dataSet is not null && !s_dataSet.WasCollected) __result = s_dataSet;
         }
         catch (Exception e)
@@ -209,6 +237,7 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
         ds._displayedName = DisplayedName;
         if (donor != null)
         {
+            s_lastCreateHadDonor = true;
             ds._carouselBackground = donor._carouselBackground;
             ds._detailFocusBackground = donor._detailFocusBackground;
             ds._categoryColor = donor._categoryColor;
@@ -233,6 +262,7 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
         UpdateResilience.SafeSetFieldOrProperty(ds, "displayedName", DisplayedName);
         if (donor is not null)
         {
+            s_lastCreateHadDonor = true;
             // 이름을 호출부에 문자열 상수로 두어야 하네스 [Reflect]가 정적 타입과 함께 검증한다 (배열 순회는 검증 불가)
             CopyMember(donor, ds, "carouselBackground");
             CopyMember(donor, ds, "detailFocusBackground");
