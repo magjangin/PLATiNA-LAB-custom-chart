@@ -1057,6 +1057,20 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - `HookGuard`의 비바인딩 예외 경고 키에 메시지가 들어가 최대 512종까지 남을 수 있다 (상한 있음, 유지).
 - `ModHealth.LogBuildId`는 `GameRoot\..\..\appmanifest_3430470.acf`만 본다. 복사본 환경은 `GameAssembly.dll` 크기 지문이 보완한다.
 
+## 54차 (2026-12-09): `CustomCharts`·`AddressableKeyRedirect`·`PlayAssist`·`DiagnosticPatches` 정독 — 난이도별 차트 캐시 → v1.5.25
+
+대상: `CustomCharts.cs`(393줄)·`AddressableKeyRedirect.cs`(182줄)·`PlayAssist.cs`(277줄)·`DiagnosticPatches.cs`(85줄) 정독 (10회 연속 감사의 9회차).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0. **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C54-1 | `CustomCharts.Process` 캐시 | 키가 파일 경로뿐. `FindFor`의 "첫 BMS" 폴백·`chart.json` 공용 파일을 여러 난이도가 공유하면 기반 차트(난이도별 기반 패턴)가 다른데도 첫 결과를 재사용 | `CacheKey(path, chart)` = 경로 + `GameDifficulty` |
+
+확인만 하고 고치지 않은 것:
+- `IResourceLocator.Locate` Prefix는 커스텀 키마다 `FindIdIn`·`Replace`·`ManagedStringToIl2Cpp`를 새로 한다. 곡 시작당 수십 건이라 캐시 이득이 작고, IL2CPP 문자열 포인터는 GC 루트 없이 캐시할 수 없어 유지.
+- `PlayAssist`: 판정바는 올 퍼펙트 강제 전 원래 판정을 표시한다 (의도). 오토 플레이 복원·저장 경로는 문제 없음.
+- `DiagnosticPatches`: 문제 없음.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

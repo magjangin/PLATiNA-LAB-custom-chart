@@ -71,6 +71,13 @@ internal static class CustomCharts
         }
     }
 
+    /// <summary>
+    /// 커스텀 곡 변환 캐시 키 = 파일 경로 + 게임 난이도 (54차). 결과는 기반 차트(난이도마다 다른 기반 패턴, bgms·bgaPosition 차용)에
+    /// 따라 달라지는데, 예전에는 파일 경로만 키로 써서 여러 난이도가 같은 BMS·chart.json을 공유하면 먼저 플레이한 난이도의
+    /// 기반 차트로 만든 결과가 다른 난이도에도 쓰였다.
+    /// </summary>
+    private static string CacheKey(string path, CustomChart chart) => $"{path}|{chart.GameDifficulty}";
+
     private static (long Ticks, long Length) FileStamp(string path)
     {
         if (string.IsNullOrEmpty(path)) return (0, -1);
@@ -264,14 +271,15 @@ internal static class CustomCharts
                 try
                 {
                     var stamp = StampOf(bms, song.Song.MusicPath, song.Song.VideoPath);
-                    if (TryGetCache(s_bmsCache, bms, stamp, out var cachedData)) return ToStream(cachedData);
+                    var bmsKey = CacheKey(bms, song);
+                    if (TryGetCache(s_bmsCache, bmsKey, stamp, out var cachedData)) return ToStream(cachedData);
                     if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
 
                     var music = song.Song.MusicPath != null ? Path.GetFileName(song.Song.MusicPath) : "music.ogg";
                     var baseObj = bytes.Length > 0 ? JsonNode.Parse(bytes) as JsonObject : null;
                     var converted = BmsConverter.Convert(BmsConverter.Parse(bms), music, song.Song.Lanes, baseObj);
                     var chart = CustomSongs.PrepareChart(converted, baseObj, song.Song);
-                    StoreCache(s_bmsCache, bms, stamp, chart);
+                    StoreCache(s_bmsCache, bmsKey, stamp, chart);
                     Core.Log.Msg($"[CustomCharts] 커스텀 곡 BMS 적용: {song.Key} '{song.Song.Title}' ← {Path.GetFileName(bms)} ({chart.Length} bytes)");
                     return ToStream(chart);
                 }
@@ -301,11 +309,12 @@ internal static class CustomCharts
             try
             {
                 var stamp = StampOf(chartPath, song.Song.MusicPath, song.Song.VideoPath);
-                if (TryGetCache(s_jsonCache, chartPath, stamp, out var cachedData)) return ToStream(cachedData);
+                var jsonKey = CacheKey(chartPath, song);
+                if (TryGetCache(s_jsonCache, jsonKey, stamp, out var cachedData)) return ToStream(cachedData);
                 if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
 
                 var chart = CustomSongs.PrepareChart(File.ReadAllBytes(chartPath), bytes, song.Song);
-                StoreCache(s_jsonCache, chartPath, stamp, chart);
+                StoreCache(s_jsonCache, jsonKey, stamp, chart);
                 Core.Log.Msg($"[CustomCharts] 커스텀 곡 차트 적용: {song.Key} '{song.Song.Title}' ({chart.Length} bytes)");
                 return ToStream(chart);
             }
