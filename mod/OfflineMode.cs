@@ -49,6 +49,8 @@ internal static class Offline
     //  - 그 밖 → 사용자의 종료로 보고 허용한다.
     private const long QuitBlockWindowMs = 15_000;
     private static long s_lastBlockedErrorTick;
+    private static long s_lastBlockedQuitTick;
+    private const long RepeatQuitMinMs = 1_500;
     private static volatile bool s_bootCompleted;
     private static long s_initTick;
 
@@ -114,8 +116,24 @@ internal static class Offline
         long lastErr = Interlocked.Read(ref s_lastBlockedErrorTick);
         if (lastErr > 0)
         {
-            long since = Environment.TickCount64 - lastErr;
-            if (since < QuitBlockWindowMs) { reason = $"서버 오류 우회 {since / 1000}초 후"; return true; }
+            long now = Environment.TickCount64;
+            long since = now - lastErr;
+            if (since < QuitBlockWindowMs)
+            {
+                // 51차: 오프라인에서는 API 호출이 계속 실패해 오류 우회가 몇 초마다 다시 기록된다 → 메뉴 종료가 영영 막힐 수 있었다.
+                // 직전 차단 후 1.5~15초 안에 다시 종료를 요청하면 사용자의 의도로 보고 허용한다 (게임의 오류 종료는 보통 한 번만 부른다).
+                long lastQuit = Interlocked.Read(ref s_lastBlockedQuitTick);
+                long sinceQuit = now - lastQuit;
+                if (lastQuit > 0 && sinceQuit >= RepeatQuitMinMs && sinceQuit <= QuitBlockWindowMs)
+                {
+                    Interlocked.Exchange(ref s_lastBlockedQuitTick, 0);
+                    Core.Log.Msg("[Offline] 종료를 다시 요청해 허용합니다");
+                    return false;
+                }
+                Interlocked.Exchange(ref s_lastBlockedQuitTick, now);
+                reason = $"서버 오류 우회 {since / 1000}초 후";
+                return true;
+            }
         }
         return false;
     }
