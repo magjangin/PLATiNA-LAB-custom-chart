@@ -1013,6 +1013,20 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - 커버는 원본 해상도 그대로 텍스처로 올린다 (24개 LRU). 4K 커버를 많이 쓰면 VRAM이 커지지만 축소 경로(GPU 복사)는 인터롭 위험이 커 보류.
 - `VideoPlayer.url`에 `#`·`%`가 든 경로를 넘길 때의 동작은 실기 미확인.
 
+## 51차 (2026-12-09): 오프라인 계열 정독 — 반복 오류로 인한 종료 영구 차단 해소 → v1.5.22
+
+대상: `OfflineMode.cs`(210줄)·`SongOwnershipStore.cs`(79줄)·`SteamBypassPatches.cs`(1146줄)·`CurtainBypassPatches.cs`(277줄) 정독 (10회 연속 감사의 6회차).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[Offline]` 44개 게이트 포함 실패 0). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C51-1 | `Offline.ShouldBlockQuit` | `APIServerError`·`ShowErrorForCode` 등 비치명 오류 우회도 `NoteBlockedError`로 15초 창을 갱신 → 오프라인 선곡 화면처럼 API 실패가 주기적이면 메뉴 종료가 계속 막힘 | 차단된 Quit 시각을 기억해 1.5~15초 안의 재요청은 허용 (게임의 오류 종료는 한 번 호출, 사용자는 다시 누름) |
+
+확인만 하고 고치지 않은 것:
+- 어떤 오류 팝업이 실제로 종료로 이어지는지는 ISIL로 확인하려 했으나 이 게임의 ISIL 덤프가 없다 (`ModdingSupportTool dump-isil` 미실행). 그래서 `NoteBlockedError` 호출 대상을 줄이는 대신 재요청 허용으로 해결.
+- `StoryManager.IsStoryRead`는 오프라인에서 모든 스토리를 읽음으로 답한다 (프롤로그 스킵 설계, 기존 동작).
+- 커튼 정리·`SongOwnershipStore`는 문제 없음.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
