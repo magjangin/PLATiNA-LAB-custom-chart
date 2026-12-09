@@ -570,6 +570,25 @@ internal static class PureLogicTests
             Console.WriteLine($"   [FAIL BmsNonAudioIsolation] bgmPos={nonAudioBgmPos} (기대 3), ghostPitches={ghostPitches} (기대 0), notes={nonAudioNotes.Count} (기대 1)");
             failed++;
         }
+
+        // 48차: 2P 채널에만 노트가 있으면 2P 순서로 레인을 잡는다 / PLAYLEVEL "12+"·"Lv.7"은 첫 숫자 덩어리
+        var p2Path = Path.Combine(tmp, "p2_only.bms");
+        File.WriteAllText(p2Path, string.Join('\n', "#BPM 120", "#WAV01 ShortNote.wav", "#00121:01", "#00122:01", "#00223:0101"));
+        var p2Notes = BmsConverter.Convert(BmsConverter.Parse(p2Path), null, null, null)["notes"]!.AsArray();
+        if (p2Notes.Count != 4)
+        {
+            Console.WriteLine($"   [FAIL Bms2PFallback] notes={p2Notes.Count} (기대 4)");
+            failed++;
+        }
+        foreach (var (text, expect) in new[] { ("12+", 12), ("Lv.7", 7), ("★5", 5), ("7.6", 8), ("-3", 0), ("abc", 0), ("150", 99) })
+        {
+            int got = BmsConverter.TryPlayLevel(text, out var lv) ? lv : 0;
+            if (got != expect)
+            {
+                Console.WriteLine($"   [FAIL BmsPlayLevel] '{text}' → {got} (기대 {expect})");
+                failed++;
+            }
+        }
         return failed;
     }
 
