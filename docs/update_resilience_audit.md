@@ -998,6 +998,21 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - 판정 틱 만료는 `Time.time` 기준이라 일시정지 중에는 틱이 사라지지 않는다 (일시정지 화면에서 마지막 판정을 볼 수 있어 유지).
 - `OverlayScale`을 자주 바꾸면 모양 스프라이트 캐시가 최대 128개까지 쌓인다 (초과 시 일괄 파기, 기존 동작).
 
+## 50차 (2026-12-09): `CustomMedia`·`MediaDuration` 정독 — 조각 MP4 길이 · byteRate 0 WAV → v1.5.21
+
+대상: `CustomMedia.cs`(595줄)·`MediaDuration.cs`(251줄) 전수 정독 (10회 연속 감사의 5회차).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[PureLogic]` 신규 2건 포함 실패 0, `[Body]` 616). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C50-1 | `MediaDuration.ReadMp4` | 조각 MP4는 `mvhd.duration`이 0 또는 미정(전부 1) → null → endPosition 연장 실패 | `ReadMehdDuration`: `moov/mvex/mehd`의 fragment_duration을 같은 timescale로 사용 |
+| C50-2 | `MediaDuration.ReadWav` | byteRate 0인 WAV → 길이 null | sampleRate × blockAlign 폴백 |
+
+확인만 하고 고치지 않은 것:
+- `SoundData.FromHEAudioClip` Prefix는 커스텀 곡 선택 중 효과음마다 `audioClip.name`(IL2CPP 문자열)을 읽는다. 클립 포인터로 캐시하면 Addressables 해제 후 포인터 재사용 시 오판할 수 있어 유지.
+- 커버는 원본 해상도 그대로 텍스처로 올린다 (24개 LRU). 4K 커버를 많이 쓰면 VRAM이 커지지만 축소 경로(GPU 복사)는 인터롭 위험이 커 보류.
+- `VideoPlayer.url`에 `#`·`%`가 든 경로를 넘길 때의 동작은 실기 미확인.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
