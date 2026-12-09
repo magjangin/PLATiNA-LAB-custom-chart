@@ -62,6 +62,9 @@ internal static class MediaDuration
                 {
                     ReadFully(fs, fmt);
                     byteRate = BinaryPrimitives.ReadUInt32LittleEndian(fmt[8..]);
+                    // 50차: byteRate를 0으로 적는 인코더가 있다 → 샘플레이트 × blockAlign으로 계산
+                    if (byteRate == 0)
+                        byteRate = BinaryPrimitives.ReadUInt32LittleEndian(fmt[4..]) * BinaryPrimitives.ReadUInt16LittleEndian(fmt[12..]);
                 }
                 else if (chunk[..4].SequenceEqual("data"u8))
                 {
@@ -177,26 +180,57 @@ internal static class MediaDuration
             int toRead = (int)Math.Min(32, bodyLen);
             Span<byte> buf = stackalloc byte[toRead];
             ReadFully(fs, buf);
+            uint scale;
+            ulong dur;
             if (buf[0] == 1) // version 1: 64비트 시간
             {
                 if (toRead < 32) return null;
-                uint scale = BinaryPrimitives.ReadUInt32BigEndian(buf[20..]);
-                ulong dur = BinaryPrimitives.ReadUInt64BigEndian(buf[24..]);
+                scale = BinaryPrimitives.ReadUInt32BigEndian(buf[20..]);
+                dur = BinaryPrimitives.ReadUInt64BigEndian(buf[24..]);
                 // ISO/IEC 14496-12: 모든 비트가 1(ulong.MaxValue)이면 "길이 미정(fragmented/streamed)"
-                if (scale == 0 || dur == 0 || dur == ulong.MaxValue) return null;
-                return dur / (double)scale;
+                if (dur == ulong.MaxValue) dur = 0;
             }
-            if (buf[0] == 0) // version 0: 32비트 시간
+            else if (buf[0] == 0) // version 0: 32비트 시간
             {
-                uint scale = BinaryPrimitives.ReadUInt32BigEndian(buf[12..]);
-                uint dur = BinaryPrimitives.ReadUInt32BigEndian(buf[16..]);
-                if (scale == 0 || dur == 0 || dur == uint.MaxValue) return null;
-                return dur / (double)scale;
+                scale = BinaryPrimitives.ReadUInt32BigEndian(buf[12..]);
+                uint d32 = BinaryPrimitives.ReadUInt32BigEndian(buf[16..]);
+                dur = d32 == uint.MaxValue ? 0 : d32;
             }
-            return null;
+            else return null;
+            if (scale == 0) return null;
+            // 50차: fragmented MP4(OBS 조각 MP4 등)는 mvhd 길이가 0/미정이고 전체 길이가 moov/mvex/mehd에 있다 (같은 timescale)
+            if (dur == 0) dur = ReadMehdDuration(fs, moov.Value.start, moov.Value.end);
+            return dur == 0 ? null : dur / (double)scale;
         }
         catch (Exception e) { Core.Log.Warning($"[MediaDuration] mp4 길이 읽기 실패: {e.Message}"); }
         return null;
+    }
+
+    /// <summary>moov/mvex/mehd의 fragment_duration (version 0: 32비트, 1: 64비트). 없거나 미정이면 0.</summary>
+    private static ulong ReadMehdDuration(FileStream fs, long moovStart, long moovEnd)
+    {
+        var mvex = FindBox(fs, moovStart, moovEnd, "mvex"u8);
+        if (mvex == null) return 0;
+        var mehd = FindBox(fs, mvex.Value.start, mvex.Value.end, "mehd"u8);
+        if (mehd == null) return 0;
+        long len = mehd.Value.end - mehd.Value.start;
+        if (len < 8) return 0;
+        fs.Position = mehd.Value.start;
+        Span<byte> b = stackalloc byte[12];
+        int toRead = (int)Math.Min(12, len);
+        ReadFully(fs, b[..toRead]);
+        if (b[0] == 1)
+        {
+            if (toRead < 12) return 0;
+            ulong v = BinaryPrimitives.ReadUInt64BigEndian(b[4..]);
+            return v == ulong.MaxValue ? 0 : v;
+        }
+        if (b[0] == 0)
+        {
+            uint v = BinaryPrimitives.ReadUInt32BigEndian(b[4..]);
+            return v == uint.MaxValue ? 0 : v;
+        }
+        return 0;
     }
 
     /// <summary>[from, to) 범위에서 박스를 찾아 내용 범위(헤더 제외)를 돌려준다.</summary>
