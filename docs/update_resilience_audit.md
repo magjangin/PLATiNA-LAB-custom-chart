@@ -1043,6 +1043,20 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - `EncodingHelper`: 깨진 바이트 한 개로 후보에서 빠지는 엄격 채점, 전부 무효면 CP949 — 기존 설계 유지. `TextSanitizer`: 문제 없음.
 - 셸 heredoc이 `'\t'`를 실제 탭으로 바꿔 넣는 일이 다시 있었다 (48차의 `'\n'`과 같은 원인, 스크립트 파일로 우회).
 
+## 53차 (2026-12-09): 인프라 계층 정독 — 저장 폴백 경고 반복 제거 → v1.5.24
+
+대상: `HookGuard`(133줄)·`UpdateResilience`(256줄)·`NativeAccess`(145줄)·`InteropNames`(250줄)·`SafePatcher`(53줄)·`ModHealth`(209줄)·`JsonMapFile`(120줄)·`Core`(57줄) 정독 (10회 연속 감사의 8회차).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0. **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C53-1 | `JsonMapFile.Write` 폴백 | File.Replace 불가 볼륨에서 저장마다 같은 경고 (소유 기록은 변경 3초 뒤마다 저장) | `s_replaceWarned`(쓰기 락 안)로 경로마다 1회 |
+
+확인만 하고 고치지 않은 것 (이 계층은 45차까지의 감사로 대부분 다듬어져 이번에 찾은 실결함은 1건뿐):
+- `NativeField`는 클래스 하나만 캐시한다. 서로 다른 클래스의 객체가 번갈아 오면 매번 필드를 다시 찾지만, 대상(`SongInfo`·`PatternInfo`)에 파생 클래스가 없어 실제로는 일어나지 않는다.
+- `HookGuard`의 비바인딩 예외 경고 키에 메시지가 들어가 최대 512종까지 남을 수 있다 (상한 있음, 유지).
+- `ModHealth.LogBuildId`는 `GameRoot\..\..\appmanifest_3430470.acf`만 본다. 복사본 환경은 `GameAssembly.dll` 크기 지문이 보완한다.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

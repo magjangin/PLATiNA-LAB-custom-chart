@@ -14,6 +14,11 @@ internal static class JsonMapFile
 
     private static readonly JsonSerializerOptions s_writeOptions = new() { WriteIndented = true };
     private static readonly object s_writeLock = new();
+    /// <summary>
+    /// File.Replace 폴백 경고를 이미 남긴 경로 (53차). FAT32·네트워크 드라이브에서는 저장할 때마다(소유 기록은 변경 3초 뒤마다)
+    /// 같은 경고가 반복됐다. 볼륨 특성이라 실행 중에 바뀌지 않으므로 경로마다 한 번만 남긴다. s_writeLock 안에서만 쓴다.
+    /// </summary>
+    private static readonly HashSet<string> s_replaceWarned = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>파일이 없으면 빈 맵으로 성공. 내용이 깨졌으면 false. 키가 비었거나 값이 <paramref name="minValue"/> 미만인 항목은 버린다.</summary>
     public static bool TryRead(string path, out Dictionary<string, int> map, out string error, int minValue = int.MinValue) =>
@@ -104,7 +109,8 @@ internal static class JsonMapFile
                         // 백업은 복사로 남기고 본 파일은 덮어쓰기 이동으로 교체한다 (원자성은 약하지만 저장 자체는 성공시킨다).
                         try { File.Copy(path, path + ".bak", overwrite: true); } catch { /* 백업 실패는 저장을 막지 않는다 */ }
                         File.Move(tmp, path, overwrite: true);
-                        warn?.Invoke($"{Path.GetFileName(path)}: 교체 저장(File.Replace) 불가 → 덮어쓰기로 저장 ({e.GetType().Name})");
+                        if (s_replaceWarned.Add(path))
+                            warn?.Invoke($"{Path.GetFileName(path)}: 교체 저장(File.Replace) 불가 → 덮어쓰기로 저장 ({e.GetType().Name}, 이후 같은 경고 생략)");
                     }
                 }
                 return true;
