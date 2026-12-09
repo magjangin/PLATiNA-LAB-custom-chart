@@ -955,6 +955,20 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - `SendGameEnd`에서 커스텀 곡인데 훅 자체가 꺼진 경우 `__result`를 기본값(`default(UniTask)`)으로 두고 원본을 막는다. 결과 화면이 비정상일 수 있지만 커스텀 점수를 서버로 보내지 않는 것이 우선이라 유지.
 - `PatternPlayer.DetermineRunning` 보류 플래그는 메인·입력 두 스레드가 동시에 세우고 지울 수 있으나, 실제 종료 신호를 지워도 다음 호출(`CurrentTime >= EndAt`)에서 게임이 다시 세우므로 자가 회복된다.
 
+## 47차 (2026-12-09): `CustomSongs` 정독 — 곡 목록 중복 주입 방지 · 깨진 차트 폴백 → v1.5.18
+
+대상: `CustomSongs.cs`(1041줄) 전수 정독 (10회 연속 감사의 2회차).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[Guarded]` 102·`[Layout]` 417·`[Body]` 614·`[GuardKey]` 보고 전용 0). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C47-1 | `Inject` | "이미 주입됨" 판정이 패턴 목록만 본다. 패턴 목록만 재구성되면 곡 목록(`SongInfoCollection`)에 같은 커스텀 `SongInfo`가 다시 추가됨 | 주입 때 1회 곡 목록의 `hwa_` ID를 모아(`ReadExistingCustomIds`, `[Guarded]`) 있으면 `SongInfo` 추가 생략 |
+| C47-2 | `PrepareChart(byte[]…)` | custom JSON 파싱 실패 시 깨진 바이트를 그대로 반환 → 게임 `PatternParser`가 로딩 중 예외 | 기반 차트의 `MakeFirstNoteChart` 템플릿으로 대체 (템플릿도 실패하면 기반 차트) |
+| C47-3 | `Scan` | `.git` 등 숨김 폴더가 빈 곡으로 등록돼 번호·목록을 차지 | `.`으로 시작하는 폴더 제외 |
+| C47-4 | `CustomSong.Load` | 난이도 10개 초과분이 경고 없이 누락 | 제외 목록과 함께 경고 |
+
+확인만 하고 고치지 않은 것: `MediaSlot`의 5초 TTL은 여러 스레드가 동시에 만료를 보면 디스크 조회가 중복될 수 있으나 `File.Exists` 수 회라 무시.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

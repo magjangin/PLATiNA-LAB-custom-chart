@@ -181,6 +181,9 @@ internal sealed class CustomSong
             }
         }
 
+        // PatternIndex = 990000 + 곡번호*10 + i 이므로 곡당 10개까지. 예전에는 11번째부터 경고 없이 사라졌다 (47차)
+        if (difficulties.Count > 10)
+            Core.Log.Warning($"[CustomSongs] {song.Id} info.txt 난이도 {difficulties.Count}개 중 앞 10개만 사용합니다 (곡당 최대 10개): 제외 {string.Join(", ", difficulties.Skip(10))}");
         for (int i = 0; i < difficulties.Count && i < 10; i++)
         {
             var d = difficulties[i];
@@ -472,7 +475,10 @@ internal static class CustomSongs
     public static void Scan()
     {
         Directory.CreateDirectory(RootDir);
-        var folders = Directory.GetDirectories(RootDir).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+        // '.'으로 시작하는 폴더(.git, 동기화 도구의 숨김 폴더 등)는 곡이 아니다 → 건너뛴다 (47차: 예전에는 빈 곡으로 등록돼 번호를 차지했다)
+        var folders = Directory.GetDirectories(RootDir)
+            .Where(f => !Path.GetFileName(f).StartsWith(".", StringComparison.Ordinal))
+            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
         if (folders.Count == 0)
         {
             var sample = Path.Combine(RootDir, "sample");
@@ -602,18 +608,26 @@ internal static class CustomSongs
         if (!CollectBasePatterns(patterns, basePattern, basePatternsByDiff))
             basePatternsByDiff.Clear();
 
+        // 패턴 목록만 새로 만들어지고 곡 목록(SongInfoCollection)은 그대로인 재구성에서 같은 커스텀 SongInfo가 두 번 들어가
+        // 선곡 목록에 중복 배너가 생길 수 있다 → 이미 든 커스텀 곡 ID는 SongInfo를 다시 넣지 않는다 (47차, 주입 때만 1회 순회)
+        var existingCustomIds = ReadExistingCustomIds(songs);
         foreach (var custom in All)
         {
             // 곡 ID로 조회하는 사전(_songMetaData)에 먼저 등록해야 IsHiddenFromDefaultList 등이 예외 없이 동작한다
             RegisterSongMeta(mgr, custom, s_baseSongId);
 
-            var song = new SongInfo(baseSong);
-            SetSongField(song, "Id", custom.Id);
-            SetSongField(song, "SonglistCategorizationTags", new Il2CppStringArray(new[] { CategoryTag }));
-            // 실측 lockType 분포: none=180, unlisted=5(튜토리얼 등), anonymous=6, lock=4, hidden=2.
-            // 보유/잠금 판정 사전은 이 시점에 아직 비어 있어 다른 곡에서 차용할 수 없으므로 일반 곡 값으로 고정.
-            SetSongField(song, "LockTypeString", "none");
-            songs.Add(song);
+            bool songExists = existingCustomIds.Contains(custom.Id);
+            var song = songExists ? null : new SongInfo(baseSong);
+            if (!songExists)
+            {
+                SetSongField(song, "Id", custom.Id);
+                SetSongField(song, "SonglistCategorizationTags", new Il2CppStringArray(new[] { CategoryTag }));
+                // 실측 lockType 분포: none=180, unlisted=5(튜토리얼 등), anonymous=6, lock=4, hidden=2.
+                // 보유/잠금 판정 사전은 이 시점에 아직 비어 있어 다른 곡에서 차용할 수 없으므로 일반 곡 값으로 고정.
+                SetSongField(song, "LockTypeString", "none");
+                songs.Add(song);
+            }
+            else Core.Log.Msg($"[CustomSongs] {custom.Id} SongInfo가 이미 곡 목록에 있어 패턴만 다시 넣습니다");
 
             foreach (var chart in custom.Charts)
             {
@@ -633,6 +647,32 @@ internal static class CustomSongs
             }
         }
         MarkInjected(patterns.Pointer, patterns.Count);
+    }
+
+    private const string ExistingCustomIdsHook = "CustomSongs.ReadExistingCustomIds";
+
+    private static HashSet<string> ReadExistingCustomIds(Il2CppSystem.Collections.Generic.List<SongInfo> songs)
+    {
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        if (HookGuard.IsDisabled(ExistingCustomIdsHook)) return set; // 확인을 못 하면 예전처럼 항상 추가
+        try { ReadExistingCustomIdsDirect(songs, set); }
+        catch (Exception e)
+        {
+            HookGuard.Fail(ExistingCustomIdsHook, e);
+            set.Clear();
+        }
+        return set;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(ExistingCustomIdsHook)]
+    private static void ReadExistingCustomIdsDirect(Il2CppSystem.Collections.Generic.List<SongInfo> songs, HashSet<string> into)
+    {
+        foreach (var s in songs)
+        {
+            if (s is null) continue;
+            var id = s.Id;
+            if (id != null && id.StartsWith(IdPrefix, StringComparison.Ordinal)) into.Add(id);
+        }
     }
 
     private static int FindAvailableSongNumber(HashSet<int> used, HashSet<int> reserved, ref int nextNumber)
@@ -951,8 +991,15 @@ internal static class CustomSongs
         }
         catch (Exception e)
         {
-            Core.Log.Error($"[CustomSongs] PrepareChart JSON 파싱 예외 발생, 원본 차트 폴백: {e.Message}");
-            return custom ?? baseChart ?? Array.Empty<byte>();
+            // 47차: 예전에는 깨진 custom JSON을 그대로 돌려줘 게임 파서가 로딩 중 실패했다 → 기반 차트의 첫 노트 템플릿으로 진행
+            Core.Log.Error($"[CustomSongs] {song?.Id} 차트 JSON이 깨져 첫 노트 템플릿으로 대체합니다 (차트 파일을 확인하세요): {e.Message}");
+            if (baseChart != null && baseChart.Length > 0)
+            {
+                try { return MakeFirstNoteChart(baseChart); }
+                catch (Exception te) { Core.Log.Warning($"[CustomSongs] 템플릿 생성도 실패, 기반 차트 그대로 사용: {te.Message}"); }
+                return baseChart;
+            }
+            return custom;
         }
     }
 
