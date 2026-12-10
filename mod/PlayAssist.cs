@@ -86,8 +86,9 @@ internal static class PlayAssist
             return false;
         }
 
-        var extra = InGameSettingManager.Instance?.Extra;
-        if (extra is null)
+        var mgr = InGameSettingManager.Instance;
+        var extra = (mgr is null || mgr.WasCollected) ? null : mgr.Extra;
+        if (extra is null || extra.WasCollected)
         {
             Core.Log.Warning("[AutoPlay] InGameSettingManager 없음");
             return false;
@@ -109,8 +110,9 @@ internal static class PlayAssist
     {
         var value = (InGameSettingType.Extra)raw;
         name = value.ToString();
-        var extra = InGameSettingManager.Instance?.Extra;
-        if (extra is null) return false;
+        var mgr = InGameSettingManager.Instance;
+        var extra = (mgr is null || mgr.WasCollected) ? null : mgr.Extra;
+        if (extra is null || extra.WasCollected) return false;
         extra.SetExtra(value);
         return true;
     }
@@ -171,13 +173,18 @@ internal static class PlayAssist
 
         private static void Set(InGameSettingManager manager, int value)
         {
-            if (!IsOverriding || manager is null || HookGuard.IsDisabled(Hook)) return;
+            if (!IsOverriding || manager is null || manager.WasCollected || HookGuard.IsDisabled(Hook)) return;
             try { SetExtraDirect(manager, value); }
             catch (Exception e) { HookGuard.Fail(Hook, e); }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining), Guarded("InGameSettingManager.Save")]
-        private static void SetExtraDirect(InGameSettingManager manager, int value) => manager.Extra?.SetExtra((InGameSettingType.Extra)value);
+        private static void SetExtraDirect(InGameSettingManager manager, int value)
+        {
+            var extra = manager.Extra;
+            if (extra is not null && !extra.WasCollected)
+                extra.SetExtra((InGameSettingType.Extra)value);
+        }
     }
 
     [HarmonyPatch(typeof(PatternPlayer), nameof(PatternPlayer.ProcessJudgeResult))]
@@ -203,6 +210,7 @@ internal static class PlayAssist
         [MethodImpl(MethodImplOptions.NoInlining), Guarded("PatternPlayer.ProcessJudgeResult")]
         private static void Handle(JudgeResult judgeResult, bool bar, bool allPerfect)
         {
+            if (judgeResult.WasCollected) return;
             var judgment = judgeResult.Judgment;
             if (bar)
             {

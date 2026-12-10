@@ -1502,6 +1502,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `Offline.LogOnce`의 `s_logged.ContainsKey`/`Count`를 `Volatile.Read(ref s_loggedCount)` + 단일 `TryAdd`로 교체하고, `LogOnce`/`WarnThrottled`에 `string.IsNullOrEmpty(key)` 가드 추가 및 `SongOwnership.FilePath`를 `static readonly`로 캐싱.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 93차 (2026-12-10): `PlayAssist` 설정·판정 객체 `WasCollected` 방어 → v1.5.64
+
+대상: `PlayAssist.cs`.
+
+- **수정:** `TryEnableAutoPlayDirect`·`TrySetExtraRaw`·`InGameSettingManager_Save_Patch`의 `InGameSettingManager`/`ExtraScheme` 및 `PatternPlayer_ProcessJudgeResult_Patch.Handle`의 `JudgeResult`에 `WasCollected` 가드를 추가.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ### 70~84차 요약
 | 회차 | 버전 | 핵심 |
 |---|---|---|
