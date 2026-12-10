@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.5.38] - 2026-12-10
+
+### 성능 (BMS 변환 할당 제거, 67차 감사)
+- `BmsConverter.Convert`의 레인 채널 추출(`laneChannels` 필터·중복 제거·`DefaultChannelOrder` 매칭·4레인 절단)에서 불필요한 LINQ 체인과 리스트 복제를 `HashSet` + `List` 단일 패스 및 `RemoveRange`로 대체해 BMS 변환 시 할당을 줄였습니다.
+
 ## [1.5.37] - 2026-12-10
 
 ### 성능 (스프라이트 생성 최적화, 66차 감사)

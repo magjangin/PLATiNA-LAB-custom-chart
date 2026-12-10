@@ -54,6 +54,16 @@ internal static class BmsConverter
     private static readonly string[] DefaultChannelOrder = { "16", "11", "12", "13", "14", "15", "18", "19" };
     /// <summary>1P 채널에 노트가 하나도 없을 때(2P 쪽에만 찍은 차트) 쓰는 2P 순서 (48차: 예전에는 노트 0개로 조용히 변환됐다).</summary>
     private static readonly string[] DefaultChannelOrder2P = { "26", "21", "22", "23", "24", "25", "28", "29" };
+
+    private static List<string> CollectMatchedChannels(string[] order, HashSet<string> used)
+    {
+        var result = new List<string>(order.Length);
+        for (int i = 0; i < order.Length; i++)
+        {
+            if (used.Contains(order[i])) result.Add(order[i]);
+        }
+        return result;
+    }
     private static readonly string[] Extensions = { ".bms", ".bme", ".bml", ".pms" };
     private static readonly char[] HeaderSeparators = { ' ', '\t' };
 
@@ -392,29 +402,49 @@ internal static class BmsConverter
         }
 
         // 레인 채널
-        var lanes = laneChannels?.Where(c => c.Length == 2).Select(c => c.ToUpperInvariant()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (lanes != null && lanes.Count > 4)
+        List<string> lanes = null;
+        if (laneChannels != null)
         {
-            // 게임은 4라인(FourLines) 패턴이라 key 5 이상은 유효하지 않다
-            Core.Log.Warning($"[BMS] {log}: info.txt lanes가 {lanes.Count}개 → 앞 4개만 사용");
-            lanes = lanes.Take(4).ToList();
+            lanes = new List<string>(4);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int totalValid = 0;
+            for (int i = 0; i < laneChannels.Count; i++)
+            {
+                var ch = laneChannels[i];
+                if (ch == null || ch.Length != 2) continue;
+                string upper = ch.ToUpperInvariant();
+                if (!seen.Add(upper)) continue;
+                totalValid++;
+                if (lanes.Count < 4) lanes.Add(upper);
+            }
+            if (totalValid > 4)
+            {
+                // 게임은 4라인(FourLines) 패턴이라 key 5 이상은 유효하지 않다
+                Core.Log.Warning($"[BMS] {log}: info.txt lanes가 {totalValid}개 → 앞 4개만 사용");
+            }
         }
         if (lanes == null || lanes.Count == 0)
         {
-            var used = bms.Objects
-                .Where(o => !IsNonAudioChannel(o.Channel) && !(wavRoles.TryGetValue(o.Value, out var wi) && (wi.isMusic || wi.role == Role.Pitch)))
-                .Select(o => NoteChannel(o.Channel))
-                .ToHashSet();
-            lanes = DefaultChannelOrder.Where(used.Contains).ToList();
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < bms.Objects.Count; i++)
+            {
+                var o = bms.Objects[i];
+                if (IsNonAudioChannel(o.Channel)) continue;
+                if (wavRoles.TryGetValue(o.Value, out var wi) && (wi.isMusic || wi.role == Role.Pitch)) continue;
+                used.Add(NoteChannel(o.Channel));
+            }
+            lanes = CollectMatchedChannels(DefaultChannelOrder, used);
             if (lanes.Count == 0)
             {
-                lanes = DefaultChannelOrder2P.Where(used.Contains).ToList();
+                lanes = CollectMatchedChannels(DefaultChannelOrder2P, used);
                 if (lanes.Count > 0)
                     Core.Log.Warning($"[BMS] {log}: 1P 노트 채널이 없어 2P 채널({string.Join(",", lanes)})을 레인으로 씁니다");
             }
             if (lanes.Count > 4)
+            {
                 Core.Log.Warning($"[BMS] {log}: 노트 채널 {lanes.Count}개 ({string.Join(",", lanes)}) → 앞 4개만 사용. info.txt `lanes = ..`로 지정 가능");
-            lanes = lanes.Take(4).ToList();
+                lanes.RemoveRange(4, lanes.Count - 4);
+            }
         }
         var laneOf = new Dictionary<string, int>();
         for (int i = 0; i < lanes.Count; i++) laneOf[lanes[i]] = i + 1;
