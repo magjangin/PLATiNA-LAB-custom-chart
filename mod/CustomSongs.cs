@@ -476,9 +476,15 @@ internal static class CustomSongs
     {
         Directory.CreateDirectory(RootDir);
         // '.'으로 시작하는 폴더(.git, 동기화 도구의 숨김 폴더 등)는 곡이 아니다 → 건너뛴다 (47차: 예전에는 빈 곡으로 등록돼 번호를 차지했다)
-        var folders = Directory.GetDirectories(RootDir)
-            .Where(f => !Path.GetFileName(f).StartsWith(".", StringComparison.Ordinal))
-            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+        var rawDirs = Directory.GetDirectories(RootDir);
+        var folders = new List<string>(rawDirs.Length);
+        for (int i = 0; i < rawDirs.Length; i++)
+        {
+            var dir = rawDirs[i];
+            if (!Path.GetFileName(dir).StartsWith(".", StringComparison.Ordinal))
+                folders.Add(dir);
+        }
+        folders.Sort(StringComparer.OrdinalIgnoreCase);
         if (folders.Count == 0)
         {
             var sample = Path.Combine(RootDir, "sample");
@@ -589,19 +595,38 @@ internal static class CustomSongs
             var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var unmatched = new List<CustomChart>();
             // 1차: 게임에 존재하는 정확한 난이도 키 먼저 배정
-            foreach (var chart in custom.Charts)
+            for (int ci = 0; ci < custom.Charts.Count; ci++)
             {
-                var match = validDifficulties.FirstOrDefault(v => string.Equals(v, chart.Difficulty, StringComparison.OrdinalIgnoreCase));
+                var chart = custom.Charts[ci];
+                string match = null;
+                for (int vi = 0; vi < validDifficulties.Count; vi++)
+                {
+                    if (string.Equals(validDifficulties[vi], chart.Difficulty, StringComparison.OrdinalIgnoreCase))
+                    {
+                        match = validDifficulties[vi];
+                        break;
+                    }
+                }
                 if (match != null && used.Add(match))
                     chart.GameDifficulty = match;
                 else
                     unmatched.Add(chart);
             }
             // 2차: 없는/중복 난이도는 레벨 오름차순으로 남은 유효 키(easy → hard → over → plus → ...)에 순서대로 배정
-            foreach (var chart in unmatched.OrderBy(c => c.Level))
+            unmatched.Sort((a, b) => a.Level.CompareTo(b.Level));
+            for (int ui = 0; ui < unmatched.Count; ui++)
             {
-                var replacement = validDifficulties.FirstOrDefault(v => !used.Contains(v));
-                Core.Log.Warning($"[CustomSongs] {custom.Id} 난이도 '{chart.Difficulty}'(Lv{chart.Level})는 게임에 없거나 중복 → '{replacement}'");
+                var chart = unmatched[ui];
+                string replacement = null;
+                for (int vi = 0; vi < validDifficulties.Count; vi++)
+                {
+                    if (!used.Contains(validDifficulties[vi]))
+                    {
+                        replacement = validDifficulties[vi];
+                        break;
+                    }
+                }
+                Core.Log.Warning($"[CustomSongs] {custom.Id} 난이도 '{chart.Difficulty}'(Lv{chart.Level})는 게임에 없거나 중복 → '{replacement ?? "없음"}'");
                 if (replacement != null) { chart.GameDifficulty = replacement; used.Add(replacement); }
             }
         }
