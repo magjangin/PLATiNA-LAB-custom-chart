@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.49] - 2026-12-10
+
+### 정리 · 안전성 (78차 감사)
+- `UpdateResilience`의 `ConvertValue`와 `TryCast<T>`에 중복되어 있던 enum/`IConvertible` 변환 로직을 `TryConvertToUnderlying` 단일 헬퍼로 통합했습니다.
+- `UpdateResilience`의 `s_propertyCache`/`s_backingCache`에 `MaxCacheEntries`(512개) 상한을 추가해 리플렉션 캐시의 무한 증가를 방지했습니다.
+
 ## [1.5.48] - 2026-12-10
 
 ### 성능 · 안전성 (77차 감사)
