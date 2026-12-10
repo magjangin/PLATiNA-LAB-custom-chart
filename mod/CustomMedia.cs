@@ -38,6 +38,8 @@ internal static class CustomMedia
     /// 불려, 커스텀 곡 커버는 호출마다 FileInfo 조회(디스크 메타데이터 조회)를 했다. 핫리로드는 1초 늦게 반영된다.
     /// </summary>
     private const long CoverStatIntervalMs = 1_000;
+    /// <summary>읽기 자체가 실패한 커버의 스탬프 표시. 실제 파일 스탬프(Length ≥ 0)와 절대 같지 않아 1초 스로틀 뒤 항상 다시 시도한다.</summary>
+    private static readonly (long Ticks, long Length) ReadFailedStamp = (0, -2);
 
     private sealed class CoverEntry
     {
@@ -382,7 +384,16 @@ internal static class CustomMedia
         try { bytes = File.ReadAllBytes(path); }
         catch (Exception e)
         {
-            Core.Log.Warning($"[CustomMedia] 커버 파일 읽기 실패 ({path}): {e.Message}");
+            // 59차: 읽기 실패(권한 없음·다른 프로그램이 잠금)는 실패 목록에 넣지 않아, 배너를 그릴 때마다 stat + 전체 읽기 + 경고가
+            // 반복됐다. 스탬프를 ReadFailedStamp로 기록해 위의 1초 스로틀만 적용한다 (파일이 그대로여도 1초 뒤 다시 시도 → 잠금이 풀리면 복구).
+            bool first;
+            lock (s_coverLock)
+            {
+                first = !s_failedCovers.ContainsKey(path);
+                if (s_failedCovers.Count >= MaxFailedCovers) s_failedCovers.Clear();
+                s_failedCovers[path] = (now, ReadFailedStamp);
+            }
+            if (first) Core.Log.Warning($"[CustomMedia] 커버 파일 읽기 실패 ({path}), 1초마다 다시 시도합니다: {e.Message}");
             return null;
         }
         var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
