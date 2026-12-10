@@ -99,7 +99,7 @@ internal sealed class CustomSong
                 var line = raw.Trim().TrimStart('\uFEFF').Trim();
                 int sep = line.IndexOfAny(KeyValueSeparators);
                 if (line.StartsWith("#", StringComparison.Ordinal) || sep <= 0) continue;
-                var key = line[..sep].Trim().ToLowerInvariant().Replace(" ", "");
+                var key = TextSanitizer.NormalizeKey(line[..sep]);
                 var value = line[(sep + 1)..].Trim();
                 switch (key)
                 {

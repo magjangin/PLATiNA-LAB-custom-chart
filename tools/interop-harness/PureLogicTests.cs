@@ -17,6 +17,7 @@ internal static class PureLogicTests
             failed += TestMediaDuration(tmp);
             failed += TestJsonMapFile(tmp);
             failed += TestSongOwnershipStore();
+            failed += TestAuditRegressions();
         }
         finally
         {
@@ -989,6 +990,18 @@ internal static class PureLogicTests
             if (store.Record("s1", SongOwnershipStore.Available, false)) Fail("반복 동일 기록이 변경으로 보고됨");
         if (!store.Record("s1", SongOwnershipStore.Available, true) || !store.Resolve("s1", SongOwnershipStore.Available, out _))
             Fail("락 프리 빠른 경로 이후 값 전환 실패");
+        return failed;
+    }
+
+    /// <summary>56차~ 감사 회귀: 회차마다 고친 순수 로직을 여기에 쌓는다.</summary>
+    private static int TestAuditRegressions()
+    {
+        int failed = 0;
+        void Fail(string msg) { Console.WriteLine($"   [FAIL Audit] {msg}"); failed++; }
+
+        // 56차: info.txt 키의 탭·전각 공백·NBSP·ZWSP 제거
+        foreach (var (raw, want) in new[] { ("곡 제목", "곡제목"), ("曲\t名", "曲名"), ("곡\u3000제목", "곡제목"), (" Title\u00A0", "title"), ("BPM\u200B", "bpm") })
+            if (TextSanitizer.NormalizeKey(raw) != want) Fail($"NormalizeKey('{raw}') = '{TextSanitizer.NormalizeKey(raw)}' (기대 '{want}')");
         return failed;
     }
 }
