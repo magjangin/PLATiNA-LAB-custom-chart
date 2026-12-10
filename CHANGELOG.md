@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.48] - 2026-12-10
+
+### 성능 · 안전성 (77차 감사)
+- `JsonMapFile.TryReadCore`가 `File.ReadAllText`로 전체 문자열을 만든 뒤 역직렬화하는 대신 `File.OpenRead` 스트림에서 직접 `JsonSerializer.Deserialize`하도록 개선해 중간 문자열 할당을 줄였습니다.
+- `JsonMapFile.s_replaceWarned` 경고 기록 집합에 상한(128개)을 두어 무한 증가를 방지했습니다.
+
 ## [1.5.47] - 2026-12-10
 
 ### 안전성 (76차 감사)
