@@ -1006,6 +1006,22 @@ internal static class PureLogicTests
         foreach (var (raw, want) in new[] { ("1 # 켜기", "1 "), ("1\u3000# 켜기", "1\u3000"), ("1\t// on", "1\t"), ("#26BFD9D9", "#26BFD9D9"), ("a#b", "a#b"), ("http://x", "http://x"), ("", "") })
             if (TextSanitizer.StripInlineComment(raw) != want) Fail($"StripInlineComment('{raw}') = '{TextSanitizer.StripInlineComment(raw)}' (기대 '{want}')");
         if (TextSanitizer.NormalizeKey("Auto Play") != "autoplay" || TextSanitizer.NormalizeKey("OfflineMode\u3000") != "offlinemode") Fail("설정 키 정규화 실패");
+        // 58차: BGA 레이어2(0A)·지뢰(D1) 오브젝트가 #WAV01 music.ogg로 해석돼 BGM 시작 위치를 당기던 문제
+        foreach (var ch in new[] { "04", "06", "07", "0A", "0B", "0E", "D1", "E9", "SC", "03", "08", "09" })
+            if (!BmsConverter.IsNonAudioChannel(ch)) Fail($"IsNonAudioChannel({ch}) = false (비오디오 기대)");
+        foreach (var ch in new[] { "01", "11", "19", "26", "31", "45", "51", "69" })
+            if (BmsConverter.IsNonAudioChannel(ch)) Fail($"IsNonAudioChannel({ch}) = true (오디오 기대)");
+        var bms58 = Path.Combine(Path.GetTempPath(), "platinalab_58_" + Guid.NewGuid().ToString("N") + ".bms");
+        try
+        {
+            File.WriteAllText(bms58, string.Join('\n', "#BPM 120", "#WAV01 music.ogg", "#WAV02 ShortNote.wav", "#WAV03 PitchNote.wav", "#BMP01 bg.png",
+                "#0000A:01", "#000D1:03", "#00101:01", "#00111:02"));
+            var ppp58 = BmsConverter.Convert(BmsConverter.Parse(bms58), "music.ogg", null, null);
+            double bgm58 = BmsConverter.ReadDouble(ppp58["bgms"]?[0]?["position"], -1);
+            int notes58 = ppp58["notes"]?.AsArray().Count ?? -1;
+            if (Math.Abs(bgm58 - 2) > 1e-9 || notes58 != 1) Fail($"BGA/지뢰 채널 오염: BGM 시작 {bgm58} (기대 2), 노트 {notes58} (기대 1)");
+        }
+        finally { try { File.Delete(bms58); } catch { } }
         return failed;
     }
 }
