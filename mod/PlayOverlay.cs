@@ -680,6 +680,7 @@ internal static class PlayOverlay
         [MethodImpl(MethodImplOptions.NoInlining), Guarded("PatternPlayer.ProcessInputEvent")]
         private static void HandleInput(PatternPlayer player, PatternPlayer.InputEvent input)
         {
+            if (player.WasCollected) return;
             var ptr = player.Pointer;
             lock (s_keyLock)
             {
@@ -709,7 +710,7 @@ internal static class PlayOverlay
     {
         var laneOfKey = new Dictionary<ushort, int>();
         var keys = InputStateMachine.GetKeyBindingArray(mode);
-        int count = keys?.Length ?? 0;
+        int count = keys is null || keys.WasCollected ? 0 : keys.Length;
         ushort pitch = InputStateMachine.GetPitchKey(mode);
         bool hasPitch = pitch != 0;
         var labels = new string[count + (hasPitch ? 1 : 0)];
@@ -790,7 +791,7 @@ internal static class PlayOverlay
             border.effectDistance = Vec2(1f, -1f);
             var label = NewText(bg.transform, "Label", 15);
             var rt = label.rectTransform; // 글자는 칸 전체를 채운다 (한 번만 설정)
-            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            rt.anchorMin = Vec2(0f, 0f); rt.anchorMax = Vec2(1f, 1f); rt.offsetMin = Vec2(0f, 0f); rt.offsetMax = Vec2(0f, 0f);
             label.alignment = TextAlignmentOptions.Center;
             s_keys.Add((bg, border, label));
             s_keyLayoutValid = false;
@@ -851,9 +852,13 @@ internal static class PlayOverlay
         {
             if (kvp.Value is not null && !kvp.Value.WasCollected)
             {
-                if (kvp.Value.texture is not null && !kvp.Value.texture.WasCollected)
-                    UnityEngine.Object.Destroy(kvp.Value.texture);
-                UnityEngine.Object.Destroy(kvp.Value);
+                try
+                {
+                    if (kvp.Value.texture is not null && !kvp.Value.texture.WasCollected)
+                        UnityEngine.Object.Destroy(kvp.Value.texture);
+                    UnityEngine.Object.Destroy(kvp.Value);
+                }
+                catch { }
             }
         }
         s_shapeSprites.Clear();

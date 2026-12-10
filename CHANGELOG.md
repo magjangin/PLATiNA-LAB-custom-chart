@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.65] - 2026-12-10
+
+### 안정성 · 성능 (94차 감사)
+- `PlayOverlay`의 `PatternPlayer.ProcessInputEvent`(`HandleInput`) 및 `BindKeys`에 `WasCollected` 가드를 추가해 수거된 플레이어/키 배열 역참조로 키뷰어 훅이 비활성화되는 문제를 방지했습니다.
+- `UpdateKeyViewer`의 `Vector2.zero`/`Vector2.one` 인터롭 호출을 `Vec2`로 대체하고, `ClearShapeSpritesIfFull`의 `Destroy` 경로에 예외 방어를 추가했습니다.
+
 ## [1.5.64] - 2026-12-10
 
 ### 안정성 (93차 감사)
