@@ -1185,6 +1185,22 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - `LoginSurface.CreateOutcome` 리플렉션 폴백이 모두 실패하면 `Success(null)`을 돌려준다. 직접 경로(`new LoginOutcome(true, 닉네임, true)`)가 하네스 `[Guarded]`로 검증되고, 폴백까지 깨지는 경우는 업데이트 후 재빌드 단계에서 드러난다.
 - `IsStoryRead`는 모든 스토리를 읽음으로 돌려준다(오프라인 전용, 서버 진행도 없음) — 기존 설계 유지.
 
+## 62차 (2026-12-10): 오프라인 계열 정독 — 잠긴 기록 파일 덮어쓰기(데이터 유실) → v1.5.33
+
+대상: `OfflineSession.cs`(444줄)·`OfflineMode.cs`(228줄)·`CurtainBypassPatches.cs`(277줄)·`SongOwnershipStore.cs`(79줄)·`JsonMapFile.cs`(126줄) 정독 (56~65차 10회 연속 감사의 7회차).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (회귀: 배타 잠금 파일 → `Unreadable`·`.corrupt` 미생성, `MergeMissing` 우선순위). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C62-1 | `JsonMapFile.LoadWithRecovery` | 잠김(I/O 오류)+`.bak` 없음이 손상과 같은 `Reset`으로 보고돼 호출부가 구분 불가 | `LoadResult.Unreadable` 추가 (잠김이면 `.corrupt` 이동도 안 함 — 기존 동작) |
+| C62-2 | `SongOwnership.Load/Tick/Flush` | 시작 때 잠긴 소유 기록을 빈 저장소로 시작 → 온라인 판정 몇 개가 기록되면 3초 뒤 `Flush`가 파일 전체를 그 일부로 덮어씀 = 이전 소유 기록 유실 → 오프라인에서 보유 곡이 잠김 | `Unreadable`이면 `s_pendingMerge`: `Tick`이 5초마다 `TryRead` → `SongOwnershipStore.MergeMissing`(이번 실행 기록 우선, 빈 판정만 채움). 합치기 전에는 `Flush`가 쓰지 않음 |
+| C62-3 | `CustomSongs.Scan` | `song_ids.json` 잠김 시 빈 맵으로 번호를 새로 매겨 저장 → 기존 `hwa_NNN`·PatternIndex가 바뀜 | `Unreadable`이면 이번 실행만 임시 번호, 저장 생략 + 경고 |
+
+확인만 하고 고치지 않은 것:
+- `OfflineSession.SendGameEnd`: 훅 키가 꺼진 상태의 커스텀 곡은 `__result` 기본값(완료된 null 결과)으로 원본을 막는다 — "커스텀 곡은 어떤 경우에도 서버로 보내지 않는다"는 45차 설계 우선.
+- `CurtainBypassManager`: 20차 스캔 생략·1초 스로틀 정상, `SectionController.Initialize` 방어 정상.
+- `Offline.ShouldBlockQuit`(51차 재요청 허용)·`WarnThrottled`: 문제 없음.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
