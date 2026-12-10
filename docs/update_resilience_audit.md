@@ -1511,6 +1511,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `TryEnableAutoPlayDirect`·`TrySetExtraRaw`·`InGameSettingManager_Save_Patch`의 `InGameSettingManager`/`ExtraScheme` 및 `PatternPlayer_ProcessJudgeResult_Patch.Handle`의 `JudgeResult`에 `WasCollected` 가드를 추가.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 94차 (2026-12-10): `PlayOverlay` 키뷰어 `WasCollected` 방어 및 `Vec2`/정리 보강 → v1.5.65
+
+대상: `PlayOverlay.cs`.
+
+- **수정:** `HandleInput`·`BindKeys`에 `WasCollected` 가드를 추가하고, `UpdateKeyViewer`의 `Vector2.zero`/`one`을 `Vec2`로 교체했으며 `ClearShapeSpritesIfFull`의 `Destroy`를 `try/catch`로 보호.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ### 70~84차 요약
 | 회차 | 버전 | 핵심 |
 |---|---|---|
