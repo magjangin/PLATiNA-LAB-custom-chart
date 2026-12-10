@@ -1171,6 +1171,20 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - `ClearShapeSpritesIfFull`이 쓰고 있는 스프라이트를 파괴할 수 있지만 같은 함수가 `s_barLayoutValid=false`로 다음 프레임에 다시 배정한다 (1프레임 사각 표시, 128종 초과 때만).
 - 17·21·44·49차 규칙(매 프레임 IL2CPP 호출 금지, 120프레임 연속 오류 차단, 포커스 상실 해제)은 그대로 지켜지고 있다.
 
+## 61차 (2026-12-10): `SteamBypassPatches` 정독 — 프롤로그 스킵 실패 시 무한 대기 → v1.5.32
+
+대상: `SteamBypassPatches.cs`(1146줄) 정독 (56~65차 10회 연속 감사의 6회차).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[Offline]` 44개·`[GuardKey]` 정합). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C61-1 | `TitleDirector_LoadPrologueScene_Patch` | `LoadNextScene("MainMenu")`가 실패하거나 키가 꺼져도 원본을 건너뛰고 `UniTask.CompletedTask` 반환 → 아무 씬도 로드되지 않아 타이틀에서 영구 정지 (오프라인 보존 원칙 "단순 완료 반환 금지 = 무한 대기 방어" 위반) | `TryLoadNextScene`이 bool을 돌려주고, 전환을 요청했을 때만 원본 생략. 실패 시 `LogOnce` 후 원본(프롤로그) 실행 |
+
+확인만 하고 고치지 않은 것:
+- `StorySequenceDirector.AskTutorialAndProceed`도 완료만 돌려준다. 이름상 "묻고 진행"이지만 28차 실기에서 오프라인 기동이 확인됐고, 덤프에 본문이 없어 "진행"이 이 메서드 안에 있는지 정적으로 확인할 수 없다 → ISIL 덤프 확보 후 확인 (`next-steps` 55차 항목과 함께).
+- `LoginSurface.CreateOutcome` 리플렉션 폴백이 모두 실패하면 `Success(null)`을 돌려준다. 직접 경로(`new LoginOutcome(true, 닉네임, true)`)가 하네스 `[Guarded]`로 검증되고, 폴백까지 깨지는 경우는 업데이트 후 재빌드 단계에서 드러난다.
+- `IsStoryRead`는 모든 스토리를 읽음으로 돌려준다(오프라인 전용, 서버 진행도 없음) — 기존 설계 유지.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
