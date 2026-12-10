@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.5.39] - 2026-12-10
+
+### 성능 (곡 스캔·난이도 배정 LINQ 제거, 68차 감사)
+- `CustomSongs.Scan`의 폴더 필터·정렬과 난이도 키 배정 루프의 `Where`/`OrderBy`/`FirstOrDefault`/`ToList` LINQ 호출을 직접 루프 및 `List.Sort`로 대체해 할당을 줄였습니다.
+
 ## [1.5.38] - 2026-12-10
 
 ### 성능 (BMS 변환 할당 제거, 67차 감사)
