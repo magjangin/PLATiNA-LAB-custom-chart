@@ -1484,6 +1484,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `TrySetupOfflineSession`(`RuntimeDatabase`)·`SetProfileFields`(`UserProfile`)·`EnsureRewardMap`(`RewardManager`)·`TryLoadNextScene`(`TitleDirector`)에 `WasCollected` 가드를 추가해 네이티브 수거 후 역참조로 인한 훅 비활성화를 차단.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 91차 (2026-12-10): `OfflineSession` 결과·패턴 객체 `WasCollected` 방어 → v1.5.62
+
+대상: `OfflineSession.cs`.
+
+- **수정:** `SendGameEnd_Patch.Prefix`·`FinalScore`·`EnsureSectionRecords`·`ComputeAccuracy`·`ComputeMastery`에 `WasCollected` 가드를 추가해 수거된 IL2CPP 객체 역참조를 차단.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ### 70~84차 요약
 | 회차 | 버전 | 핵심 |
 |---|---|---|
