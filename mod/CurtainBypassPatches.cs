@@ -58,36 +58,44 @@ internal static class CurtainBypassManager
         if (airings is not null)
         {
             for (int i = 0; i < airings.Length; i++)
-            {
-                var c = airings[i];
-                if (c is null || c.WasCollected) continue;
-                var go = c.gameObject;
-                if (go is not null && !go.WasCollected && go.activeSelf)
-                {
-                    Core.Log.Msg($"[Curtain] 잔류 AiringCurtain 비활성화: {go.name}");
-                    go.SetActive(false);
-                    dismissed++;
-                }
-            }
+                if (DismissCurtainComponent(airings[i], "AiringCurtain")) dismissed++;
         }
 
         var fadings = UnityEngine.Object.FindObjectsOfType<FadingCurtainController>();
         if (fadings is not null)
         {
             for (int i = 0; i < fadings.Length; i++)
-            {
-                var c = fadings[i];
-                if (c is null || c.WasCollected) continue;
-                var go = c.gameObject;
-                if (go is not null && !go.WasCollected && go.activeSelf)
-                {
-                    Core.Log.Msg($"[Curtain] 잔류 FadingCurtain 비활성화: {go.name}");
-                    go.SetActive(false);
-                    dismissed++;
-                }
-            }
+                if (DismissCurtainComponent(fadings[i], "FadingCurtain")) dismissed++;
         }
         return dismissed;
+    }
+
+    private static bool DismissCurtainComponent(UnityEngine.Component c, string kind)
+    {
+        if (c is null || c.WasCollected) return false;
+        var go = c.gameObject;
+        if (go is not null && !go.WasCollected && go.activeSelf)
+        {
+            Core.Log.Msg($"[Curtain] 잔류 {kind} 비활성화: {go.name}");
+            go.SetActive(false);
+            return true;
+        }
+        return false;
+    }
+
+    internal static void HandleLeaveComponent(UnityEngine.Component instance, string kind)
+    {
+        if (instance is null || instance.WasCollected) return;
+        var go = instance.gameObject;
+        if (go is not null && !go.WasCollected)
+        {
+            if (go.activeSelf)
+            {
+                Core.Log.Msg($"[Curtain] {kind}.Leave 감지 -> 비활성화 보장");
+                go.SetActive(false);
+            }
+            MarkSceneChanged();
+        }
     }
 }
 
@@ -111,20 +119,8 @@ internal static class AiringCurtainController_Leave_Patch
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("AiringCurtainController.Leave")]
-    private static void HandleLeave(AiringCurtainController instance)
-    {
-        if (instance is null || instance.WasCollected) return;
-        var go = instance.gameObject;
-        if (go is not null && !go.WasCollected)
-        {
-            if (go.activeSelf)
-            {
-                Core.Log.Msg("[Curtain] AiringCurtainController.Leave 감지 -> 비활성화 보장");
-                go.SetActive(false);
-            }
-            CurtainBypassManager.MarkSceneChanged();
-        }
-    }
+    private static void HandleLeave(AiringCurtainController instance) =>
+        CurtainBypassManager.HandleLeaveComponent(instance, "AiringCurtainController");
 }
 
 [OfflineOnly]
@@ -147,20 +143,8 @@ internal static class FadingCurtainController_Leave_Patch
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("FadingCurtainController.Leave")]
-    private static void HandleLeave(FadingCurtainController instance)
-    {
-        if (instance is null || instance.WasCollected) return;
-        var go = instance.gameObject;
-        if (go is not null && !go.WasCollected)
-        {
-            if (go.activeSelf)
-            {
-                Core.Log.Msg("[Curtain] FadingCurtainController.Leave 감지 -> 비활성화 보장");
-                go.SetActive(false);
-            }
-            CurtainBypassManager.MarkSceneChanged();
-        }
-    }
+    private static void HandleLeave(FadingCurtainController instance) =>
+        CurtainBypassManager.HandleLeaveComponent(instance, "FadingCurtainController");
 }
 
 [OfflineOnly]
