@@ -35,7 +35,7 @@ internal static class PlayOverlay
     // 하네스 [Layout] 검사가 이 규칙을 확인한다.
     private struct HitTick { public float OffsetMs; public float Time; public int Judgment; }
     private static readonly object s_lock = new();
-    private static readonly List<HitTick> s_pending = new();
+    private static readonly Queue<HitTick> s_pending = new(MaxPending);
     private static volatile bool s_hasPending;
     private static readonly List<HitTick> s_history = new();
     private static HitTick? s_last;
@@ -166,8 +166,8 @@ internal static class PlayOverlay
         lock (s_lock)
         {
             // 메인 스레드가 비우지 못하는 상황(창 비활성 등)에서도 무한히 쌓이지 않게 오래된 것부터 버린다
-            if (s_pending.Count >= MaxPending) s_pending.RemoveAt(0);
-            s_pending.Add(new HitTick { OffsetMs = (float)-error, Judgment = (int)judgment, Time = -1f });
+            if (s_pending.Count >= MaxPending) s_pending.Dequeue();
+            s_pending.Enqueue(new HitTick { OffsetMs = (float)-error, Judgment = (int)judgment, Time = -1f });
             s_hasPending = true;
         }
     }
@@ -550,17 +550,13 @@ internal static class PlayOverlay
         {
             lock (s_lock)
             {
-                if (s_pending.Count > 0)
+                while (s_pending.TryDequeue(out var p))
                 {
-                    foreach (var p in s_pending)
-                    {
-                        var h = p; h.Time = now;
-                        s_history.Add(h);
-                        s_last = h;
-                        s_hitVersion++;
-                        s_historyVersion++;
-                    }
-                    s_pending.Clear();
+                    var h = p; h.Time = now;
+                    s_history.Add(h);
+                    s_last = h;
+                    s_hitVersion++;
+                    s_historyVersion++;
                 }
                 s_hasPending = false;
             }
