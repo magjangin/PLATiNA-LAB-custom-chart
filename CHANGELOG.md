@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.47] - 2026-12-10
+
+### 안전성 (76차 감사)
+- `CustomSongPatches`의 `SongCategoryResourceCollection.GetDataSet` Postfix에서 기증 세트 재시도(`retryDonor`)로 `s_dataSet`을 교체할 때 기존 `ScriptableObject`(`DontUnloadUnusedAsset`)를 `Destroy`하도록 보강해 리소스 누수를 방지했습니다.
+- `CreateFallback`의 기증 세트 참조 시 `!donor.WasCollected` 생존 검사를 추가했습니다.
+
 ## [1.5.46] - 2026-12-10
 
 ### 안전성 (75차 감사)
