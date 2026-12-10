@@ -3,6 +3,7 @@
 > `AGENTS.md`에서 2026-12-01에 분리한 원문입니다 (내용 무손실, 상대 링크만 `../../` 기준으로 보정). 허브: [AGENTS.md](../../AGENTS.md)
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 58차(v1.5.29) 인게임 확인: BGA 레이어2(`0A`)나 지뢰(`D1~`) 채널이 있는 BMS에서 `[BMS] ... BGM 시작` 로그 위치가 음원 오브젝트 위치와 같고 노트·음악이 맞는지.
 - 57차(v1.5.28) 인게임 확인: `config.txt`에 `Auto Play = 1`을 적으면 오토 플레이가 켜지는지(`알 수 없는 설정 키` 경고 없음), 선곡 화면을 두 번 들어갔을 때 `카테고리 목록` 로그가 첫 회만 나오는지.
 - 56차(v1.5.27) 인게임 확인: `info.txt`에 `곡　제목 : 테스트`(전각 공백)처럼 적은 곡이 선곡 화면에 그 제목으로 나오는지.
 - 55차(v1.5.26) 보류 조사: 이 게임의 ISIL 덤프가 아직 없다 (`modding-support-tool`의 마지막 덤프는 다른 게임). `ModdingSupportTool dump-isil "H:\steam\steamapps\common\PLATiNA LAB"`로 만든 뒤 `ErrorDialogCollection.APIServerError`·`ShowErrorForCode`가 `Application.Quit`로 이어지는지 확인하면, 51차의 "재요청 허용" 대신 `Offline.NoteBlockedError` 호출 대상을 치명 오류로만 좁힐 수 있다.
