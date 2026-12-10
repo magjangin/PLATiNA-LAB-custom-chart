@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.57] - 2026-12-10
+
+### 성능 · 안정성 (86차 감사)
+- `SoundData.FromHEAudioClip` 핫패스에서 매 음원 호출마다 모든 버킷 락을 잡던 `ConcurrentDictionary.Count` 및 중복 `ContainsKey` 조회를 `Volatile.Read`/`Interlocked` 카운터와 단일 `TryAdd`로 대체했습니다.
+- `BGAPlayer.SetClip`의 `Apply` 진입부에 `bga.WasCollected` 가드를 추가해 수거된 `BGAPlayer`로 인해 `BGAPlayer.GetVideoPlayerDirect` 훅이 영구 비활성화되는 문제를 방지했습니다.
+
 ## [1.5.56] - 2026-12-10
 
 ### 안정성 (85차 감사)

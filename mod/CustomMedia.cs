@@ -522,6 +522,7 @@ internal static class SoundData_FromHEAudioClip_Patch
 {
     private const string Hook = "SoundData.FromHEAudioClip";
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> s_seen = new();
+    private static int s_seenCount;
 
     /// <summary>
     /// 효과음을 포함한 모든 음원 생성에서 불린다. 커스텀 곡이 선택되지 않았으면 클립을 건드리지 않고,
@@ -547,8 +548,11 @@ internal static class SoundData_FromHEAudioClip_Patch
     {
         if (audioClip.WasCollected) return;
         var name = audioClip.name ?? "";
-        if (!s_seen.ContainsKey(name) && s_seen.Count < 1024 && s_seen.TryAdd(name, 0))
+        if (Volatile.Read(ref s_seenCount) < 1024 && s_seen.TryAdd(name, 0))
+        {
+            Interlocked.Increment(ref s_seenCount);
             Core.Log.Msg($"[CustomMedia] 음원 로드 감지: '{name}'");
+        }
         if (!name.Contains(baseId, StringComparison.Ordinal)) return;
         var customClip = CustomMedia.GetClip(path);
         if (customClip is null) return;
@@ -584,6 +588,7 @@ internal static class BGAPlayer_SetClip_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("BGAPlayer.SetClip")]
     private static void Apply(BGAPlayer bga, bool isLooping, string path)
     {
+        if (bga is null || bga.WasCollected) return;
         var player = GetVideoPlayer(bga);
         if (player is null || player.WasCollected) return;
         player.source = UnityEngine.Video.VideoSource.Url;
