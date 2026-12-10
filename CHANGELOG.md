@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.5.44] - 2026-12-10
+
+### 정리 · 안정성 (73차 감사)
+- `CurtainBypassPatches`의 `AiringCurtainController`/`FadingCurtainController` 잔류 비활성화 및 `Leave` 처리 중복 루프를 공통 헬퍼(`DismissCurtainComponent`, `HandleLeaveComponent`)로 통합해 `WasCollected` 생존 검사·비활성화 로직이 일관되게 유지되도록 개선했습니다.
+
 ## [1.5.43] - 2026-12-10
 
 ### 성능 (72차 감사)
