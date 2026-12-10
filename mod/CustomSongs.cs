@@ -377,6 +377,7 @@ internal static class CustomSongs
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(PatternIndexHook, required: true)]
     private static CustomChart OfDirect(PatternInfo info)
     {
+        if (info is null || info.WasCollected) return null;
         // SongInfo·PatternInfo는 게임 record라 `== null`이 인터롭에서 op_Equality(il2cpp_runtime_invoke)가 된다 → `is null` (하네스 [Body] 검사)
         if (s_patternIndexField.TryReadInt32(info.Pointer, out int native))
         {
@@ -409,7 +410,7 @@ internal static class CustomSongs
     private static bool TryReadCustomOrId(SongInfo song, bool resolveIfNotCustom, out string songId)
     {
         songId = null;
-        if (song is null || HookGuard.IsDisabled(SongIdHook)) return false;
+        if (song is null || song.WasCollected || HookGuard.IsDisabled(SongIdHook)) return false;
         bool checkCustom = Injected && s_byId.Count > 0;
         try
         {
@@ -468,7 +469,7 @@ internal static class CustomSongs
         if (s_idByNativeString.TryGetValue(idPtr, out var cached) && NativeStrings.EqualsManaged(idPtr, cached)) return cached;
         var id = Il2CppInterop.Runtime.IL2CPP.Il2CppStringToManaged(idPtr);
         if (id == null) return null;
-        if (!s_idByNativeString.ContainsKey(idPtr) && s_idByNativeString.Count >= 8192) s_idByNativeString.Clear(); // 카탈로그 재생성이 반복돼도 무한히 자라지 않게
+        if (s_idByNativeString.Count >= 8192) s_idByNativeString.Clear(); // 카탈로그 재생성이 반복돼도 무한히 자라지 않게
         s_idByNativeString[idPtr] = id;
         return id;
     }
@@ -500,7 +501,9 @@ internal static class CustomSongs
         var idMap = LoadSongIdMap(out bool idMapUnreadable);
         var usedNumbers = new HashSet<int>();
         var reservedNumbers = new HashSet<int>(idMap.Values);
-        int nextNumber = idMap.Count > 0 ? idMap.Values.Max() + 1 : 1;
+        int nextNumber = 1;
+        foreach (var v in idMap.Values)
+            if (v >= nextNumber) nextNumber = v + 1;
         bool mapDirty = false;
         foreach (var folder in folders)
         {
@@ -558,13 +561,13 @@ internal static class CustomSongs
     {
         if (!ModHealth.CustomSongsAllowed) return;
         var mgr = SongDataManager.Instance;
-        if (mgr == null) { Core.Log.Warning("[CustomSongs] SongDataManager 없음"); return; }
+        if (mgr is null || mgr.WasCollected) { Core.Log.Warning("[CustomSongs] SongDataManager 없음"); return; }
 
         var songs = mgr.SongInfoCollection;
         var patterns = mgr.PatternRawData;
-        if (songs == null || patterns == null)
+        if (songs is null || songs.WasCollected || patterns is null || patterns.WasCollected)
         {
-            Core.Log.Warning($"[CustomSongs] 데이터 미로드 songs={songs?.Count} patterns={patterns?.Count}");
+            Core.Log.Warning($"[CustomSongs] 데이터 미로드 songs={(songs is null || songs.WasCollected ? null : songs.Count)} patterns={(patterns is null || patterns.WasCollected ? null : patterns.Count)}");
             return;
         }
         if (All.Count == 0) return;
