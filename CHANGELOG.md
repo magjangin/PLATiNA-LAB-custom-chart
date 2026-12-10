@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.59] - 2026-12-10
+
+### 안정성 · 성능 (88차 감사)
+- `CustomSongs`의 `OfDirect`·`TryReadCustomOrId`·`Inject` 경로에 `WasCollected` 가드를 추가해 네이티브 수거된 `PatternInfo`·`SongInfo`·`SongDataManager` 역참조로 인한 훅 비활성화를 방지했습니다.
+- `CustomSongs.Scan`의 `idMap.Values.Max()` LINQ 호출을 직접 루프로 대체하고, `ResolveSongIdFromPtr` 캐시 정리 조건의 중복 `ContainsKey` 조회를 제거했습니다.
+
 ## [1.5.58] - 2026-12-10
 
 ### 안정성 · 성능 (87차 감사)
