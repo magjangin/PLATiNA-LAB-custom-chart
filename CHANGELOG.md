@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.5.37] - 2026-12-10
+
+### 성능 (스프라이트 생성 최적화, 66차 감사)
+- `CustomMedia.GetCoverSprite`와 `PlayOverlay.GetShapeSprite`의 `Sprite.Create`에 `SpriteMeshType.FullRect`를 지정해, 기본 `Tight` 모드로 알파 윤곽 메시를 생성하며 생기는 메인 스레드 부하를 제거했습니다.
+
 ## [1.5.36] - 2026-12-10
 
 ### 배포
