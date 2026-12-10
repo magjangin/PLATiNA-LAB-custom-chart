@@ -130,7 +130,7 @@ internal static class InGameSurface_SendGameEnd_Patch
             try
             {
                 custom = CustomSongs.IsCustom(patternInfo);
-                if (!custom && (patternInfo is null || HookGuard.IsDisabled(CustomSongs.PatternIndexHook)))
+                if (!custom && (patternInfo is null || patternInfo.WasCollected || HookGuard.IsDisabled(CustomSongs.PatternIndexHook)))
                     custom = CustomSongs.LastStarted != null;
             }
             catch (Exception e)
@@ -188,7 +188,7 @@ internal static class InGameSurface_SendGameEnd_Patch
 
     private static int FinalScore(GameEndResult request)
     {
-        if (request is null) return 0;
+        if (request is null || request.WasCollected) return 0;
         if (!HookGuard.IsDisabled(FinalScoreDirectHook))
         {
             try { return ReadFinalScoreDirect(request); }
@@ -307,7 +307,7 @@ internal static class InGameSurface_SendGameEnd_Patch
 
     private static void EnsureSectionRecords(GameEndResult request)
     {
-        if (request is null) return;
+        if (request is null || request.WasCollected) return;
         if (!HookGuard.IsDisabled(EnsureSectionRecordsDirectHook))
         {
             try { EnsureSectionRecordsDirect(request); return; }
@@ -389,7 +389,9 @@ internal static class InGameSurface_SendGameEnd_Patch
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(ComputeAccuracyHook)]
     private static int ComputeAccuracy(GameEndResult request) =>
-        request is null ? 0 : Il2CppPlatinaLab.Main.Mastery.Utility.AccuracyV2Formula.GetAccuracyV2(request.Judge, request.WasPaused).Total;
+        request is null || request.WasCollected
+            ? 0
+            : Il2CppPlatinaLab.Main.Mastery.Utility.AccuracyV2Formula.GetAccuracyV2(request.Judge, request.WasPaused).Total;
 
     private const string ReadMasteryRawDirectHook = "OfflineSession.ReadMasteryRawDirect";
     private const string CreateRecordDirectHook = "OfflineSession.CreateRecordDirect";
@@ -397,7 +399,7 @@ internal static class InGameSurface_SendGameEnd_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(ComputeMasteryHook)]
     private static int ComputeMastery(PatternInfo patternInfo, int accuracy)
     {
-        if (patternInfo is null) return 0; // 46차: null이면 게임 계산식이 NRE → 매 결과마다 경고만 남기던 것을 조용히 0
+        if (patternInfo is null || patternInfo.WasCollected) return 0; // 46차: null이면 게임 계산식이 NRE → 매 결과마다 경고만 남기던 것을 조용히 0
         var m = Il2CppPlatinaLab.Main.Mastery.Utility.MasteryV2Formula.CalcFromPatternInfo(patternInfo, accuracy);
         if (!HookGuard.IsDisabled(ReadMasteryRawDirectHook))
         {

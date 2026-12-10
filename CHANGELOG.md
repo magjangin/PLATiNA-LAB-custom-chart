@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.5.62] - 2026-12-10
+
+### 안정성 (91차 감사)
+- `OfflineSession`의 `SendGameEnd`·`FinalScore`·`EnsureSectionRecords`·`ComputeAccuracy`·`ComputeMastery`에 `WasCollected` 가드를 추가해 수거된 결과/패턴 객체 역참조로 로컬 계산 훅이 영구 비활성화되는 문제를 방지했습니다.
+
 ## [1.5.61] - 2026-12-10
 
 ### 안정성 (90차 감사)
