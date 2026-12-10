@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.55] - 2026-12-10
+
+### 정리 · 문서 (84차 감사)
+- `OfflineSession.BuildLocalRecord`에서 `EnsureSectionRecords`를 감싸던 중복 외부 `try/catch`를 제거해 내부 `HookGuard` 격리 경로와 일치시켰습니다.
+- `AGENTS.md` 및 `docs/update_resilience_audit.md`에 70~84차 감사 이력과 요약을 최신화했습니다.
+
 ## [1.5.54] - 2026-12-10
 
 ### 성능 · 문서 (83차 감사)
