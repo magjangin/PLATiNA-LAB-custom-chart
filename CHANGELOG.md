@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.5.56] - 2026-12-10
+
+### 안정성 (85차 감사)
+- `CustomCharts`의 `PatternPlayer`·`PatternInfo`·`Il2CppSystem.IO.Stream` 접근 및 `MemoryStream.Dispose()` 경로에 `is null || WasCollected` 가드를 추가해 수집된 IL2CPP 래퍼 역참조 예외를 방지했습니다.
+
 ## [1.5.55] - 2026-12-10
 
 ### 정리 · 문서 (84차 감사)
