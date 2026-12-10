@@ -91,9 +91,13 @@ internal static class ModHealth
                 Core.Log.Msg($"[Health] Steam 매니페스트 없음, 게임 빌드 확인 생략 ({manifest})");
                 return;
             }
-            var match = Regex.Match(File.ReadAllText(manifest), "\"buildid\"\\s+\"(\\d+)\"");
-            if (!match.Success) { Core.Log.Warning("[Health] 매니페스트에서 buildid를 찾지 못함"); return; }
-            var build = match.Groups[1].Value;
+            string build = null;
+            foreach (var line in File.ReadLines(manifest))
+            {
+                var match = Regex.Match(line, "\"buildid\"\\s+\"(\\d+)\"");
+                if (match.Success) { build = match.Groups[1].Value; break; }
+            }
+            if (build == null) { Core.Log.Warning("[Health] 매니페스트에서 buildid를 찾지 못함"); return; }
             if (build == TestedBuildId) Core.Log.Msg($"[Health] 게임 빌드 {build} (검증된 빌드)");
             else Core.Log.Warning($"[Health] 게임 빌드 {build}: 모드 검증 기준 {TestedBuildId}와 다릅니다. 문제가 있으면 모드를 다시 빌드하세요.");
         }
@@ -121,13 +125,22 @@ internal static class ModHealth
         try
         {
             var patched = new HashSet<string>();
+            var sigSb = new System.Text.StringBuilder(64);
             int locate = 0, total = 0;
             foreach (var m in Core.Patcher.GetPatchedMethods())
             {
                 total++;
                 var baseName = $"{m.DeclaringType?.Name}.{m.Name}";
                 patched.Add(baseName);
-                patched.Add($"{baseName}({string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name))})");
+                sigSb.Clear().Append(baseName).Append('(');
+                var parms = m.GetParameters();
+                for (int i = 0; i < parms.Length; i++)
+                {
+                    if (i > 0) sigSb.Append(',');
+                    sigSb.Append(parms[i].ParameterType.Name);
+                }
+                sigSb.Append(')');
+                patched.Add(sigSb.ToString());
                 if (m.Name == "Locate") locate++;
             }
 
