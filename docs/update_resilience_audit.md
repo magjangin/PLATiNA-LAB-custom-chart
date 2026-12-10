@@ -1286,6 +1286,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `Scan`의 폴더 필터·정렬 및 난이도 매칭(`validDifficulties`·`unmatched`)에서 LINQ(`Where`/`OrderBy`/`FirstOrDefault`/`ToList`)를 직접 루프와 `List.Sort`로 대체.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 69차 (2026-12-10): BMS 탐색 LINQ 제거 및 커버 텍스처 생존 검사 → v1.5.40
+
+대상: `BmsConverter.cs`·`CustomMedia.cs`.
+
+- **수정:** `BmsConverter.FindFor`의 LINQ 체인을 `List.Sort` 단일 패스로 전환, `CustomMedia.GetCoverSprite` 캐시 히트 시 `Sprite.texture`의 `WasCollected` 확인 추가.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
