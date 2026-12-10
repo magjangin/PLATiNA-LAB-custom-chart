@@ -117,10 +117,10 @@ internal static class BmsConverter
         List<string> files;
         try
         {
-            files = Directory.EnumerateFiles(folder)
-                .Where(HasBmsExtension)
-                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            files = new List<string>();
+            foreach (var f in Directory.EnumerateFiles(folder))
+                if (HasBmsExtension(f)) files.Add(f);
+            files.Sort(StringComparer.OrdinalIgnoreCase);
         }
         catch
         {

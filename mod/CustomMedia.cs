@@ -425,7 +425,8 @@ internal static class CustomMedia
         {
             if (s_covers.TryGetValue(path, out var existing))
             {
-                if (existing.Stamp == stamp && existing.Sprite is not null && !existing.Sprite.WasCollected)
+                if (existing.Stamp == stamp && existing.Sprite is not null && !existing.Sprite.WasCollected
+                    && existing.Sprite.texture is not null && !existing.Sprite.texture.WasCollected)
                 {
                     DestroySprite(sprite);
                     TouchLru(s_coverLru, existing.Node);
