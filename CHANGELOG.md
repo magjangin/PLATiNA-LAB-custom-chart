@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.66] - 2026-12-10
+
+### 안정성 · 성능 (95차 감사)
+- `MediaDuration.ReadWav`의 폴백 `byteRate` 계산을 `ulong`으로 승격해 고샘플레이트 WAV 헤더에서 32비트 곱셈 오버플로를 방지했습니다.
+- `MediaDuration.Cached`의 캐시 상한 정리 조건에서 중복 `ContainsKey` 조회를 제거했습니다.
+
 ## [1.5.65] - 2026-12-10
 
 ### 안정성 · 성능 (94차 감사)

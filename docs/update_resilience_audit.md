@@ -1520,6 +1520,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `HandleInput`·`BindKeys`에 `WasCollected` 가드를 추가하고, `UpdateKeyViewer`의 `Vector2.zero`/`one`을 `Vec2`로 교체했으며 `ClearShapeSpritesIfFull`의 `Destroy`를 `try/catch`로 보호.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 95차 (2026-12-10): `MediaDuration` WAV `byteRate` 오버플로 방지 및 캐시 조회 정리 → v1.5.66
+
+대상: `MediaDuration.cs`.
+
+- **수정:** `ReadWav`의 폴백 `byteRate` 계산을 `ulong`으로 확장해 32비트 곱셈 오버플로를 막고, `Cached`의 중복 `ContainsKey` 조회를 제거.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ### 70~84차 요약
 | 회차 | 버전 | 핵심 |
 |---|---|---|
