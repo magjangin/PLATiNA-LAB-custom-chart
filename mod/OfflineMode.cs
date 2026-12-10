@@ -62,6 +62,7 @@ internal static class Offline
     private const long BootTimeoutMs = 180_000;
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> s_logged = new();
+    private static int s_loggedCount;
 
     /// <summary>
     /// 같은 우회 로그를 한 번만 남긴다 (20차). 소셜·보상·해금 더미 응답은 선곡 화면에서 곡을 넘길 때마다 불릴 수 있어
@@ -69,8 +70,12 @@ internal static class Offline
     /// </summary>
     public static void LogOnce(string key, string message)
     {
-        if (!s_logged.ContainsKey(key) && s_logged.Count < 256 && s_logged.TryAdd(key, 0))
+        if (string.IsNullOrEmpty(key)) return;
+        if (Volatile.Read(ref s_loggedCount) < 256 && s_logged.TryAdd(key, 0))
+        {
+            Interlocked.Increment(ref s_loggedCount);
             Core.Log.Msg(message + " (이후 같은 로그 생략)");
+        }
     }
 
     public static void NoteBlockedError() => Interlocked.Exchange(ref s_lastBlockedErrorTick, Environment.TickCount64);
@@ -85,6 +90,7 @@ internal static class Offline
     /// </summary>
     public static void WarnThrottled(string key, string message)
     {
+        if (string.IsNullOrEmpty(key)) return;
         const long WindowMs = 10_000;
         // 람다 GetOrAdd는 Il2Cppmscorlib 참조 환경에서 CS0656(NullableAttribute)을 낸다 → TryGetValue + GetOrAdd(값)
         if (!s_warnState.TryGetValue(key, out var st))
@@ -166,7 +172,7 @@ internal static class SongOwnership
         return true;
     }
 
-    private static string FilePath => Path.Combine(MelonEnvironment.UserDataDirectory, "PLATiNALAB", "song_ownership.json");
+    private static readonly string FilePath = Path.Combine(MelonEnvironment.UserDataDirectory, "PLATiNALAB", "song_ownership.json");
 
     public static int Count => s_store.Count;
 
