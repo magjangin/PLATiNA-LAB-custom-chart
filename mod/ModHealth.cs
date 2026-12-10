@@ -190,17 +190,23 @@ internal static class ModHealth
     public static void ReportPlay()
     {
         CustomSong song;
+        bool locate, parse, music, video;
         var missing = new List<string>();
         lock (s_lock)
         {
             song = s_playing;
             s_playing = null;
             if (song == null) return;
-            if (!s_fired.Contains("Locate")) missing.Add("리소스 주소 치환(Locate)");
-            if (!s_fired.Contains("Parse")) missing.Add("차트 교체(PatternParser.Parse)");
-            if (song.MusicPath != null && !s_fired.Contains("Music")) missing.Add("음원 교체(SoundData.FromHEAudioClip)");
-            if (song.VideoPath != null && !s_fired.Contains("Video")) missing.Add("BGA 교체(BGAPlayer.SetClip)");
+            locate = s_fired.Contains("Locate");
+            parse = s_fired.Contains("Parse");
+            music = s_fired.Contains("Music");
+            video = s_fired.Contains("Video");
         }
+        // 63차: MusicPath/VideoPath는 캐시가 만료되면 파일 존재 확인(최대 12회 File.Exists)을 한다 → 다른 스레드의 Mark가 기다리지 않게 락 밖에서
+        if (!locate) missing.Add("리소스 주소 치환(Locate)");
+        if (!parse) missing.Add("차트 교체(PatternParser.Parse)");
+        if (!music && song.MusicPath != null) missing.Add("음원 교체(SoundData.FromHEAudioClip)");
+        if (!video && song.VideoPath != null) missing.Add("BGA 교체(BGAPlayer.SetClip)");
         var disabled = HookGuard.Disabled;
         if (disabled.Count > 0) Core.Log.Warning($"[Health] 바인딩 실패로 꺼진 훅: {string.Join(", ", disabled)}");
         if (missing.Count == 0) Core.Log.Msg($"[Health] {song.Id} 핵심 훅 호출 정상");

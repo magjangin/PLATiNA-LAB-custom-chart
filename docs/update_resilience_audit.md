@@ -1201,6 +1201,21 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - `CurtainBypassManager`: 20차 스캔 생략·1초 스로틀 정상, `SectionController.Initialize` 방어 정상.
 - `Offline.ShouldBlockQuit`(51차 재요청 허용)·`WarnThrottled`: 문제 없음.
 
+## 63차 (2026-12-10): 인프라 계층 재점검 — 프레임 루프 예외 격리 · 락 안 디스크 확인 → v1.5.34
+
+대상: `Core.cs`·`ModHealth.cs`(209줄)·`UpdateResilience.cs`(256줄)·`HookGuard.cs`(133줄)·`AddressableKeyRedirect.cs`(182줄) 정독, `docs/hooks.md`와 `[HarmonyPatch]` 타깃 69종 기재 대조 (56~65차 10회 연속 감사의 8회차).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[Mark]` 4종 대조 유지). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C63-1 | `Core.OnUpdate` | `SongOwnership.Tick`이 격리되지 않아 예상 밖 예외면 MelonLoader가 프레임마다 오류 기록(로그 폭주·프레임 비용) | 단계별 try, 실패 시 5초 쉬고 재시도, 경고 3회까지 |
+| C63-2 | `ModHealth.ReportPlay` | `song.MusicPath`/`VideoPath`(캐시 만료 시 최대 12회 `File.Exists`)를 `s_lock` 안에서 호출 → `Mark`(오디오·로딩 스레드)가 대기 | 락 안에서는 `s_fired` 4종만 읽고 경로 확인은 락 밖 |
+
+확인만 하고 고치지 않은 것:
+- `docs/hooks.md`: 코드의 `[HarmonyPatch]` 타깃 69종(중복 제거)이 모두 기재돼 있다.
+- `UpdateResilience`: 필드 → 프로퍼티 순 탐색(11차)·캐시(못 찾은 결과 포함)·enum/IConvertible 변환 정상.
+- `AddressableKeyRedirect.Prefix`: 비커스텀 키는 클래스 포인터 비교 + 네이티브 접두사 검사로 할당 없이 끝난다 (54차 판단 유지).
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
