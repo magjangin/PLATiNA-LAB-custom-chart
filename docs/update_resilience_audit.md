@@ -1394,6 +1394,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `TryReadAllLines`의 UTF-8 폴백 경로를 `try/catch`로 감싸 예외 누출을 막고, `ReadLinesFromBytes`의 `List<string>` 초기 용량을 바이트 길이 기반으로 사전 확보.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 81차 (2026-12-10): `BmsConverter`·`CustomSongs` 잔여 LINQ 완전 제거 → v1.5.52
+
+대상: `BmsConverter.cs`·`CustomSongs.cs`.
+
+- **수정:** `BmsConverter.Convert`의 박자 변경 마디 정렬/레인 로그와 `CustomSongs.Scan`의 차트 요약 로그에서 `OrderBy`/`Select` LINQ를 `List.Sort`와 `StringBuilder`로 대체.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

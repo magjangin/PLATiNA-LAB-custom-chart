@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.5.52] - 2026-12-10
+
+### 성능 (81차 감사)
+- `BmsConverter.Convert`와 `CustomSongs.Scan`의 로그 문자열 조합에 남아 있던 `OrderBy`/`Select` LINQ 호출을 `List.Sort` 및 `StringBuilder` 루프로 대체해 두 모듈의 LINQ 의존을 완전히 제거했습니다.
+
 ## [1.5.51] - 2026-12-10
 
 ### 안정성 · 성능 (80차 감사)
