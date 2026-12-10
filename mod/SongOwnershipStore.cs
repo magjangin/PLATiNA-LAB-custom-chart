@@ -74,6 +74,36 @@ internal sealed class SongOwnershipStore
         return known ? value : LockedDefault(kind);
     }
 
+    /// <summary>
+    /// 62차: 시작 때 읽지 못한(잠긴) 기록 파일을 나중에 읽었을 때 합친다. 이번 실행에서 이미 기록한 판정은 그대로 두고,
+    /// 기록이 없는 판정만 파일 값으로 채운다. 합친 판정 수를 돌려준다.
+    /// </summary>
+    public int MergeMissing(Dictionary<string, int> older)
+    {
+        if (older == null) return 0;
+        const int validMask = (1 << (KindCount * 2)) - 1;
+        int merged = 0;
+        lock (_lock)
+        {
+            foreach (var (k, raw) in older)
+            {
+                int v = raw & validMask;
+                if (string.IsNullOrEmpty(k) || v == 0) continue;
+                _bits.TryGetValue(k, out int cur);
+                int next = cur;
+                for (int kind = 0; kind < KindCount; kind++)
+                {
+                    int known = 1 << (kind * 2), val = 1 << (kind * 2 + 1);
+                    if ((cur & known) != 0 || (v & known) == 0) continue;
+                    next |= v & (known | val);
+                    merged++;
+                }
+                if (next != cur) _bits[k] = next;
+            }
+        }
+        return merged;
+    }
+
     public Dictionary<string, int> Snapshot() =>
         new(_bits, StringComparer.Ordinal);
 }

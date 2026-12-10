@@ -490,7 +490,7 @@ internal static class CustomSongs
         All.Clear();
         // 곡 번호(= 곡 ID·패턴 번호)를 UserData\PLATiNALAB\song_ids.json에 폴더명 기준으로 영속화해,
         // 새 폴더를 추가하거나 앞의 폴더를 지워도 기존 곡의 hwa_NNN·PatternIndex가 밀리지 않게 한다.
-        var idMap = LoadSongIdMap();
+        var idMap = LoadSongIdMap(out bool idMapUnreadable);
         var usedNumbers = new HashSet<int>();
         var reservedNumbers = new HashSet<int>(idMap.Values);
         int nextNumber = idMap.Count > 0 ? idMap.Values.Max() + 1 : 1;
@@ -509,7 +509,10 @@ internal static class CustomSongs
             try { All.Add(CustomSong.Load(folder, number)); }
             catch (Exception e) { Core.Log.Error($"[CustomSongs] 곡 폴더 '{name}' 읽기 실패, 이 곡만 건너뜁니다: {e.Message}"); }
         }
-        if (mapDirty) SaveSongIdMap(idMap);
+        // 62차: song_ids.json이 잠겨 못 읽었으면 임시 번호로만 쓰고 저장하지 않는다 (덮어쓰면 기존 곡 번호가 전부 바뀐다)
+        if (mapDirty && idMapUnreadable)
+            Core.Log.Warning("[CustomSongs] song_ids.json을 읽지 못해(잠김) 이번 실행은 임시 곡 번호를 쓰고 파일은 그대로 둡니다. 게임을 다시 시작하세요.");
+        else if (mapDirty) SaveSongIdMap(idMap);
         var byId = new Dictionary<string, CustomSong>(StringComparer.Ordinal);
         var byIndex = new Dictionary<int, CustomChart>();
         var byKey = new Dictionary<string, CustomChart>(StringComparer.Ordinal);
@@ -699,9 +702,10 @@ internal static class CustomSongs
     /// 읽기·교체 저장은 song_ownership.json과 같은 JsonMapFile을 쓴다 (19차 감사에서 공용화).
     /// 손상되거나 비정상적인 거대 번호(오버플로/음수)는 필터링한다 (PatternIndex = 990000 + number * 10 + i 대비 1~99999).
     /// </summary>
-    private static Dictionary<string, int> LoadSongIdMap()
+    private static Dictionary<string, int> LoadSongIdMap(out bool unreadable)
     {
-        var raw = JsonMapFile.LoadWithRecovery(SongIdMapPath, w => Core.Log.Warning($"[CustomSongs] {w}"), out _, minValue: 1);
+        var raw = JsonMapFile.LoadWithRecovery(SongIdMapPath, w => Core.Log.Warning($"[CustomSongs] {w}"), out var result, minValue: 1);
+        unreadable = result == JsonMapFile.LoadResult.Unreadable;
         var filtered = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var (k, v) in raw)
         {

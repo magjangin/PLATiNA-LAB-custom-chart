@@ -151,6 +151,20 @@ internal static class SongOwnership
     private static int s_dirty;
     private static long s_dirtySince;
     private static int s_missingLogged;
+    private const long MergeRetryMs = 5_000;
+    private static int s_pendingMerge;
+    private static long s_nextMergeTry;
+
+    /// <summary>시작 때 잠겨 있던 기록 파일을 다시 읽어 합친다 (메인 스레드). 성공하면 true.</summary>
+    private static bool TryMergePending()
+    {
+        Interlocked.Exchange(ref s_nextMergeTry, Environment.TickCount64 + MergeRetryMs);
+        if (!JsonMapFile.TryRead(FilePath, out var map, out _, minValue: 1)) return false;
+        int merged = s_store.MergeMissing(map);
+        Volatile.Write(ref s_pendingMerge, 0);
+        Core.Log.Msg($"[Ownership] 시작 때 잠겨 있던 소유 기록을 다시 읽어 합쳤습니다 (판정 {merged}건, 총 {s_store.Count}곡)");
+        return true;
+    }
 
     private static string FilePath => Path.Combine(MelonEnvironment.UserDataDirectory, "PLATiNALAB", "song_ownership.json");
 
@@ -160,8 +174,14 @@ internal static class SongOwnership
     {
         try
         {
-            var map = JsonMapFile.LoadWithRecovery(FilePath, w => Core.Log.Warning($"[Ownership] {w}"), out _, minValue: 1);
+            var map = JsonMapFile.LoadWithRecovery(FilePath, w => Core.Log.Warning($"[Ownership] {w}"), out var result, minValue: 1);
             s_store = new SongOwnershipStore(map);
+            // 62차: 잠겨서 못 읽었으면 그 파일을 덮어쓰지 않고, Tick에서 다시 읽어 합친 뒤에야 저장한다
+            if (result == JsonMapFile.LoadResult.Unreadable)
+            {
+                Volatile.Write(ref s_pendingMerge, 1);
+                Interlocked.Exchange(ref s_nextMergeTry, Environment.TickCount64 + MergeRetryMs);
+            }
         }
         catch (Exception e)
         {
@@ -202,6 +222,7 @@ internal static class SongOwnership
     /// <summary>메인 스레드 매 프레임. 평소에는 volatile 읽기 하나로 끝난다.</summary>
     public static void Tick()
     {
+        if (Volatile.Read(ref s_pendingMerge) != 0 && Environment.TickCount64 >= Interlocked.Read(ref s_nextMergeTry)) TryMergePending();
         if (Volatile.Read(ref s_dirty) == 0) return;
         if (Environment.TickCount64 - Interlocked.Read(ref s_dirtySince) < SaveDelayMs) return;
         Flush();
@@ -209,6 +230,12 @@ internal static class SongOwnership
 
     public static void Flush()
     {
+        if (Volatile.Read(ref s_pendingMerge) != 0 && !TryMergePending())
+        {
+            // 원래 파일을 아직 못 읽었다 → 덮어쓰면 기존 기록이 사라진다. 다음 기회로 미룬다 (종료 때면 이번 실행 기록만 잃는다)
+            if (Volatile.Read(ref s_dirty) != 0) Interlocked.Exchange(ref s_dirtySince, Environment.TickCount64);
+            return;
+        }
         if (Interlocked.Exchange(ref s_dirty, 0) == 0) return;
         if (!JsonMapFile.Write(FilePath, s_store.Snapshot(), w => Core.Log.Warning($"[Ownership] {w}")))
         {

@@ -1,6 +1,6 @@
 # PLATiNA LAB 차트(PPP) 형식 & 커스텀 차트 사용법
 
-초기 덤프 실측: 2026-10-30, `FourLines_Easy` (`Build 25981392`), 현재 검증 기준: `Build 26909943` (v1.5.32).
+초기 덤프 실측: 2026-10-30, `FourLines_Easy` (`Build 25981392`), 현재 검증 기준: `Build 26909943` (v1.5.33).
 
 ## 사용법
 1. `UserData\MelonPreferences.cfg`의 `[PLATiNALAB]` 섹션에서 `DumpCharts = true`로 설정한 뒤 원하는 곡을 한 번 플레이 → `UserData\PLATiNALAB\ChartDump\{패턴키}.json` 생성 (MelonLoader 로그에 `원본 차트: {패턴키}` 출력)
