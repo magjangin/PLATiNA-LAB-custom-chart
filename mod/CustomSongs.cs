@@ -536,8 +536,20 @@ internal static class CustomSongs
         s_byKey = byKey;
         s_songsByIdLengthDesc = All.ToArray();
         Array.Sort(s_songsByIdLengthDesc, static (a, b) => (b.Id?.Length ?? 0).CompareTo(a.Id?.Length ?? 0));
+        var chartsSb = new System.Text.StringBuilder(64);
         foreach (var s in All)
-            Core.Log.Msg($"[CustomSongs] {s.Id} '{s.Title}' ({Path.GetFileName(s.Folder)}) music={s.MusicPath != null} video={s.VideoPath != null} cover={s.ThumbnailPath != null} charts=[{string.Join(", ", s.Charts.Select(c => $"{c.Difficulty}:{c.Level}{(c.BmsPath != null ? $"(BMS {Path.GetFileName(c.BmsPath)})" : File.Exists(c.ChartPath) ? "" : "(템플릿)")}"))}]");
+        {
+            chartsSb.Clear();
+            for (int i = 0; i < s.Charts.Count; i++)
+            {
+                if (i > 0) chartsSb.Append(", ");
+                var c = s.Charts[i];
+                chartsSb.Append(c.Difficulty).Append(':').Append(c.Level);
+                if (c.BmsPath != null) chartsSb.Append("(BMS ").Append(Path.GetFileName(c.BmsPath)).Append(')');
+                else if (!File.Exists(c.ChartPath)) chartsSb.Append("(템플릿)");
+            }
+            Core.Log.Msg($"[CustomSongs] {s.Id} '{s.Title}' ({Path.GetFileName(s.Folder)}) music={s.MusicPath != null} video={s.VideoPath != null} cover={s.ThumbnailPath != null} charts=[{chartsSb}]");
+        }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("CustomSongs.Inject", required: true)]
