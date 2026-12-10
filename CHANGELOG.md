@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.42] - 2026-12-10
+
+### 성능 (71차 감사)
+- `OfflineSession.CreateRecord`와 `SteamBypassPatches.CreateOutcome`의 동적 생성자 폴백 정렬에서 LINQ `OrderByDescending`을 `Array.Sort`로 대체했습니다.
+- `CustomCharts.HasCustomChartFiles`의 `Directory.EnumerateFiles(...).Any()` LINQ 호출을 열거자 `MoveNext()` 직접 확인으로 교체했습니다.
+
 ## [1.5.41] - 2026-12-10
 
 ### 성능 (70차 감사)
