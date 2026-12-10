@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.60] - 2026-12-10
+
+### 안정성 · 성능 (89차 감사)
+- `AddressableKeyRedirect.Prefix`의 `key` 인자에 `is null || WasCollected` 가드를 적용해 인터롭 `op_Equality` 및 수거된 객체 역참조를 제거했습니다.
+- `Il2CppClassPointerStore<string>.NativeClassPtr` 확인을 `il2cpp_object_get_class` 네이티브 호출 앞으로 옮겨 미초기화 상태에서 불필요한 P/Invoke를 생략하도록 개선했습니다.
+
 ## [1.5.59] - 2026-12-10
 
 ### 안정성 · 성능 (88차 감사)
