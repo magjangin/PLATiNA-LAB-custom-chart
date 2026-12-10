@@ -138,14 +138,15 @@ internal static class AddressableKeyRedirect
         var baseId = CustomSongs.s_baseSongId;
         if (baseId == null || !CustomSongs.Injected || !CustomSongs.HasSongs || HookGuard.IsDisabled(Hook)) return;
         var key = __0;
-        if (key == null) return;
+        if (key is null || key.WasCollected) return;
         try
         {
+            var strClass = Il2CppClassPointerStore<string>.NativeClassPtr;
+            if (strClass == IntPtr.Zero) return;
             var ptr = key.Pointer;
             if (ptr == IntPtr.Zero) return;
             var classPtr = IL2CPP.il2cpp_object_get_class(ptr);
-            var strClass = Il2CppClassPointerStore<string>.NativeClassPtr;
-            if (classPtr == IntPtr.Zero || strClass == IntPtr.Zero || classPtr != strClass) return;
+            if (classPtr != strClass) return;
             string s = null;
             bool confirmedHasPrefix = false;
             if (s_useNativeScan)

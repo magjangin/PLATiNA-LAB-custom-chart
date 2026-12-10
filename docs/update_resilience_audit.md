@@ -1466,6 +1466,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `OfDirect`·`TryReadCustomOrId`·`Inject`에 `WasCollected` 가드를 추가하고, `Scan`의 `idMap.Values.Max()` LINQ를 루프로 대체했으며 `ResolveSongIdFromPtr`의 중복 `ContainsKey` 조회를 제거.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 89차 (2026-12-10): `AddressableKeyRedirect` `WasCollected` 가드 및 네이티브 호출 순서 개선 → v1.5.60
+
+대상: `AddressableKeyRedirect.cs`.
+
+- **수정:** `Prefix`의 `key == null`을 `key is null || key.WasCollected`로 교체하고, `Il2CppClassPointerStore<string>.NativeClassPtr` 검사를 `il2cpp_object_get_class` 호출 이전에 수행하도록 조정.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ### 70~84차 요약
 | 회차 | 버전 | 핵심 |
 |---|---|---|
