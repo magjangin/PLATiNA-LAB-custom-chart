@@ -37,7 +37,8 @@ internal static class JsonMapFile
         try
         {
             if (!File.Exists(path)) return true;
-            var parsed = JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(path));
+            using var fs = File.OpenRead(path);
+            var parsed = JsonSerializer.Deserialize<Dictionary<string, int>>(fs);
             if (parsed == null)
             {
                 error = "JSON 루트가 null입니다";
@@ -114,7 +115,7 @@ internal static class JsonMapFile
                         // 백업은 복사로 남기고 본 파일은 덮어쓰기 이동으로 교체한다 (원자성은 약하지만 저장 자체는 성공시킨다).
                         try { File.Copy(path, path + ".bak", overwrite: true); } catch { /* 백업 실패는 저장을 막지 않는다 */ }
                         File.Move(tmp, path, overwrite: true);
-                        if (s_replaceWarned.Add(path))
+                        if (s_replaceWarned.Count < 128 && s_replaceWarned.Add(path))
                             warn?.Invoke($"{Path.GetFileName(path)}: 교체 저장(File.Replace) 불가 → 덮어쓰기로 저장 ({e.GetType().Name}, 이후 같은 경고 생략)");
                     }
                 }
