@@ -1216,6 +1216,19 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - `UpdateResilience`: 필드 → 프로퍼티 순 탐색(11차)·캐시(못 찾은 결과 포함)·enum/IConvertible 변환 정상.
 - `AddressableKeyRedirect.Prefix`: 비커스텀 키는 클래스 포인터 비교 + 네이티브 접두사 검사로 할당 없이 끝난다 (54차 판단 유지).
 
+## 64차 (2026-12-10): 텍스트 입력 계층 재점검 — 인코딩 감지 마지막 폴백 → v1.5.35
+
+대상: `CustomCharts.cs`(차트 교체·BMS 변환·캐시)·`EncodingHelper.cs`(231줄) 정독 (56~65차 10회 연속 감사의 9회차).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0 (`[PureLogic] 실패 0건`, Latin-1 폴백·CP949 회귀 테스트 추가). **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C64-1 | `EncodingHelper.DetectCodePage` | 949/932/936/950이 모두 불가능(예: `0xE9` 뒤 ASCII)해도 초기값 949를 돌려줘 서유럽 문자가 깨짐 | 모든 후보가 불가능하면 Windows-1252(`Latin1CodePage`) |
+
+확인만 하고 고치지 않은 것:
+- `CustomCharts`: BMS 변환 실패 시 JSON 폴백, `HasCustomChartFiles` 5초 TTL, 원본 바이트 캐시 — 이상 없음.
+- `EncodingHelper`: UTF-32 BOM을 UTF-16 LE보다 먼저 검사, 엄격 UTF-8 검증(과장 인코딩 거부) 유지.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

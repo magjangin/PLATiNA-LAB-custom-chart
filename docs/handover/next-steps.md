@@ -3,6 +3,7 @@
 > `AGENTS.md`에서 2026-12-01에 분리한 원문입니다 (내용 무손실, 상대 링크만 `../../` 기준으로 보정). 허브: [AGENTS.md](../../AGENTS.md)
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 64차(v1.5.35) 인게임 확인: Windows-1252로 저장된 info.txt(예: `Café`)의 곡 제목이 깨지지 않는지, 기존 CP949·Shift-JIS 커스텀 곡 제목이 그대로인지.
 - 63차(v1.5.34) 인게임 확인: 커스텀 곡을 끝까지 플레이한 뒤 `[Health] ... 핵심 훅 호출 정상`이 그대로 나오는지(ReportPlay 순서 변경), `[Ownership] 저장 점검 예외` 경고가 없는지.
 - 62차(v1.5.33) 인게임 확인: (재현 어려움) `song_ownership.json`을 다른 프로그램으로 배타 잠금한 채 게임을 켜고 몇 초 뒤 잠금을 풀면 `[Ownership] 시작 때 잠겨 있던 소유 기록을 다시 읽어 합쳤습니다` 로그가 나오고 파일 항목 수가 줄지 않는지.
 - 61차(v1.5.32) 인게임 확인: `OfflineMode=1` 첫 실행에서 여전히 `TitleDirector.LoadPrologueScene 스킵 -> MainMenu로 직행` 로그와 함께 메인 메뉴로 가는지(`MainMenu 직행 실패` 로그가 없어야 정상). 보류 조사: ISIL 덤프로 `StorySequenceDirector.AskTutorialAndProceed` 본문이 다음 씬 전환을 포함하는지.
