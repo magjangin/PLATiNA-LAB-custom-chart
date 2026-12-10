@@ -1421,6 +1421,34 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `CustomSongs.Load`에서 BOM 없는 줄의 중복 `.Trim()`을 제거하고 `lanes.Contains`의 LINQ 비교자 오버로드를 `List<string>.Contains`로 전환, `docs/hooks.md` 검증 기준 버전 갱신.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 84차 (2026-12-10): `OfflineSession` 중복 예외 처리 정리 및 감사 문서 최신화 → v1.5.55
+
+대상: `OfflineSession.cs`·`AGENTS.md`·`docs/update_resilience_audit.md`.
+
+- **수정:** `BuildLocalRecord`의 `EnsureSectionRecords` 중복 외부 `try/catch`를 제거하고, `AGENTS.md`와 감사 이력 문서에 70~84차 요약을 반영.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
+### 70~84차 요약
+| 회차 | 버전 | 핵심 |
+|---|---|---|
+| 70 | 1.5.41 | `BmsConverter.FindFor`/`CustomSongs` 스캔·정렬 LINQ 제거 |
+| 71 | 1.5.42 | `OfflineSession`/`SteamBypassPatches` 생성자 정렬·`CustomCharts` 폴더 확인 LINQ 제거 |
+| 72 | 1.5.43 | `ModHealth` 매니페스트 스트리밍 읽기·파라미터 시그니처 `StringBuilder` 전환 |
+| 73 | 1.5.44 | `CurtainBypassPatches` 커튼 정리·Leave 핸들러 공통화 |
+| 74 | 1.5.45 | `CustomMedia.GetCover` 캐시 히트 전 경로 `Sprite.texture` 생존 검사 통일 |
+| 75 | 1.5.46 | `PlayOverlay.ShapeSprite` 텍스처 생존 검사 및 잔여 스프라이트 정리 |
+| 76 | 1.5.47 | `CustomSongPatches` 기증 세트 재시도 `ScriptableObject` 누수 방지 |
+| 77 | 1.5.48 | `JsonMapFile` 스트림 역직렬화 전환 및 경고 집합 상한 |
+| 78 | 1.5.49 | `UpdateResilience` 변환 헬퍼 통합 및 리플렉션 캐시 상한 |
+| 79 | 1.5.50 | `NativeStrings` null 가드 및 `ModConfig` 줄 다듬기 최적화 |
+| 80 | 1.5.51 | `EncodingHelper` UTF-8 폴백 예외 방어 및 줄 목록 초기 용량 산정 |
+| 81 | 1.5.52 | `BmsConverter`/`CustomSongs` 잔여 LINQ 완전 제거 |
+| 82 | 1.5.53 | `PlayOverlay.s_pending` `Queue<HitTick>` O(1) 전환 |
+| 83 | 1.5.54 | `CustomSongs.Load` 줄 다듬기·`Contains` LINQ 제거 및 `hooks.md` 동기화 |
+| 84 | 1.5.55 | `OfflineSession` 중복 `try/catch` 정리 및 `AGENTS.md`·감사 요약 최신화 |
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
