@@ -96,7 +96,8 @@ internal sealed class CustomSong
         {
             foreach (var raw in EncodingHelper.ReadAllLinesSafe(info))
             {
-                var line = raw.Trim().TrimStart('\uFEFF').Trim();
+                var line = raw.Trim();
+                if (line.Length > 0 && line[0] == '\uFEFF') line = line.TrimStart('\uFEFF').TrimStart();
                 int sep = line.IndexOfAny(KeyValueSeparators);
                 if (line.StartsWith("#", StringComparison.Ordinal) || sep <= 0) continue;
                 var key = TextSanitizer.NormalizeKey(line[..sep]);
@@ -136,7 +137,7 @@ internal sealed class CustomSong
                         foreach (var rawLane in value.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                         {
                             var lane = rawLane.ToUpperInvariant();
-                            if (lane.Length == 2 && !song.Lanes.Contains(lane, StringComparer.OrdinalIgnoreCase))
+                            if (lane.Length == 2 && !song.Lanes.Contains(lane))
                                 song.Lanes.Add(lane);
                         }
                         break;

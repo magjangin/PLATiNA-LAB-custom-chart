@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.54] - 2026-12-10
+
+### 성능 · 문서 (83차 감사)
+- `CustomSongs.Load`의 `info.txt` 줄 다듬기에서 BOM이 없을 때 불필요한 중복 `.Trim()`을 제거하고, `lanes` 중복 확인의 `Enumerable.Contains(..., StringComparer)` LINQ 호출을 `ToUpperInvariant` 이후 `List<string>.Contains`로 교체했습니다.
+- `docs/hooks.md`의 검증 기준 버전 표기를 최신 기준에 맞춰 갱신했습니다.
+
 ## [1.5.53] - 2026-12-10
 
 ### 성능 (82차 감사)
