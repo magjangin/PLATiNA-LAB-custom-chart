@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.43] - 2026-12-10
+
+### 성능 (72차 감사)
+- `ModHealth.LogBuildId`가 `appmanifest_3430470.acf` 전체를 `File.ReadAllText`로 읽는 대신 `File.ReadLines`로 줄 단위 탐색해 `buildid`를 찾으면 즉시 종료하도록 개선했습니다.
+- `ModHealth.CheckRequiredPatches`와 `AddressableKeyRedirect.Describe`의 파라미터 시그니처 문자열 조합에서 LINQ `Select` + `string.Join` 대신 `StringBuilder`를 사용하도록 변경했습니다.
+
 ## [1.5.42] - 2026-12-10
 
 ### 성능 (71차 감사)
