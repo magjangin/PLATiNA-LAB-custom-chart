@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.58] - 2026-12-10
+
+### 안정성 · 성능 (87차 감사)
+- `PatternPlayer.DetermineRunning` 및 `CategoryCacheFactory.CreateAll` 경로에 `WasCollected` 가드를 추가해 네이티브 수거된 `PatternPlayer`·`PatternInfo`·`PatternData`·`List` 역참조로 인한 훅 비활성화를 방지했습니다.
+- `PatternInfo.GetPatternFileName` 패치의 로그 중복 방지 카운터를 `Volatile.Read`/`Interlocked` 기반으로 전환해 `ConcurrentDictionary.Count` 버킷 락 및 중복 조회를 제거했습니다.
+
 ## [1.5.57] - 2026-12-10
 
 ### 성능 · 안정성 (86차 감사)

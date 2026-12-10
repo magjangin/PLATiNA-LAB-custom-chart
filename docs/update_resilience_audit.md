@@ -1448,6 +1448,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `SoundData.FromHEAudioClip`의 `s_seen.ContainsKey`/`Count` 이중 조회를 `Volatile.Read(ref s_seenCount)` + 단일 `TryAdd`로 교체해 매 음원 생성 시 버킷 락을 제거하고, `BGAPlayer_SetClip_Patch.Apply`에 `bga.WasCollected` 가드를 추가.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 87차 (2026-12-10): `CustomSongPatches` `WasCollected` 방어 및 로그 카운터 최적화 → v1.5.58
+
+대상: `CustomSongPatches.cs`.
+
+- **수정:** `PatternPlayer_DetermineRunning_HoldEnd_Patch`의 `TryHold`·`Release`·`CreateState`, `PatternInfo_GetPatternFileName_Patch`, `CategoryCacheFactory_CreateAll_Patch`에 `WasCollected` 가드를 보강하고, `PatternInfo_GetPatternFileName_Patch`의 `s_logged.ContainsKey`/`Count`를 `Volatile.Read(ref s_loggedCount)` + 단일 `TryAdd`로 개선.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ### 70~84차 요약
 | 회차 | 버전 | 핵심 |
 |---|---|---|
