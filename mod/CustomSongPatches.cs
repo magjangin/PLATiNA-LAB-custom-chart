@@ -448,6 +448,7 @@ internal static class CategoryCacheFactory_CreateAll_Patch
     }
 
     private const string ReadCategoryKeyHook = "CategoryCacheFactory.ReadSongCategoryKey";
+    private static bool s_listLogged;
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("CategoryCacheFactory.CreateAll")]
     private static void AddCategory(Il2CppSystem.Collections.Generic.List<AbstractPreFilteredCache> list)
@@ -456,6 +457,10 @@ internal static class CategoryCacheFactory_CreateAll_Patch
             if (c != null && c.Key == CustomSongs.CategoryTag) return;
         var cache = new TagCategoryCache(CustomSongs.CategoryTag, CustomSongs.CategoryTag);
         list.Add(cache);
+        // 57차: CreateAll은 선곡 화면에 들어갈 때마다 새 목록을 만든다 → 추가 로그·카테고리 목록(캐시마다 GetType·게터 호출)은
+        // 실행당 첫 회와 DiagnosticLogs=1일 때만 남긴다 (예전에는 진입마다 같은 두 줄이 쌓였다)
+        if (s_listLogged && !ModConfig.DiagnosticLogs) return;
+        s_listLogged = true;
         Core.Log.Msg($"[CustomSongs] 카테고리 '{CustomSongs.CategoryTag}' 추가 (총 {list.Count}개)");
         var keys = new List<string>();
         foreach (var c in list)

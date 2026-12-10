@@ -46,6 +46,24 @@ internal static class TextSanitizer
     }
 
     /// <summary>
+    /// 값 뒤의 줄 끝 주석(공백 + # 또는 //)을 뗀다 (52차, config.txt). 예전에는 "AutoPlay=1 # 켜기"가 켜기/끄기로 해석되지 않아
+    /// 경고와 함께 기본값(꺼짐)으로 떨어졌다. 색 값처럼 #으로 시작하는 값은 앞에 공백이 없으므로 그대로 남는다.
+    /// 57차: ModConfig에서 옮겨 하네스가 직접 검증하고(ModConfig 정적 초기화가 Unity Color를 불러 하네스에서 못 씀),
+    /// 앞 공백을 반각 공백·탭뿐 아니라 전각 공백(IME) 등 모든 공백 문자로 넓혔다.
+    /// </summary>
+    public static string StripInlineComment(string value)
+    {
+        if (string.IsNullOrEmpty(value)) return value ?? string.Empty;
+        for (int i = 1; i < value.Length; i++)
+        {
+            if (!char.IsWhiteSpace(value[i - 1])) continue;
+            if (value[i] == '#' || (value[i] == '/' && i + 1 < value.Length && value[i + 1] == '/'))
+                return value[..i];
+        }
+        return value;
+    }
+
+    /// <summary>
     /// 문자열의 공백 및 따옴표를 정규화한다. 정상 문자열은 단일 패스 검사 후 추가 할당 없이 그대로 돌려준다 (30차).
     /// </summary>
     public static string Sanitize(string input)

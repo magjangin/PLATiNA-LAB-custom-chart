@@ -1002,6 +1002,10 @@ internal static class PureLogicTests
         // 56차: info.txt 키의 탭·전각 공백·NBSP·ZWSP 제거
         foreach (var (raw, want) in new[] { ("곡 제목", "곡제목"), ("曲\t名", "曲名"), ("곡\u3000제목", "곡제목"), (" Title\u00A0", "title"), ("BPM\u200B", "bpm") })
             if (TextSanitizer.NormalizeKey(raw) != want) Fail($"NormalizeKey('{raw}') = '{TextSanitizer.NormalizeKey(raw)}' (기대 '{want}')");
+        // 57차: config.txt 줄 끝 주석 (52차 규칙 + 전각 공백 앞 주석), 색 값 #RRGGBB 보존
+        foreach (var (raw, want) in new[] { ("1 # 켜기", "1 "), ("1\u3000# 켜기", "1\u3000"), ("1\t// on", "1\t"), ("#26BFD9D9", "#26BFD9D9"), ("a#b", "a#b"), ("http://x", "http://x"), ("", "") })
+            if (TextSanitizer.StripInlineComment(raw) != want) Fail($"StripInlineComment('{raw}') = '{TextSanitizer.StripInlineComment(raw)}' (기대 '{want}')");
+        if (TextSanitizer.NormalizeKey("Auto Play") != "autoplay" || TextSanitizer.NormalizeKey("OfflineMode\u3000") != "offlinemode") Fail("설정 키 정규화 실패");
         return failed;
     }
 }
