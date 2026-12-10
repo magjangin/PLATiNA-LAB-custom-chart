@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.50] - 2026-12-10
+
+### 안전성 · 성능 (79차 감사)
+- `NativeStrings.Contains`/`StartsWith`에 `string.IsNullOrEmpty` 가드를 추가해 null 또는 빈 검색 문자열 전달 시 `NullReferenceException`이 발생하지 않도록 보강했습니다.
+- `ModConfig.Load`의 줄 파싱에서 BOM(`\uFEFF`)이 없을 때 불필요하게 반복되던 `.Trim()` 호출을 제거했습니다.
+
 ## [1.5.49] - 2026-12-10
 
 ### 정리 · 안전성 (78차 감사)

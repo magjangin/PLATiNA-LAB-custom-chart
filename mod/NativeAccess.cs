@@ -10,12 +10,14 @@ internal static class NativeStrings
 {
     public static unsafe bool Contains(IntPtr il2cppString, string needle)
     {
+        if (string.IsNullOrEmpty(needle)) return false;
         if (!TryGetChars(il2cppString, out var chars, out int length) || length < needle.Length) return false;
         return new ReadOnlySpan<char>(chars, length).IndexOf(needle.AsSpan(), StringComparison.Ordinal) >= 0;
     }
 
     public static unsafe bool StartsWith(IntPtr il2cppString, string prefix)
     {
+        if (string.IsNullOrEmpty(prefix)) return false;
         if (!TryGetChars(il2cppString, out var chars, out int length) || length < prefix.Length) return false;
         return new ReadOnlySpan<char>(chars, prefix.Length).SequenceEqual(prefix.AsSpan());
     }
