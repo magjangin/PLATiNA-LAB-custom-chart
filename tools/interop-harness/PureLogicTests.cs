@@ -1044,6 +1044,14 @@ internal static class PureLogicTests
         if (merged62 != 2 || st62.Resolve("s1", SongOwnershipStore.Available, out _) || !st62.Resolve("s1", SongOwnershipStore.NotOwned, out bool k62) || !k62
             || !st62.Resolve("s2", SongOwnershipStore.Available, out _))
             Fail($"MergeMissing 실패: merged={merged62}");
+        // 64차: 아시아권 4종이 모두 불가능한 바이트(Windows-1252 "Café 1")는 949로 깨뜨리지 않고 1252로 읽는다
+        var latin64 = new byte[] { 0x43, 0x61, 0x66, 0xE9, 0x20, 0x31 };
+        if (EncodingHelper.DetectCodePage(latin64) != EncodingHelper.Latin1CodePage || EncodingHelper.DetectEncoding(latin64).GetString(latin64) != "Caf\u00e9 1")
+            Fail($"Latin-1 폴백 실패: cp={EncodingHelper.DetectCodePage(latin64)}");
+        // 64차: 한국어 CP949 바이트("가나")는 여전히 949
+        var kr64 = new byte[] { 0xB0, 0xA1, 0xB3, 0xAA };
+        if (EncodingHelper.DetectCodePage(kr64) != 949)
+            Fail($"CP949 감지 회귀: cp={EncodingHelper.DetectCodePage(kr64)}");
         return failed;
     }
 }
