@@ -885,7 +885,7 @@ internal static class PlayOverlay
             }
             tex.SetPixels(pixels);
             tex.Apply();
-            var sprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
+            var sprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
             sprite.hideFlags = HideFlags.HideAndDontSave;
             s_shapeSprites[(shape, w, h)] = sprite;
             return sprite;
