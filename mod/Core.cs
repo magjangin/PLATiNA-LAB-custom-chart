@@ -1,7 +1,7 @@
 using MelonLoader;
 using PLATiNALAB.Mod;
 
-[assembly: MelonInfo(typeof(Core), "PLATiNA LAB Custom Mod", "1.5.32", "Hwa-young-wang")]
+[assembly: MelonInfo(typeof(Core), "PLATiNA LAB Custom Mod", "1.5.33", "Hwa-young-wang")]
 [assembly: MelonGame("HIGHEND GAMES", "PLATiNA  LAB")]
 
 namespace PLATiNALAB.Mod;

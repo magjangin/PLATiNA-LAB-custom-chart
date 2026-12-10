@@ -1022,6 +1022,28 @@ internal static class PureLogicTests
             if (Math.Abs(bgm58 - 2) > 1e-9 || notes58 != 1) Fail($"BGA/지뢰 채널 오염: BGM 시작 {bgm58} (기대 2), 노트 {notes58} (기대 1)");
         }
         finally { try { File.Delete(bms58); } catch { } }
+        // 62차: 잠긴 파일(.bak 없음)은 Unreadable — .corrupt로 옮기지 않고, 호출부가 덮어쓰지 않게 구분한다
+        var lockDir62 = Path.Combine(Path.GetTempPath(), "platinalab_62_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(lockDir62);
+        try
+        {
+            var lockPath = Path.Combine(lockDir62, "map.json");
+            File.WriteAllText(lockPath, "{\"a\":1}");
+            using (new FileStream(lockPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                var locked = JsonMapFile.LoadWithRecovery(lockPath, _ => { }, out var r62, minValue: 1);
+                if (r62 != JsonMapFile.LoadResult.Unreadable || locked.Count != 0 || File.Exists(lockPath + ".corrupt"))
+                    Fail($"잠긴 파일: result={r62} (Unreadable 기대), count={locked.Count}, corrupt={File.Exists(lockPath + ".corrupt")}");
+            }
+        }
+        finally { try { Directory.Delete(lockDir62, true); } catch { } }
+        // 62차: 나중에 읽은 기록 합치기 — 이번 실행 기록 우선, 없는 판정만 채움
+        var st62 = new SongOwnershipStore();
+        st62.Record("s1", SongOwnershipStore.Available, false);
+        int merged62 = st62.MergeMissing(new Dictionary<string, int> { ["s1"] = 0b11 | 0b1100, ["s2"] = 0b11 });
+        if (merged62 != 2 || st62.Resolve("s1", SongOwnershipStore.Available, out _) || !st62.Resolve("s1", SongOwnershipStore.NotOwned, out bool k62) || !k62
+            || !st62.Resolve("s2", SongOwnershipStore.Available, out _))
+            Fail($"MergeMissing 실패: merged={merged62}");
         return failed;
     }
 }
