@@ -154,7 +154,7 @@ DiagnosticLogs=0
                 // 52차: 중국어·일본어 IME의 전각 '＝'도 구분자로 받는다 (info.txt와 같은 기준)
                 int eq = line.IndexOfAny(Separators);
                 if (eq <= 0) continue;
-                Apply(line[..eq].Trim(), StripInlineComment(line[(eq + 1)..]).Trim());
+                Apply(line[..eq].Trim(), TextSanitizer.StripInlineComment(line[(eq + 1)..]).Trim());
             }
             s_lastStamp = stamp;
             if (DiagnosticLogs && Core.Patcher != null) DiagnosticPatches.Apply(Core.Patcher);
@@ -169,21 +169,6 @@ DiagnosticLogs=0
     }
 
     private static readonly char[] Separators = { '=', '＝' };
-
-    /// <summary>
-    /// 값 뒤의 줄 끝 주석(공백 + # 또는 //)을 뗀다 (52차). 예전에는 "AutoPlay=1 # 켜기"가 켜기/끄기로 해석되지 않아
-    /// 경고와 함께 기본값(꺼짐)으로 떨어졌다. 색 값처럼 #으로 시작하는 값은 앞에 공백이 없으므로 그대로 남는다.
-    /// </summary>
-    internal static string StripInlineComment(string value)
-    {
-        for (int i = 1; i < value.Length; i++)
-        {
-            if (value[i - 1] is not (' ' or '\t')) continue;
-            if (value[i] == '#' || (value[i] == '/' && i + 1 < value.Length && value[i + 1] == '/'))
-                return value[..i];
-        }
-        return value;
-    }
 
     private static void ResetToDefaults()
     {
@@ -209,7 +194,8 @@ DiagnosticLogs=0
     private static void Apply(string key, string value)
     {
         value = value.Trim('"').Trim();
-        switch (key.ToLowerInvariant())
+        // 57차: "Auto Play"·"OfflineMode　"(전각 공백)처럼 키 안에 공백이 있어도 같은 키로 본다 (info.txt와 같은 TextSanitizer.NormalizeKey)
+        switch (TextSanitizer.NormalizeKey(key))
         {
             case "autoplay": AutoPlay = Bool(key, value, AutoPlay); break;
             case "allperfect": AllPerfect = Bool(key, value, AllPerfect); break;
