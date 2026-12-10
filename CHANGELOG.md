@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.5.64] - 2026-12-10
+
+### 안정성 (93차 감사)
+- `PlayAssist`의 `InGameSettingManager`·`ExtraScheme`·`JudgeResult` 접근 경로에 `WasCollected` 가드를 추가해 오토플레이 적용/복원 및 판정 수집 시 수거된 IL2CPP 객체 역참조를 방지했습니다.
+
 ## [1.5.63] - 2026-12-10
 
 ### 성능 · 안정성 (92차 감사)
