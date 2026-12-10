@@ -1376,6 +1376,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `ConvertValue`/`TryCast<T>`의 중복 enum·`IConvertible` 변환을 `TryConvertToUnderlying`으로 통합하고, `s_propertyCache`/`s_backingCache`에 512개 상한을 추가.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 79차 (2026-12-10): `NativeStrings` null 가드 및 `ModConfig` 줄 다듬기 최적화 → v1.5.50
+
+대상: `NativeAccess.cs`·`ModConfig.cs`.
+
+- **수정:** `NativeStrings.Contains`/`StartsWith`에 `string.IsNullOrEmpty` 가드를 추가하고, `ModConfig.Load`에서 BOM이 없는 줄의 중복 `.Trim()`을 제거.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
