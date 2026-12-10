@@ -3,6 +3,7 @@
 > `AGENTS.md`에서 2026-12-01에 분리한 원문입니다 (내용 무손실, 상대 링크만 `../../` 기준으로 보정). 허브: [AGENTS.md](../../AGENTS.md)
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
+- 56차(v1.5.27) 인게임 확인: `info.txt`에 `곡　제목 : 테스트`(전각 공백)처럼 적은 곡이 선곡 화면에 그 제목으로 나오는지.
 - 55차(v1.5.26) 보류 조사: 이 게임의 ISIL 덤프가 아직 없다 (`modding-support-tool`의 마지막 덤프는 다른 게임). `ModdingSupportTool dump-isil "H:\steam\steamapps\common\PLATiNA LAB"`로 만든 뒤 `ErrorDialogCollection.APIServerError`·`ShowErrorForCode`가 `Application.Quit`로 이어지는지 확인하면, 51차의 "재요청 허용" 대신 `Offline.NoteBlockedError` 호출 대상을 치명 오류로만 좁힐 수 있다.
 - 55차(v1.5.26) 인게임 확인: (배포 도구) 다음 `release.ps1 -Publish`에서 `에셋 확인: PLATiNALAB.Mod.dll N 바이트 일치`가 출력되는지.
 - 54차(v1.5.25) 인게임 확인: BMS 하나(또는 `chart.json` 하나)를 easy·hard가 함께 쓰는 곡에서 난이도를 바꿔 플레이할 때 둘 다 `[CustomCharts] 커스텀 곡 BMS 적용` 로그가 한 번씩 나오고 BGM·BGA가 정상인지.

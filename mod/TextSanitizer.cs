@@ -33,6 +33,19 @@ internal static class TextSanitizer
     private static bool IsSpaceOrZwsp(char c) => char.IsWhiteSpace(c) || c == '\u200B';
 
     /// <summary>
+    /// 설정·곡 정보 키 정규화: 소문자 + 모든 공백(탭·전각 공백 U+3000·NBSP 등)과 U+200B·U+FEFF 제거.
+    /// 56차: info.txt가 반각 공백만 지워서 "곡　제목"·"曲\t名" 같은 키가 인식되지 않아 값이 조용히 버려졌다.
+    /// </summary>
+    public static string NormalizeKey(string rawKey)
+    {
+        if (string.IsNullOrEmpty(rawKey)) return string.Empty;
+        var sb = new System.Text.StringBuilder(rawKey.Length);
+        foreach (var ch in rawKey)
+            if (!IsSpaceOrZwsp(ch) && ch != '\uFEFF') sb.Append(char.ToLowerInvariant(ch));
+        return sb.ToString();
+    }
+
+    /// <summary>
     /// 문자열의 공백 및 따옴표를 정규화한다. 정상 문자열은 단일 패스 검사 후 추가 할당 없이 그대로 돌려준다 (30차).
     /// </summary>
     public static string Sanitize(string input)
