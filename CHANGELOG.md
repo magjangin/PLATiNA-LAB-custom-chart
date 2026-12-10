@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.5.36] - 2026-12-10
+
+### 배포
+- 릴리즈 노트 파일을 BOM 없는 UTF-8로 쓴다. Windows PowerShell 5.1의 `Set-Content -Encoding utf8`이 BOM을 붙여, GitHub 릴리즈 본문 첫 글자가 보이지 않는 U+FEFF가 되던 문제(v1.5.27~v1.5.35 본문에서 확인)를 고쳤다. 모드 DLL 동작 변화는 없다.
+
 ## [1.5.35] - 2026-12-10
 
 ### 수정

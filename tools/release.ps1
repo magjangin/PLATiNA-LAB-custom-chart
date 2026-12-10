@@ -78,7 +78,8 @@ $bt = [char]96
 $notes += "`n`n**SHA256** (${bt}PLATiNALAB.Mod.dll${bt}): $bt$dllHash$bt`n`n"
 $notes += "설치: ${bt}PLATiNALAB.Mod.dll${bt}을 ${bt}<게임 폴더>\Mods\${bt}에 넣으세요 (MelonLoader 0.7.3 필요)."
 $notesFile = Join-Path $dist "notes-$version.md"
-Set-Content -Path $notesFile -Value $notes -Encoding utf8
+# 65차: Windows PowerShell 5.1의 Set-Content -Encoding utf8은 BOM을 붙여 릴리즈 노트 첫 글자가 U+FEFF가 된다 → BOM 없는 UTF-8로 쓴다
+[System.IO.File]::WriteAllText($notesFile, $notes, (New-Object System.Text.UTF8Encoding $false))
 
 try {
     & gh release create $tag $dll --title "PLATiNA LAB Custom Mod $tag" --notes-file $notesFile --target main
