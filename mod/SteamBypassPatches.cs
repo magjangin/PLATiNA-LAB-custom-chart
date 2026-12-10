@@ -1051,7 +1051,13 @@ internal static class TitleDirector_LoadPrologueScene_Patch
         if (HookGuard.IsDisabled(Hook)) return true;
         try
         {
-            TryLoadNextScene(__instance);
+            // 61차: 다음 씬 전환에 실패했는데도 원본을 막고 완료를 돌려주면 타이틀 화면에서 아무 씬으로도 넘어가지 않아 영구히 멈춘다
+            // (무한 대기). 전환을 실제로 요청했을 때만 원본(프롤로그)을 건너뛰고, 아니면 원본을 실행해 프롤로그를 보여 준다.
+            if (!TryLoadNextScene(__instance))
+            {
+                Offline.LogOnce(Hook + ".fallback", "[SteamBypass] TitleDirector.LoadPrologueScene: MainMenu 직행 실패 → 원본(프롤로그) 실행");
+                return true;
+            }
             __result = CompletedTask();
             return false;
         }
@@ -1062,19 +1068,23 @@ internal static class TitleDirector_LoadPrologueScene_Patch
         }
     }
 
-    private static void TryLoadNextScene(TitleDirector instance)
+    private static bool TryLoadNextScene(TitleDirector instance)
     {
-        if (HookGuard.IsDisabled(NextSceneHook)) return;
-        try { LoadNextSceneDirect(instance); }
-        catch (Exception e) { HookGuard.Fail(NextSceneHook, e); }
+        if (instance is null || HookGuard.IsDisabled(NextSceneHook)) return false;
+        try { return LoadNextSceneDirect(instance); }
+        catch (Exception e)
+        {
+            HookGuard.Fail(NextSceneHook, e);
+            return false;
+        }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(NextSceneHook)]
-    private static void LoadNextSceneDirect(TitleDirector instance)
+    private static bool LoadNextSceneDirect(TitleDirector instance)
     {
-        if (instance is null) return;
         Core.Log.Msg("[SteamBypass] TitleDirector.LoadPrologueScene 스킵 -> MainMenu로 직행");
         instance.LoadNextScene("MainMenu");
+        return true;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(Hook)]
