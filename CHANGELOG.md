@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.41] - 2026-12-10
+
+### 성능 (70차 감사)
+- `BmsConverter.FindFor`의 기본 폴백 `files.FirstOrDefault()`를 인덱스 직접 접근(`files.Count > 0 ? files[0] : null`)으로 교체해 불필요한 LINQ 열거자 호출을 제거했습니다.
+- `CustomSongs`의 `info.txt` 난이도 파싱과 `s_songsByIdLengthDesc` 길이 내림차순 정렬에서 `Select`/`OrderByDescending`/`ToArray` LINQ 할당을 직접 루프와 `Array.Sort`로 대체했습니다.
+
 ## [1.5.40] - 2026-12-10
 
 ### 성능 · 안전성 (69차 감사)

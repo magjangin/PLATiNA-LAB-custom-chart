@@ -142,8 +142,8 @@ internal sealed class CustomSong
                         break;
                     case "난이도": case "difficulty": case "difficulties":
                     case "难度":
-                        difficulties.AddRange(value.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                            .Select(d => NormalizeDifficulty(d)));
+                        foreach (var rawDiff in value.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                            difficulties.Add(NormalizeDifficulty(rawDiff));
                         break;
                     default:
                         var normKey = NormalizeDifficulty(key);
@@ -534,7 +534,8 @@ internal static class CustomSongs
         s_byId = byId;
         s_byPatternIndex = byIndex;
         s_byKey = byKey;
-        s_songsByIdLengthDesc = All.OrderByDescending(s => s.Id?.Length ?? 0).ToArray();
+        s_songsByIdLengthDesc = All.ToArray();
+        Array.Sort(s_songsByIdLengthDesc, static (a, b) => (b.Id?.Length ?? 0).CompareTo(a.Id?.Length ?? 0));
         foreach (var s in All)
             Core.Log.Msg($"[CustomSongs] {s.Id} '{s.Title}' ({Path.GetFileName(s.Folder)}) music={s.MusicPath != null} video={s.VideoPath != null} cover={s.ThumbnailPath != null} charts=[{string.Join(", ", s.Charts.Select(c => $"{c.Difficulty}:{c.Level}{(c.BmsPath != null ? $"(BMS {Path.GetFileName(c.BmsPath)})" : File.Exists(c.ChartPath) ? "" : "(템플릿)")}"))}]");
     }
