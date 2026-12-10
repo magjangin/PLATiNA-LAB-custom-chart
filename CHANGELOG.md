@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.5.61] - 2026-12-10
+
+### 안정성 (90차 감사)
+- `SteamBypassPatches`의 `LoginProcedure.TrySetupOfflineSession`·`UserSurface.SetProfileFields`·`RewardManager.EnsureRewardMap`·`TitleDirector.TryLoadNextScene` 경로에 `WasCollected` 가드를 추가해 오프라인 세션/보상/씬 전환 중 수거된 IL2CPP 객체 역참조를 방지했습니다.
+
 ## [1.5.60] - 2026-12-10
 
 ### 안정성 · 성능 (89차 감사)
