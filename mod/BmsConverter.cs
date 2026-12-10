@@ -592,14 +592,24 @@ internal static class BmsConverter
         }
 
         if (bms.MeterChanges.Count > 0)
-            Core.Log.Warning($"[BMS] {log}: 박자 변경(#mmm02, 마디 {string.Join(",", bms.MeterChanges.OrderBy(m => m))})은 미지원 → 4/4로 변환");
+        {
+            var sortedMeters = new List<int>(bms.MeterChanges);
+            sortedMeters.Sort();
+            Core.Log.Warning($"[BMS] {log}: 박자 변경(#mmm02, 마디 {string.Join(",", sortedMeters)})은 미지원 → 4/4로 변환");
+        }
         if (hasStop)
             Core.Log.Warning($"[BMS] {log}: STOP(09)은 미지원 → 무시");
         if (unpaired > 0)
             Core.Log.Warning($"[BMS] {log}: 짝이 맞지 않는 롱노트 오브젝트 {unpaired}개 (끝 없는 시작은 단노트로, 시작 없는 끝은 무시)");
 
         double initialBpm = double.IsFinite(bms.Bpm) && bms.Bpm > 0 ? bms.Bpm : 130;
-        Core.Log.Msg($"[BMS] {log}: 노트 {notes.Count} (롱 {holds}, 피치 {pitches}), 레인 [{string.Join(",", lanes.Select((c, i) => $"{i + 1}={c}"))}], " +
+        var lanesSb = new System.Text.StringBuilder(32);
+        for (int i = 0; i < lanes.Count; i++)
+        {
+            if (i > 0) lanesSb.Append(',');
+            lanesSb.Append(i + 1).Append('=').Append(lanes[i]);
+        }
+        Core.Log.Msg($"[BMS] {log}: 노트 {notes.Count} (롱 {holds}, 피치 {pitches}), 레인 [{lanesSb}], " +
                      $"bpm {initialBpm}, BGM 시작 {bgmPosition}, 무시한 오브젝트 {ignored}");
 
         return new JsonObject
