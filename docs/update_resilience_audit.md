@@ -1268,6 +1268,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `CustomMedia.GetCoverSprite`와 `PlayOverlay.GetShapeSprite`의 `Sprite.Create`에 `SpriteMeshType.FullRect`를 명시하여 `Tight` 알파 윤곽 메시 계산으로 인한 메인 스레드 CPU 부하를 제거.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 67차 (2026-12-10): BMS 레인 선택 LINQ·중복 리스트 할당 제거 → v1.5.38
+
+대상: `BmsConverter.cs`.
+
+- **수정:** `BmsConverter.Convert`의 레인 채널 선별(`laneChannels`, `DefaultChannelOrder`, `DefaultChannelOrder2P`)에서 LINQ `Where`/`Select`/`Distinct`/`Take`/`ToList` 체인을 제거하고 `HashSet` + `CollectMatchedChannels` + `RemoveRange`로 단일 패스화.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
