@@ -1331,6 +1331,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `DismissInternal`의 `AiringCurtain`/`FadingCurtain` 중복 정리 루프와 `HandleLeave` 중복 로직을 `DismissCurtainComponent`/`HandleLeaveComponent` 헬퍼로 통합.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 74차 (2026-12-10): `CustomMedia.GetCover` 캐시 히트 전 경로 `Sprite.texture` 생존 검사 → v1.5.45
+
+대상: `CustomMedia.cs`.
+
+- **수정:** `IsSpriteAlive` 헬퍼를 도입해 `GetCover`의 1초 스로틀 히트·스탬프 일치 히트·경합 확인 3개 경로 모두에서 `Sprite`와 `Sprite.texture`의 `WasCollected`를 일관되게 검사하도록 보강.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

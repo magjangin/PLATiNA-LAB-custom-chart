@@ -84,6 +84,9 @@ internal static class CustomMedia
         try { UnityEngine.Object.Destroy(clip); } catch { }
     }
 
+    private static bool IsSpriteAlive(Sprite sprite) =>
+        sprite is not null && !sprite.WasCollected && sprite.texture is not null && !sprite.texture.WasCollected;
+
     private static void DestroySprite(Sprite sprite)
     {
         if (sprite is null || sprite.WasCollected) return;
@@ -349,7 +352,7 @@ internal static class CustomMedia
         lock (s_coverLock)
         {
             // 최근에 확인한 캐시는 stat 없이 돌려준다 (Unity == null 대신 참조 비교 + WasCollected)
-            if (s_covers.TryGetValue(path, out var hot) && now - hot.CheckedAt < CoverStatIntervalMs && hot.Sprite is not null && !hot.Sprite.WasCollected)
+            if (s_covers.TryGetValue(path, out var hot) && now - hot.CheckedAt < CoverStatIntervalMs && IsSpriteAlive(hot.Sprite))
             {
                 TouchLru(s_coverLru, hot.Node);
                 return hot.Sprite;
@@ -361,7 +364,7 @@ internal static class CustomMedia
         if (stamp.Length < 0) return null;
         lock (s_coverLock)
         {
-            if (s_covers.TryGetValue(path, out var cached) && cached.Stamp == stamp && cached.Sprite is not null && !cached.Sprite.WasCollected)
+            if (s_covers.TryGetValue(path, out var cached) && cached.Stamp == stamp && IsSpriteAlive(cached.Sprite))
             {
                 cached.CheckedAt = now;
                 TouchLru(s_coverLru, cached.Node);
@@ -425,8 +428,7 @@ internal static class CustomMedia
         {
             if (s_covers.TryGetValue(path, out var existing))
             {
-                if (existing.Stamp == stamp && existing.Sprite is not null && !existing.Sprite.WasCollected
-                    && existing.Sprite.texture is not null && !existing.Sprite.texture.WasCollected)
+                if (existing.Stamp == stamp && IsSpriteAlive(existing.Sprite))
                 {
                     DestroySprite(sprite);
                     TouchLru(s_coverLru, existing.Node);
