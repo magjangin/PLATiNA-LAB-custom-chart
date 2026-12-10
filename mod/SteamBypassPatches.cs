@@ -418,7 +418,9 @@ internal static class LoginSurface_LoginSteam_Patch
             try { return CreateOutcomeDirect(); }
             catch (Exception e) { HookGuard.Fail(OutcomeDirectHook, e); }
         }
-        foreach (var ctor in typeof(LoginOutcome).GetConstructors().OrderByDescending(c => c.GetParameters().Length))
+        var ctors = typeof(LoginOutcome).GetConstructors();
+        Array.Sort(ctors, static (a, b) => b.GetParameters().Length.CompareTo(a.GetParameters().Length));
+        foreach (var ctor in ctors)
         {
             var ps = ctor.GetParameters();
             if (ps.Length == 1 && (ps[0].ParameterType == typeof(IntPtr) || ps[0].ParameterType == typeof(LoginOutcome))) continue;
