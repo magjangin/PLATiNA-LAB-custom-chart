@@ -1430,6 +1430,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `BuildLocalRecord`의 `EnsureSectionRecords` 중복 외부 `try/catch`를 제거하고, `AGENTS.md`와 감사 이력 문서에 70~84차 요약을 반영.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 85차 (2026-12-10): `CustomCharts` IL2CPP 래퍼 `WasCollected` 가드 보강 → v1.5.56
+
+대상: `CustomCharts.cs`.
+
+- **수정:** `TryGetCustomKey`·`ReadVanillaKey`의 `PatternPlayer`/`PatternInfo`와 `ProcessPlayer`·`Process`·`TryRewind`·`ReadAll`의 `Il2CppSystem.IO.Stream`에 `is null || WasCollected` 가드를 추가해 네이티브 수거 후 역참조를 차단.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ### 70~84차 요약
 | 회차 | 버전 | 핵심 |
 |---|---|---|

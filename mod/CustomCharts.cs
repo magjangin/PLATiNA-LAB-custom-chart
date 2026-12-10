@@ -134,13 +134,15 @@ internal static class CustomCharts
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(CustomKeyHook, required: true)]
-    private static string TryGetCustomKey(PatternPlayer player) => CustomSongs.Of(player?.PlayPattern)?.Key;
+    private static string TryGetCustomKey(PatternPlayer player) =>
+        player is null || player.WasCollected ? null : CustomSongs.Of(player.PlayPattern)?.Key;
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(VanillaKeyHook)]
     private static string ReadVanillaKey(PatternPlayer player)
     {
-        var info = player?.PlayPattern;
-        if (info is null) return null;
+        if (player is null || player.WasCollected) return null;
+        var info = player.PlayPattern;
+        if (info is null || info.WasCollected) return null;
         var raw = info.FilePath;
         if (string.IsNullOrEmpty(raw)) raw = info.GetPatternFileName();
         if (string.IsNullOrEmpty(raw)) return null;
@@ -152,7 +154,7 @@ internal static class CustomCharts
 
     public static Il2CppSystem.IO.Stream ProcessPlayer(PatternPlayer player, Il2CppSystem.IO.Stream original)
     {
-        if (original == null) return original;
+        if (original is null || original.WasCollected) return original;
 
         // 커스텀 곡: RequestGameStart에서 설정된 Current를 우선 사용하고, 없을 때만 PlayPattern을 격리 조회
         string customKey = CustomSongs.Current?.Key;
@@ -211,7 +213,7 @@ internal static class CustomCharts
         }
         finally
         {
-            try { ms?.Dispose(); } catch { }
+            try { if (ms is not null && !ms.WasCollected) ms.Dispose(); } catch { }
         }
     }
 
@@ -219,7 +221,7 @@ internal static class CustomCharts
     {
         try
         {
-            if (!stream.CanSeek) return false;
+            if (stream is null || stream.WasCollected || !stream.CanSeek) return false;
             stream.Position = 0;
             return true;
         }
@@ -259,7 +261,7 @@ internal static class CustomCharts
     /// <summary>원본 스트림을 덤프하고, 커스텀 파일이 있으면 교체된 스트림을 돌려준다.</summary>
     public static Il2CppSystem.IO.Stream Process(string key, Il2CppSystem.IO.Stream original)
     {
-        if (original == null) return original;
+        if (original is null || original.WasCollected) return original;
         var song = CustomSongs.ByKey(key);
         var customPath = key != null ? Path.Combine(CustomDir, key + ".json") : null;
 
