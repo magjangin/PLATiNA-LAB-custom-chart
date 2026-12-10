@@ -1385,6 +1385,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `NativeStrings.Contains`/`StartsWith`에 `string.IsNullOrEmpty` 가드를 추가하고, `ModConfig.Load`에서 BOM이 없는 줄의 중복 `.Trim()`을 제거.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 80차 (2026-12-10): `EncodingHelper` 폴백 예외 방어 및 줄 목록 초기 용량 산정 → v1.5.51
+
+대상: `EncodingHelper.cs`.
+
+- **수정:** `TryReadAllLines`의 UTF-8 폴백 경로를 `try/catch`로 감싸 예외 누출을 막고, `ReadLinesFromBytes`의 `List<string>` 초기 용량을 바이트 길이 기반으로 사전 확보.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

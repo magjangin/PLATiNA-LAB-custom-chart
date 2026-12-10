@@ -49,8 +49,17 @@ internal static class EncodingHelper
         catch (Exception e)
         {
             Core.Log.Warning($"[EncodingHelper] {path} 디코딩 실패, 기본 UTF-8 시도: {e.Message}");
-            lines = ReadLinesFromBytes(bytes, Encoding.UTF8);
-            return true;
+            try
+            {
+                lines = ReadLinesFromBytes(bytes, Encoding.UTF8);
+                return true;
+            }
+            catch (Exception utf8Ex)
+            {
+                error = utf8Ex.Message;
+                lines = Array.Empty<string>();
+                return false;
+            }
         }
     }
 
@@ -70,7 +79,7 @@ internal static class EncodingHelper
     {
         using var ms = new MemoryStream(bytes, writable: false);
         using var reader = new StreamReader(ms, encoding, detectEncodingFromByteOrderMarks: true);
-        var lines = new List<string>();
+        var lines = new List<string>(Math.Clamp(bytes.Length / 40, 8, 4096));
         while (reader.ReadLine() is { } line) lines.Add(line);
         return lines.ToArray();
     }
