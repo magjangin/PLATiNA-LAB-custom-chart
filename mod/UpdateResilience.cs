@@ -12,6 +12,8 @@ internal static class UpdateResilience
     private const BindingFlags DeclaredInstanceFlags =
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
 
+    private const int MaxCacheEntries = 512;
+
     // 판정 훅(게임 루프 스레드)과 메인 스레드가 함께 쓴다. 못 찾은 결과(null)도 저장해 매번 다시 탐색하지 않는다.
     private static readonly ConcurrentDictionary<(Type, string), PropertyInfo> s_propertyCache = new();
     private static readonly ConcurrentDictionary<(Type, string, bool), MemberInfo> s_backingCache = new();
@@ -99,21 +101,7 @@ internal static class UpdateResilience
     {
         if (value == null || targetType.IsInstanceOfType(value)) return value;
         var underlying = Nullable.GetUnderlyingType(targetType) ?? targetType;
-        try
-        {
-            if (underlying.IsEnum)
-            {
-                if (value is string s) return Enum.Parse(underlying, s, ignoreCase: true);
-                var rawNum = value is IConvertible
-                    ? Convert.ChangeType(value, Enum.GetUnderlyingType(underlying), CultureInfo.InvariantCulture)
-                    : value;
-                return Enum.ToObject(underlying, rawNum);
-            }
-            if (value is IConvertible && typeof(IConvertible).IsAssignableFrom(underlying))
-                return Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);
-        }
-        catch { }
-        return value;
+        return TryConvertToUnderlying(value, underlying, out var converted) ? converted : value;
     }
 
     private static bool TryCast<T>(object raw, out T value)
@@ -125,35 +113,50 @@ internal static class UpdateResilience
         }
         if (raw is T direct) { value = direct; return true; }
         var underlying = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
-        try
+        if (TryConvertToUnderlying(raw, underlying, out var converted))
         {
-            if (underlying.IsEnum)
-            {
-                object parsed;
-                if (raw is string s) parsed = Enum.Parse(underlying, s, ignoreCase: true);
-                else
-                {
-                    var rawNum = raw is IConvertible
-                        ? Convert.ChangeType(raw, Enum.GetUnderlyingType(underlying), CultureInfo.InvariantCulture)
-                        : raw;
-                    parsed = Enum.ToObject(underlying, rawNum);
-                }
-                value = (T)parsed;
-                return true;
-            }
-            if (raw is IConvertible && typeof(IConvertible).IsAssignableFrom(underlying))
-            {
-                value = (T)Convert.ChangeType(raw, underlying, CultureInfo.InvariantCulture);
-                return true;
-            }
+            value = (T)converted;
+            return true;
         }
-        catch { }
         value = default;
         return false;
     }
 
-    private static PropertyInfo FindProperty(Type type, string memberName) =>
-        s_propertyCache.GetOrAdd((type, memberName), FindPropertyUncached);
+    private static bool TryConvertToUnderlying(object raw, Type underlying, out object converted)
+    {
+        try
+        {
+            if (underlying.IsEnum)
+            {
+                if (raw is string s)
+                {
+                    converted = Enum.Parse(underlying, s, ignoreCase: true);
+                    return true;
+                }
+                var rawNum = raw is IConvertible
+                    ? Convert.ChangeType(raw, Enum.GetUnderlyingType(underlying), CultureInfo.InvariantCulture)
+                    : raw;
+                converted = Enum.ToObject(underlying, rawNum);
+                return true;
+            }
+            if (raw is IConvertible && typeof(IConvertible).IsAssignableFrom(underlying))
+            {
+                converted = Convert.ChangeType(raw, underlying, CultureInfo.InvariantCulture);
+                return true;
+            }
+        }
+        catch { }
+        converted = null;
+        return false;
+    }
+
+    private static PropertyInfo FindProperty(Type type, string memberName)
+    {
+        var key = (type, memberName);
+        if (s_propertyCache.TryGetValue(key, out var cached)) return cached;
+        if (s_propertyCache.Count >= MaxCacheEntries) s_propertyCache.Clear();
+        return s_propertyCache.GetOrAdd(key, FindPropertyUncached);
+    }
 
     private static PropertyInfo FindPropertyUncached((Type Type, string Name) key)
     {
@@ -192,8 +195,13 @@ internal static class UpdateResilience
     /// 백킹 멤버 이름 후보를 상속 계층까지 필드 → 프로퍼티 순으로 찾는다. 프로퍼티는 쓰기/읽기 가능한 것만 돌려준다.
     /// 인터롭 타입은 IL2CPP 필드를 프로퍼티로, 순수 관리 타입은 필드로 노출하므로 둘 다 본다.
     /// </summary>
-    private static MemberInfo FindBacking(Type type, string memberName, bool write) =>
-        s_backingCache.GetOrAdd((type, memberName, write), FindBackingUncached);
+    private static MemberInfo FindBacking(Type type, string memberName, bool write)
+    {
+        var key = (type, memberName, write);
+        if (s_backingCache.TryGetValue(key, out var cached)) return cached;
+        if (s_backingCache.Count >= MaxCacheEntries) s_backingCache.Clear();
+        return s_backingCache.GetOrAdd(key, FindBackingUncached);
+    }
 
     private static MemberInfo FindBackingUncached((Type Type, string Name, bool Write) key)
     {
