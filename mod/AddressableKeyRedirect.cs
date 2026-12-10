@@ -111,7 +111,18 @@ internal static class AddressableKeyRedirect
 
     private static string Describe(MethodInfo m)
     {
-        try { return string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name)); }
+        try
+        {
+            var ps = m.GetParameters();
+            if (ps.Length == 0) return string.Empty;
+            var sb = new System.Text.StringBuilder(ps.Length * 16);
+            for (int i = 0; i < ps.Length; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append(ps[i].ParameterType.Name);
+            }
+            return sb.ToString();
+        }
         catch { return "?"; }
     }
 
