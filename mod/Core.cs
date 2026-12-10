@@ -1,7 +1,7 @@
 using MelonLoader;
 using PLATiNALAB.Mod;
 
-[assembly: MelonInfo(typeof(Core), "PLATiNA LAB Custom Mod", "1.5.33", "Hwa-young-wang")]
+[assembly: MelonInfo(typeof(Core), "PLATiNA LAB Custom Mod", "1.5.34", "Hwa-young-wang")]
 [assembly: MelonGame("HIGHEND GAMES", "PLATiNA  LAB")]
 
 namespace PLATiNALAB.Mod;
@@ -43,10 +43,29 @@ public class Core : MelonMod
         catch (Exception e) { Log.Error($"[Init] {name} 실패 — 이 단계만 건너뜁니다: {e}"); }
     }
 
+    /// <summary>
+    /// 63차: OnUpdate는 매 프레임 불린다. SongOwnership.Tick이 예상 밖 예외를 던지면 예전에는 MelonLoader가 프레임마다 같은 오류를
+    /// 기록하고(로그 폭주) 같은 프레임의 다음 단계도 막혔다. 단계마다 격리하고, 실패한 단계는 5초 쉬었다가 다시 시도한다.
+    /// (PlayOverlay.Update는 내부에서 예외를 잡고 120프레임 연속이면 스스로 꺼진다 — 21차)
+    /// </summary>
+    private static long s_ownershipRetryAt;
+    private static int s_ownershipFailures;
+
     public override void OnUpdate()
     {
         PlayOverlay.Update();
-        SongOwnership.Tick();
+        if (s_ownershipRetryAt != 0 && Environment.TickCount64 < s_ownershipRetryAt) return;
+        try
+        {
+            SongOwnership.Tick();
+            s_ownershipRetryAt = 0;
+        }
+        catch (Exception e)
+        {
+            s_ownershipRetryAt = Environment.TickCount64 + 5_000;
+            if (++s_ownershipFailures <= 3)
+                Log.Warning($"[Ownership] 저장 점검 예외 (5초 뒤 다시 시도{(s_ownershipFailures == 3 ? ", 이후 같은 경고 생략" : "")}): {e.Message}");
+        }
     }
 
     public override void OnApplicationQuit()
