@@ -1403,6 +1403,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `BmsConverter.Convert`의 박자 변경 마디 정렬/레인 로그와 `CustomSongs.Scan`의 차트 요약 로그에서 `OrderBy`/`Select` LINQ를 `List.Sort`와 `StringBuilder`로 대체.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 82차 (2026-12-10): `PlayOverlay.s_pending` `Queue<HitTick>` O(1) 전환 → v1.5.53
+
+대상: `PlayOverlay.cs`.
+
+- **수정:** `s_pending`을 `List<HitTick>`에서 `Queue<HitTick>(MaxPending)`으로 전환해 상한 초과 시 앞쪽 제거와 메인 스레드 드레인을 O(1) 연산으로 개선.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

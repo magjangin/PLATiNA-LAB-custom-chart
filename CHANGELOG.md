@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.5.53] - 2026-12-10
+
+### 성능 (82차 감사)
+- `PlayOverlay`의 판정 대기 큐 `s_pending`을 `List<HitTick>`(`RemoveAt(0)` O(N))에서 `Queue<HitTick>(MaxPending)`(`Dequeue`/`TryDequeue` O(1))로 전환해 상한 도달 및 드레인 비용을 줄였습니다.
+
 ## [1.5.52] - 2026-12-10
 
 ### 성능 (81차 감사)
