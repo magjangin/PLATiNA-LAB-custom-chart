@@ -73,6 +73,8 @@ internal static class PlayOverlay
     private static TMP_FontAsset s_font;
     private static bool s_fontApplied;
     private static long s_nextFontSearchTick = long.MinValue;
+    private const long FirstFontSearchIntervalMs = 3_000, MaxFontSearchIntervalMs = 60_000;
+    private static long s_fontSearchIntervalMs = FirstFontSearchIntervalMs;
     private static readonly Dictionary<(int, int, int), Sprite> s_shapeSprites = new();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> s_warned = new();
 
@@ -371,7 +373,10 @@ internal static class PlayOverlay
         s_font = TryGetDefaultFont();
         if (s_font is null || s_font.WasCollected)
         {
-            s_nextFontSearchTick = nowTick + 3_000;
+            // 60차: FindObjectOfType는 씬 전체를 훑는 무거운 호출이다. 폰트를 끝내 못 찾는 환경(업데이트로 TMP 구성이 바뀐 경우 등)에서
+            // 예전에는 플레이 내내 3초마다 두 번씩 불려 주기적인 프레임 끊김을 만들었다 → 실패할 때마다 간격을 두 배로(최대 60초)
+            s_nextFontSearchTick = nowTick + s_fontSearchIntervalMs;
+            s_fontSearchIntervalMs = Math.Min(s_fontSearchIntervalMs * 2, MaxFontSearchIntervalMs);
             // 1. 언어 설정(LocalizeTMPFont) 컴포넌트의 폰트 우선 탐색 (CJK/중국어 글리프 보장)
             if (!HookGuard.IsDisabled("PlayOverlay.LocalizeTMPFont"))
             {
@@ -386,6 +391,7 @@ internal static class PlayOverlay
                 catch (Exception e) { HookGuard.Fail("PlayOverlay.AnyTMPFont", e); }
             }
             if (s_font is null) WarnOnce("[PlayOverlay] TMP 폰트를 찾지 못함 — 글자가 안 보일 수 있음");
+            else s_fontSearchIntervalMs = FirstFontSearchIntervalMs; // 찾았으면 다음 유실 때 다시 짧은 간격부터
         }
         return s_font;
     }
@@ -614,9 +620,10 @@ internal static class PlayOverlay
             if (s_labelVersion != s_hitVersion || layoutChanged)
             {
                 s_labelVersion = s_hitVersion;
+                // 60차: ±0.05ms 미만(표시 0.0)은 FAST가 아니라 JUST로 (예전에는 "+0.0 ms (FAST)")
                 float displayMs = MathF.Abs(last.OffsetMs) < 0.05f ? 0f : last.OffsetMs;
                 string text = string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                    $"{(displayMs >= 0 ? "+" : "")}{displayMs:F1} ms · {JudgeName(last.Judgment)} ({(displayMs >= 0 ? "FAST" : "SLOW")})");
+                    $"{(displayMs > 0 ? "+" : "")}{displayMs:F1} ms · {JudgeName(last.Judgment)} ({(displayMs > 0 ? "FAST" : displayMs < 0 ? "SLOW" : "JUST")})");
                 bool labelLeft = vertical && right;
                 float labelW = 320f * k, labelH = 24f * k;
                 var rect = vertical
