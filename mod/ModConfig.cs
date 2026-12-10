@@ -149,7 +149,8 @@ DiagnosticLogs=0
             ResetToDefaults();
             foreach (var raw in lines)
             {
-                var line = raw.Trim().TrimStart('\uFEFF').Trim();
+                var line = raw.Trim();
+                if (line.Length > 0 && line[0] == '\uFEFF') line = line.TrimStart('\uFEFF').TrimStart();
                 if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal) || line.StartsWith("//", StringComparison.Ordinal)) continue;
                 // 52차: 중국어·일본어 IME의 전각 '＝'도 구분자로 받는다 (info.txt와 같은 기준)
                 int eq = line.IndexOfAny(Separators);
