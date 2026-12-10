@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.63] - 2026-12-10
+
+### 성능 · 안정성 (92차 감사)
+- `Offline.LogOnce`의 `ConcurrentDictionary.Count` 버킷 락과 중복 `ContainsKey` 조회를 `Volatile.Read`/`Interlocked` 카운터와 단일 `TryAdd`로 대체하고, `LogOnce`·`WarnThrottled`에 빈 키 가드를 추가했습니다.
+- `SongOwnership.FilePath`를 프로퍼티 매 호출 `Path.Combine` 할당에서 `static readonly` 필드로 전환했습니다.
+
 ## [1.5.62] - 2026-12-10
 
 ### 안정성 (91차 감사)
