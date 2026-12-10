@@ -178,6 +178,10 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
                 var created = CreateOrFallback(__instance);
                 if (created is not null)
                 {
+                    if (s_dataSet is not null && !s_dataSet.WasCollected && !ReferenceEquals(s_dataSet, created))
+                    {
+                        try { UnityEngine.Object.Destroy(s_dataSet); } catch { }
+                    }
                     s_dataSet = created;
                     s_hasDonor = s_lastCreateHadDonor;
                     if (!s_hasDonor)
@@ -260,7 +264,7 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
         ds.hideFlags = UnityEngine.HideFlags.DontUnloadUnusedAsset;
         UpdateResilience.SafeSetFieldOrProperty(ds, "categoryKey", CustomSongs.CategoryTag);
         UpdateResilience.SafeSetFieldOrProperty(ds, "displayedName", DisplayedName);
-        if (donor is not null)
+        if (donor is not null && !donor.WasCollected)
         {
             s_lastCreateHadDonor = true;
             // 이름을 호출부에 문자열 상수로 두어야 하네스 [Reflect]가 정적 타입과 함께 검증한다 (배열 순회는 검증 불가)
