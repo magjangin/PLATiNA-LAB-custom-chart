@@ -131,7 +131,7 @@ internal static class BmsConverter
             foreach (var f in files)
                 if (NameHasAlias(System.IO.Path.GetFileNameWithoutExtension(f), alias))
                     return f;
-        return files.FirstOrDefault();
+        return files.Count > 0 ? files[0] : null;
     }
 
     internal static bool NameHasAlias(string fileName, string alias)
