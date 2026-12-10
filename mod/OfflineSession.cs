@@ -211,9 +211,8 @@ internal static class InGameSurface_SendGameEnd_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(BuildLocalRecordHook)]
     private static FreeModePlayRecordV2 BuildLocalRecord(GameEndResult request, PatternInfo patternInfo)
     {
-        // SectionDetailPanelController NRE 방지: SectionRecords가 null이면 빈 배열 할당
-        try { EnsureSectionRecords(request); }
-        catch { }
+        // SectionDetailPanelController NRE 방지: SectionRecords가 null이면 빈 배열 할당 (내부에서 예외 격리)
+        EnsureSectionRecords(request);
 
         int finalScore = FinalScore(request);
         // 서버 응답에 들어 있던 정확도/P.A.T.C.H.를 게임의 계산식으로 직접 구한다 (없으면 결과 화면이 0%, 랭크 C로 나옴)
