@@ -268,7 +268,9 @@ internal static class InGameSurface_SendGameEnd_Patch
         }
 
         // 2차: Reflection을 통한 동적 생성자 탐색 (파라미터가 가장 풍부한 생성자 우선)
-        foreach (var ctor in typeof(FreeModePlayRecordV2).GetConstructors().OrderByDescending(c => c.GetParameters().Length))
+        var ctors = typeof(FreeModePlayRecordV2).GetConstructors();
+        Array.Sort(ctors, static (a, b) => b.GetParameters().Length.CompareTo(a.GetParameters().Length));
+        foreach (var ctor in ctors)
         {
             var parms = ctor.GetParameters();
             // 인터롭 공통 생성자(IntPtr)와 복사 생성자는 레코드를 새로 만들 수 없다

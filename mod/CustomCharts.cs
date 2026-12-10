@@ -118,7 +118,15 @@ internal static class CustomCharts
         if (last != long.MinValue && now - last < CustomFilesCacheTtlMs)
             return s_hasCustomFiles;
         bool has;
-        try { has = Directory.Exists(CustomDir) && Directory.EnumerateFiles(CustomDir, "*.json").Any(); }
+        try
+        {
+            if (Directory.Exists(CustomDir))
+            {
+                using var e = Directory.EnumerateFiles(CustomDir, "*.json").GetEnumerator();
+                has = e.MoveNext();
+            }
+            else has = false;
+        }
         catch { has = false; }
         s_hasCustomFiles = has;
         Volatile.Write(ref s_customFilesCheckedAt, now);
