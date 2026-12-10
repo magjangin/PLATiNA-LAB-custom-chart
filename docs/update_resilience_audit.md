@@ -1313,6 +1313,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `FreeModePlayRecordV2`/`LoginOutcome` 동적 생성자 폴백의 `OrderByDescending`을 `Array.Sort`로 교체하고, `CustomCharts.HasCustomChartFiles`의 `.Any()`를 `GetEnumerator().MoveNext()`로 전환.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 72차 (2026-12-10): `ModHealth` 매니페스트 스트리밍·파라미터 시그니처 `StringBuilder` 전환 → v1.5.43
+
+대상: `ModHealth.cs`·`AddressableKeyRedirect.cs`.
+
+- **수정:** `ModHealth.LogBuildId`를 `File.ReadLines` 조기 종료 방식으로 변경하고, `CheckRequiredPatches`와 `AddressableKeyRedirect.Describe`의 파라미터 목록 조합을 `StringBuilder`로 전환해 LINQ 할당을 제거.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
