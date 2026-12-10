@@ -1277,6 +1277,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `BmsConverter.Convert`의 레인 채널 선별(`laneChannels`, `DefaultChannelOrder`, `DefaultChannelOrder2P`)에서 LINQ `Where`/`Select`/`Distinct`/`Take`/`ToList` 체인을 제거하고 `HashSet` + `CollectMatchedChannels` + `RemoveRange`로 단일 패스화.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 68차 (2026-12-10): `CustomSongs` 스캔·난이도 배정 LINQ 제거 → v1.5.39
+
+대상: `CustomSongs.cs`.
+
+- **수정:** `Scan`의 폴더 필터·정렬 및 난이도 매칭(`validDifficulties`·`unmatched`)에서 LINQ(`Where`/`OrderBy`/`FirstOrDefault`/`ToList`)를 직접 루프와 `List.Sort`로 대체.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
