@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.5.46] - 2026-12-10
+
+### 안전성 (75차 감사)
+- `PlayOverlay.ShapeSprite` 캐시 히트 시 `Sprite.texture`의 `WasCollected` 생존 여부까지 확인하고, 텍스처만 회수된 잔여 `Sprite` 껍데기는 즉시 `Destroy` 후 제거해 고아 오브젝트 잔류를 방지했습니다.
+
 ## [1.5.45] - 2026-12-10
 
 ### 안전성 (74차 감사)
