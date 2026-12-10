@@ -1412,6 +1412,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `s_pending`을 `List<HitTick>`에서 `Queue<HitTick>(MaxPending)`으로 전환해 상한 초과 시 앞쪽 제거와 메인 스레드 드레인을 O(1) 연산으로 개선.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 83차 (2026-12-10): `CustomSongs.Load` `info.txt` 줄 다듬기·`Contains` LINQ 제거 및 `hooks.md` 동기화 → v1.5.54
+
+대상: `CustomSongs.cs`·`docs/hooks.md`.
+
+- **수정:** `CustomSongs.Load`에서 BOM 없는 줄의 중복 `.Trim()`을 제거하고 `lanes.Contains`의 LINQ 비교자 오버로드를 `List<string>.Contains`로 전환, `docs/hooks.md` 검증 기준 버전 갱신.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
