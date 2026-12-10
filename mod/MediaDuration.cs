@@ -47,7 +47,7 @@ internal static class MediaDuration
             ReadFully(fs, hdr);
             if (!hdr[8..12].SequenceEqual("WAVE"u8)) return null;
 
-            uint byteRate = 0;
+            ulong byteRate = 0;
             long dataLen = 0;
             Span<byte> chunk = stackalloc byte[8];
             Span<byte> fmt = stackalloc byte[16];
@@ -62,9 +62,9 @@ internal static class MediaDuration
                 {
                     ReadFully(fs, fmt);
                     byteRate = BinaryPrimitives.ReadUInt32LittleEndian(fmt[8..]);
-                    // 50차: byteRate를 0으로 적는 인코더가 있다 → 샘플레이트 × blockAlign으로 계산
+                    // 50차: byteRate를 0으로 적는 인코더가 있다 → 샘플레이트 × blockAlign으로 계산 (ulong으로 32비트 오버플로 방지)
                     if (byteRate == 0)
-                        byteRate = BinaryPrimitives.ReadUInt32LittleEndian(fmt[4..]) * BinaryPrimitives.ReadUInt16LittleEndian(fmt[12..]);
+                        byteRate = (ulong)BinaryPrimitives.ReadUInt32LittleEndian(fmt[4..]) * BinaryPrimitives.ReadUInt16LittleEndian(fmt[12..]);
                 }
                 else if (chunk[..4].SequenceEqual("data"u8))
                 {
@@ -101,7 +101,7 @@ internal static class MediaDuration
 
         var dur = reader(path);
         if (dur is { } d && (d <= 0 || double.IsNaN(d) || double.IsInfinity(d))) dur = null;
-        if (!s_cache.ContainsKey(key) && s_cache.Count >= MaxCache) s_cache.Clear();
+        if (s_cache.Count >= MaxCache) s_cache.Clear();
         s_cache[key] = (ticks, length, dur);
         return dur;
     }
