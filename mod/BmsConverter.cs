@@ -24,6 +24,7 @@ namespace PLATiNALAB.Mod;
 /// BGM 시작: music.ogg(곡 폴더 음원)를 가리키는 오브젝트의 위치. 없으면 position 1.
 ///
 /// 미지원 (경고 로그): 박자 변경(#mmm02, PPP bars의 비 4/4 위치 의미 미확인), STOP(09), 키음.
+/// 01·1x~6x 밖의 채널(BGA 04·06·07·0A, 불투명도 0B~0E, 지뢰 Dx·Ex 등)은 값이 #WAV 번호가 아니므로 노트·BGM 시작 판정에서 뺀다 (58차).
 /// </summary>
 internal static class BmsConverter
 {
@@ -333,7 +334,14 @@ internal static class BmsConverter
     private static bool IsRolledBranch(string arg, int roll) =>
         int.TryParse(arg.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var branch) && branch == roll;
 
-    private static bool IsNonAudioChannel(string ch) => ch is "03" or "04" or "06" or "07" or "08" or "09";
+    /// <summary>
+    /// 값이 #WAV 번호가 아닌 채널. 오디오 채널은 01(BGM)과 1x·2x(노트)·3x·4x(투명 노트)·5x·6x(롱노트)뿐이다.
+    /// 58차: 예전에는 03·04·06·07·08·09만 걸러서 BGA 레이어2(0A)·불투명도(0B~0E)·지뢰(D1~E9, 값 = 대미지)·
+    /// beatoraja SC 같은 채널의 값이 #WAV 번호로 해석됐다. 흔한 #WAV01 music.ogg와 #BMP01/대미지 01이 겹치면
+    /// BGM 시작 위치가 그 오브젝트로 당겨지고, PitchNote.wav 번호와 겹치면 엉뚱한 피치 노트가 생겼다.
+    /// </summary>
+    internal static bool IsNonAudioChannel(string ch) =>
+        ch is null || ch.Length != 2 || !(ch == "01" || ch[0] is >= '1' and <= '6');
 
     /// <summary>
     /// JSON 숫자를 내부 형식(double/int/long/JsonElement/문자열)과 무관하게 읽는다.
