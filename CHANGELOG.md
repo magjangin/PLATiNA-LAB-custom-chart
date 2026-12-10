@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.40] - 2026-12-10
+
+### 성능 · 안전성 (69차 감사)
+- `BmsConverter.FindFor`의 BMS 파일 탐색에서 LINQ `Where`/`OrderBy`/`ToList`를 직접 루프와 `List.Sort`로 대체해 곡 스캔 시 할당을 줄였습니다.
+- `CustomMedia.GetCoverSprite` 캐시 히트 시 `Sprite.texture`의 `WasCollected` 생존 여부까지 확인해 텍스처가 회수된 스프라이트 재사용을 방지했습니다.
+
 ## [1.5.39] - 2026-12-10
 
 ### 성능 (곡 스캔·난이도 배정 LINQ 제거, 68차 감사)
