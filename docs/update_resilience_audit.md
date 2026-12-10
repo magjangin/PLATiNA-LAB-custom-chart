@@ -1113,6 +1113,21 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - `Inject`의 "이미 주입" 확인은 첫 차트 번호 하나만 본다. 첫 곡이 지워진 경우는 `Scan`이 시작 시 1회뿐이라 실행 중에는 생기지 않는다.
 - 셸 heredoc이 `\t`·`​`를 실제 문자로 바꿔 넣는 문제가 또 있었다 (48·52차와 같은 원인). 이스케이프가 든 코드는 파일로 쓴 스크립트로 넣는다.
 
+## 57차 (2026-12-10): `ModConfig`·`CustomSongPatches` 정독 — 설정 키 공백 · 전각 공백 주석 · 카테고리 로그 반복 → v1.5.28
+
+대상: `ModConfig.cs`(359줄)·`CustomSongPatches.cs`(478줄) 정독 (56~65차 10회 연속 감사의 2회차).
+검증: Release 빌드 경고·오류 0건, 하네스 종료 코드 0. **인게임 실기는 이 빌드로 미확인.**
+
+| # | 위치 | 문제 | 수정 |
+|---|---|---|---|
+| C57-1 | `ModConfig.Apply` | `key.ToLowerInvariant()`만 해서 `Auto Play`·`OfflineMode　`(키 안·끝의 전각 공백은 `Trim`이 지우지만 키 안 공백은 남음)가 알 수 없는 키로 무시 | `TextSanitizer.NormalizeKey`(56차)로 비교, 경고 문구는 원래 키 |
+| C57-2 | `StripInlineComment` | 주석 앞 공백으로 `' '`·`'\t'`만 인정 → IME 전각 공백 뒤 `#`은 값의 일부 | `char.IsWhiteSpace`. 함수를 `TextSanitizer`로 옮겨 하네스 테스트 7건 (52차 미검증 해소) |
+| C57-3 | `CategoryCacheFactory_CreateAll_Patch.AddCategory` | `CreateAll`이 선곡 화면 진입마다 새 목록을 만들어 추가 로그 + 카테고리 목록(캐시마다 `GetType().Name`·`SongCategoryKey` 게터)이 진입마다 반복 | 실행당 첫 회 + `DiagnosticLogs=1`일 때만 |
+
+확인만 하고 고치지 않은 것:
+- `DetermineRunning` 보류: 길이를 못 읽으면(0) `EndAt`이 음수라 보류하지 않는다 — 1노트 템플릿 곡이 일찍 끝날 수는 있지만 곡이 멈추지 않는 안전한 방향이라 유지.
+- `GetDataSet` 기증 세트 재시도(46차)·`IsLock`/`IsNewSongMarkTarget` 공유 키 `EncryptedBool`: 문제 없음.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.
