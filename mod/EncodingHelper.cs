@@ -84,6 +84,8 @@ internal static class EncodingHelper
     ///   936: GB2312 상용 한자(B0~F7) +2, 그 밖의 GBK 확장 -1
     ///   950: Big5 상용 한자(A4~C6) +2, 차상용(C9~F9) +1
     /// 해당 인코딩으로 불가능한 바이트가 나오면 후보에서 뺀다. 동점이면 949 → 932 → 936 → 950 순.
+    /// 네 후보가 모두 불가능하면(예: Windows-1252로 저장한 "Café" — 0xE9 뒤에 ASCII) 모든 바이트를 문자로 옮기는
+    /// Windows-1252로 읽는다 (64차, 이전에는 949로 깨진 글자).
     /// </summary>
     private static readonly Encoding s_utf32Be = new UTF32Encoding(bigEndian: true, byteOrderMark: true);
 
@@ -117,7 +119,7 @@ internal static class EncodingHelper
         }
     }
 
-    /// <summary>점수가 가장 높은 코드 페이지 (테스트용으로 분리).</summary>
+    /// <summary>점수가 가장 높은 코드 페이지 (테스트용으로 분리). 모든 후보가 불가능하면 1252.</summary>
     internal static int DetectCodePage(byte[] bytes)
     {
         int best = 949;
@@ -127,8 +129,10 @@ internal static class EncodingHelper
             long score = scorer(bytes);
             if (score > bestScore) { bestScore = score; best = cp; }
         }
-        return best;
+        return bestScore <= Invalid ? Latin1CodePage : best;
     }
+
+    internal const int Latin1CodePage = 1252;
 
     private const long Invalid = long.MinValue / 2;
 
