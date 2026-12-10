@@ -36,17 +36,21 @@ internal static class PatternInfo_GetPatternFileName_Patch
 {
     private const string Hook = "PatternInfo.GetPatternFileName";
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> s_logged = new();
+    private static int s_loggedCount;
 
     private static void Postfix(PatternInfo __instance, ref string __result)
     {
         var baseName = CustomSongs.s_baseFileName;
-        if (baseName == null || __instance is null || HookGuard.IsDisabled(Hook)) return;
+        if (baseName == null || __instance is null || __instance.WasCollected || HookGuard.IsDisabled(Hook)) return;
         try
         {
             if (!CustomSongs.IsCustom(__instance)) return;
             var resKey = __result ?? "";
-            if (__result != baseName && !s_logged.ContainsKey(resKey) && s_logged.Count < 256 && s_logged.TryAdd(resKey, 0))
+            if (__result != baseName && Volatile.Read(ref s_loggedCount) < 256 && s_logged.TryAdd(resKey, 0))
+            {
+                Interlocked.Increment(ref s_loggedCount);
                 Core.Log.Msg($"[CustomSongs] GetPatternFileName '{__result}' -> '{baseName}'");
+            }
             __result = baseName;
         }
         catch (Exception e) { HookGuard.Fail(Hook, e, required: true); }
@@ -377,7 +381,7 @@ internal static class PatternPlayer_DetermineRunning_HoldEnd_Patch
 
     private static void Release(Il2CppPlatinaLab.Main.InGame.PatternPlayer player, bool held)
     {
-        if (!held || player is null) return; // 매 프레임 경로: Unity == null(IL2CPP 호출) 대신 참조 비교
+        if (!held || player is null || player.WasCollected) return; // 매 프레임 경로: Unity == null(IL2CPP 호출) 대신 참조 비교 + WasCollected
         try { ClearFlag(player); }
         catch (Exception e) { HookGuard.Fail(Hook, e); }
     }
@@ -386,6 +390,7 @@ internal static class PatternPlayer_DetermineRunning_HoldEnd_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("PatternPlayer.DetermineRunning")]
     private static bool TryHold(Il2CppPlatinaLab.Main.InGame.PatternPlayer player)
     {
+        if (player.WasCollected) return false;
         var ptr = player.Pointer;
         var state = s_state;
         if (state == null || state.Player != ptr)
@@ -406,10 +411,10 @@ internal static class PatternPlayer_DetermineRunning_HoldEnd_Patch
     private static HoldState CreateState(Il2CppPlatinaLab.Main.InGame.PatternPlayer player, IntPtr ptr)
     {
         var pattern = player.PlayPattern;
-        if (pattern is null) return null; // 패턴이 아직 안 정해짐 → "일반 곡"으로 굳히지 않고 다음 호출에서 다시 확인
+        if (pattern is null || pattern.WasCollected) return null; // 패턴이 아직 안 정해짐 → "일반 곡"으로 굳히지 않고 다음 호출에서 다시 확인
         if (!CustomSongs.IsCustom(pattern)) return new HoldState(ptr, false, 0);
         var data = player._patternData;
-        if (data == null) return null;
+        if (data is null || data.WasCollected) return null;
         int duration = ReadDurationMicroSec(data);
         long endAt = (long)duration - EndMarginMicroSec;
         Core.Log.Msg($"[CustomSongs] 클리어 연출 보류: {endAt / 1_000_000.0:F1}s까지 (차트 길이 {duration / 1_000_000.0:F1}s)");
@@ -441,7 +446,7 @@ internal static class CategoryCacheFactory_CreateAll_Patch
     private static void Postfix(Il2CppSystem.Collections.Generic.List<AbstractPreFilteredCache> __result)
     {
         // 필수 패치가 빠져 주입을 껐으면 빈 카테고리도 만들지 않는다
-        if (__result == null || !ModHealth.CustomSongsAllowed || HookGuard.IsDisabled(Hook)) return;
+        if (__result is null || __result.WasCollected || !ModHealth.CustomSongsAllowed || HookGuard.IsDisabled(Hook)) return;
         CustomSongs.InjectGuarded();
         if (!ModHealth.CustomSongsAllowed) return;
         try { AddCategory(__result); }
