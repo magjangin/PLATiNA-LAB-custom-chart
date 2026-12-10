@@ -1439,6 +1439,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `TryGetCustomKey`·`ReadVanillaKey`의 `PatternPlayer`/`PatternInfo`와 `ProcessPlayer`·`Process`·`TryRewind`·`ReadAll`의 `Il2CppSystem.IO.Stream`에 `is null || WasCollected` 가드를 추가해 네이티브 수거 후 역참조를 차단.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 86차 (2026-12-10): `CustomMedia` 음원 핫패스 락 제거 및 `BGAPlayer` `WasCollected` 방어 → v1.5.57
+
+대상: `CustomMedia.cs`.
+
+- **수정:** `SoundData.FromHEAudioClip`의 `s_seen.ContainsKey`/`Count` 이중 조회를 `Volatile.Read(ref s_seenCount)` + 단일 `TryAdd`로 교체해 매 음원 생성 시 버킷 락을 제거하고, `BGAPlayer_SetClip_Patch.Apply`에 `bga.WasCollected` 가드를 추가.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ### 70~84차 요약
 | 회차 | 버전 | 핵심 |
 |---|---|---|
