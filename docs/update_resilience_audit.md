@@ -1340,6 +1340,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `IsSpriteAlive` 헬퍼를 도입해 `GetCover`의 1초 스로틀 히트·스탬프 일치 히트·경합 확인 3개 경로 모두에서 `Sprite`와 `Sprite.texture`의 `WasCollected`를 일관되게 검사하도록 보강.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 75차 (2026-12-10): `PlayOverlay.ShapeSprite` 텍스처 생존 검사 및 잔여 스프라이트 정리 → v1.5.46
+
+대상: `PlayOverlay.cs`.
+
+- **수정:** `ShapeSprite` 캐시 히트 시 `Sprite.texture`의 `WasCollected`를 함께 확인하고, 텍스처가 회수된 스프라이트는 `Destroy` 후 캐시에서 제거하도록 보강.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ## 게임 업데이트 후 확인 순서
 
 1. MelonLoader가 인터롭을 다시 만들었는지 본다.

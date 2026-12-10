@@ -867,7 +867,17 @@ internal static class PlayOverlay
     private static Sprite ShapeSprite(int shape, int w, int h)
     {
         if (w < 2 || h < 2 || w > 2048 || h > 2048) return null;
-        if (s_shapeSprites.TryGetValue((shape, w, h), out var cached) && cached is not null && !cached.WasCollected) return cached;
+        var key = (shape, w, h);
+        if (s_shapeSprites.TryGetValue(key, out var cached))
+        {
+            if (cached is not null && !cached.WasCollected && cached.texture is not null && !cached.texture.WasCollected)
+                return cached;
+            if (cached is not null && !cached.WasCollected)
+            {
+                try { UnityEngine.Object.Destroy(cached); } catch { }
+            }
+            s_shapeSprites.Remove(key);
+        }
         ClearShapeSpritesIfFull();
         Texture2D tex = null;
         try
