@@ -210,7 +210,7 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
         RuntimeDatabase db = null;
         try { db = GetDatabaseDirect(); }
         catch (Exception e) { HookGuard.Fail(SetupHook, e); }
-        if (db is null) return;
+        if (db is null || db.WasCollected) return;
         TrySetDbUserId(db);
         TrySetDbNickname(db);
         TrySetDbNicknameValid(db);
@@ -480,6 +480,7 @@ internal static class UserSurface_GetUserProfile_Patch
 
     private static void SetProfileFields(UserProfile profile)
     {
+        if (profile is null || profile.WasCollected) return;
         if (!HookGuard.IsDisabled(SetProfileFieldsDirectHook))
         {
             try
@@ -812,7 +813,7 @@ internal static class RewardManager_Load_Patch
 
     private static void EnsureRewardMap(RewardManager instance)
     {
-        if (instance is null) return;
+        if (instance is null || instance.WasCollected) return;
         if (!HookGuard.IsDisabled(EnsureRewardMapDirectHook))
         {
             try
@@ -1072,7 +1073,7 @@ internal static class TitleDirector_LoadPrologueScene_Patch
 
     private static bool TryLoadNextScene(TitleDirector instance)
     {
-        if (instance is null || HookGuard.IsDisabled(NextSceneHook)) return false;
+        if (instance is null || instance.WasCollected || HookGuard.IsDisabled(NextSceneHook)) return false;
         try { return LoadNextSceneDirect(instance); }
         catch (Exception e)
         {
