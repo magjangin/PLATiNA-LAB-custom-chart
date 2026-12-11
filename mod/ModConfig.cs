@@ -310,7 +310,7 @@ DiagnosticLogs=0
             case "하늘" or "sky" or "skyblue" or "天蓝" or "天蓝色": return new Color(0.53f, 0.81f, 0.98f);
             case "민트" or "mint" or "薄荷" or "薄荷绿": return new Color(0.6f, 1f, 0.8f);
         }
-        if (v.StartsWith('#') && uint.TryParse(v[1..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex))
+        if (v.StartsWith('#') && uint.TryParse(v.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex))
         {
             if (v.Length == 4)
                 return new Color(((hex >> 8) & 0xF) / 15f, ((hex >> 4) & 0xF) / 15f, (hex & 0xF) / 15f, 1f);
