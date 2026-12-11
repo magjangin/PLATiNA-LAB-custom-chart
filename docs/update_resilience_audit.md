@@ -1547,6 +1547,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `HookGuard`의 `IsDisabled`/`FailCore`에 빈 키 가드와 `Volatile.Read(ref s_warnedCount)` + 단일 `TryAdd`를 적용하고, `UpdateResilience.SafeSetFieldOrProperty`/`SafeGetFieldOrProperty`에 `Il2CppObjectBase.WasCollected` 가드를 추가.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 98차 (2026-12-10): `DiagnosticPatches`·`ModHealth` 수거 객체 및 빈 사유 방어 → v1.5.69
+
+대상: `DiagnosticPatches.cs`·`ModHealth.cs`.
+
+- **수정:** `LogUpdatePostProcess`·`LogCustomCategory`의 `AbstractPreFilteredCache` 및 `RawData`/`PostProcessData`에 `WasCollected` 가드를 추가하고, `ModHealth.DisableCustomSongs`에 빈 사유 문자열 폴백을 적용.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ### 70~84차 요약
 | 회차 | 버전 | 핵심 |
 |---|---|---|
