@@ -28,6 +28,7 @@ internal static class UpdateResilience
     public static bool SafeSetFieldOrProperty(object target, string memberName, object value)
     {
         if (target == null || string.IsNullOrEmpty(memberName)) return false;
+        if (target is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase il2 && il2.WasCollected) return false;
         var type = target.GetType();
 
         var prop = FindProperty(type, memberName);
@@ -43,6 +44,7 @@ internal static class UpdateResilience
     public static T SafeGetFieldOrProperty<T>(object target, string memberName, T defaultValue = default)
     {
         if (target == null || string.IsNullOrEmpty(memberName)) return defaultValue;
+        if (target is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase il2 && il2.WasCollected) return defaultValue;
         var type = target.GetType();
 
         var prop = FindProperty(type, memberName);

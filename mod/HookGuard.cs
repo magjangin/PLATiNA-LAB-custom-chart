@@ -25,11 +25,12 @@ internal static class HookGuard
 {
     private static readonly ConcurrentDictionary<string, string> s_disabled = new();
     private static readonly ConcurrentDictionary<string, byte> s_warned = new();
+    private static int s_warnedCount;
 
     /// <summary>바인딩 실패로 꺼진 훅이 하나라도 있으면 true (평상시 사전 조회를 건너뛰기 위한 빠른 경로).</summary>
     private static volatile bool s_any;
 
-    public static bool IsDisabled(string hook) => s_any && s_disabled.ContainsKey(hook);
+    public static bool IsDisabled(string hook) => s_any && !string.IsNullOrEmpty(hook) && s_disabled.ContainsKey(hook);
 
     public static IReadOnlyCollection<string> Disabled => s_disabled.Keys.ToArray();
 
@@ -39,6 +40,7 @@ internal static class HookGuard
 
     private static bool FailCore(string hook, Exception e, bool required, bool forceBinding)
     {
+        if (string.IsNullOrEmpty(hook)) hook = "(unknown)";
         var root = Unwrap(e);
         if (forceBinding || IsBindingFailure(root))
         {
@@ -52,8 +54,11 @@ internal static class HookGuard
             return true;
         }
         var warnKey = $"{hook}|{root.GetType().FullName}|{root.Message}";
-        if (!s_warned.ContainsKey(warnKey) && s_warned.Count < 512 && s_warned.TryAdd(warnKey, 0))
+        if (Volatile.Read(ref s_warnedCount) < 512 && s_warned.TryAdd(warnKey, 0))
+        {
+            Interlocked.Increment(ref s_warnedCount);
             Core.Log.Warning($"[HookGuard] {hook} 처리 중 예외 (훅 유지, 같은 예외는 다시 표시하지 않음): {root.GetType().Name}: {root.Message}");
+        }
         return false;
     }
 
