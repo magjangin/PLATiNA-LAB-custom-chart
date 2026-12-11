@@ -55,14 +55,14 @@ internal static class CurtainBypassManager
     {
         int dismissed = 0;
         var airings = UnityEngine.Object.FindObjectsOfType<AiringCurtainController>();
-        if (airings is not null)
+        if (airings is not null && !airings.WasCollected)
         {
             for (int i = 0; i < airings.Length; i++)
                 if (DismissCurtainComponent(airings[i], "AiringCurtain")) dismissed++;
         }
 
         var fadings = UnityEngine.Object.FindObjectsOfType<FadingCurtainController>();
-        if (fadings is not null)
+        if (fadings is not null && !fadings.WasCollected)
         {
             for (int i = 0; i < fadings.Length; i++)
                 if (DismissCurtainComponent(fadings[i], "FadingCurtain")) dismissed++;
