@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.69] - 2026-12-10
+
+### 안정성 (98차 감사)
+- `DiagnosticPatches.LogUpdatePostProcess` 및 `LogCustomCategory`에 `AbstractPreFilteredCache`·`RawData`·`PostProcessData`의 `WasCollected` 가드를 추가해 진단 모드(`DiagnosticLogs=1`)에서 수거된 캐시 객체 역참조를 방지했습니다.
+- `ModHealth.DisableCustomSongs`에 빈 사유 문자열 폴백을 추가해 로그 가독성을 보강했습니다.
+
 ## [1.5.68] - 2026-12-10
 
 ### 안정성 · 성능 (97차 감사)

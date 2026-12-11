@@ -64,7 +64,7 @@ internal static class ModHealth
     public static void DisableCustomSongs(string reason)
     {
         if (Interlocked.Exchange(ref s_customSongsAllowed, 0) == 0) return;
-        Core.Log.Error($"[Health] 커스텀 곡 주입을 끕니다: {reason}");
+        Core.Log.Error($"[Health] 커스텀 곡 주입을 끕니다: {(string.IsNullOrEmpty(reason) ? "(원인 미상)" : reason)}");
     }
 
     /// <summary>
