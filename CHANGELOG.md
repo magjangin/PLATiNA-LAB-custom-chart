@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.5.68] - 2026-12-10
+
+### 안정성 · 성능 (97차 감사)
+- `HookGuard`의 `IsDisabled`·`FailCore`에 빈 훅 이름 가드를 추가하고, 경고 중복 방지 카운터를 `Volatile.Read`/`Interlocked` 기반으로 전환해 `ConcurrentDictionary.Count` 버킷 락과 중복 `ContainsKey` 조회를 제거했습니다.
+- `UpdateResilience.SafeSetFieldOrProperty`·`SafeGetFieldOrProperty`에 `Il2CppObjectBase.WasCollected` 조기 반환 가드를 추가해 수거된 객체에 대한 불필요한 리플렉션 호출을 차단했습니다.
+
 ## [1.5.67] - 2026-12-10
 
 ### 성능 (96차 감사)
