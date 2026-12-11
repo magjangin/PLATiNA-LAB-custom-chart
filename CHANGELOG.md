@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+## [1.5.70] - 2026-12-10
+
+### 안정성 · 문서 (99차 감사)
+- `CurtainBypassManager.DismissInternal`의 `FindObjectsOfType` 반환 배열에 `WasCollected` 가드를 추가해 수거된 배열 역참조를 방지했습니다.
+- `JsonMapFile.Write`에 `map == null` 가드를 추가해 `"null"` JSON 파일이 기록되는 경우를 차단했습니다.
+- `AGENTS.md` 및 `docs/update_resilience_audit.md`에 85~99차 감사 이력과 요약을 최신화했습니다.
+
 ## [1.5.69] - 2026-12-10
 
 ### 안정성 (98차 감사)

@@ -1556,6 +1556,34 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `LogUpdatePostProcess`·`LogCustomCategory`의 `AbstractPreFilteredCache` 및 `RawData`/`PostProcessData`에 `WasCollected` 가드를 추가하고, `ModHealth.DisableCustomSongs`에 빈 사유 문자열 폴백을 적용.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 99차 (2026-12-10): `CurtainBypassPatches`·`JsonMapFile` 방어 보강 및 85~99차 감사 요약 최신화 → v1.5.70
+
+대상: `CurtainBypassPatches.cs`·`JsonMapFile.cs`·`AGENTS.md`·`docs/update_resilience_audit.md`.
+
+- **수정:** `CurtainBypassManager.DismissInternal`의 `FindObjectsOfType` 배열에 `WasCollected` 가드를 추가하고, `JsonMapFile.Write`에 `map == null` 가드를 추가했으며 `AGENTS.md`와 감사 요약표를 최신화.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
+### 85~99차 요약
+| 회차 | 버전 | 핵심 |
+|---|---|---|
+| 85 | 1.5.56 | `CustomCharts` IL2CPP 래퍼(`PatternPlayer`/`PatternInfo`/`Stream`) `WasCollected` 가드 보강 |
+| 86 | 1.5.57 | `CustomMedia` 음원 핫패스 `ConcurrentDictionary.Count` 락 제거 및 `BGAPlayer` `WasCollected` 방어 |
+| 87 | 1.5.58 | `CustomSongPatches` `DetermineRunning`·`CreateAll` `WasCollected` 방어 및 로그 카운터 최적화 |
+| 88 | 1.5.59 | `CustomSongs` `WasCollected` 방어 및 `Scan` LINQ/캐시 중복 조회 제거 |
+| 89 | 1.5.60 | `AddressableKeyRedirect` `key` `WasCollected` 가드 및 `NativeClassPtr` 호출 순서 개선 |
+| 90 | 1.5.61 | `SteamBypassPatches` 오프라인 객체(`RuntimeDatabase`/`UserProfile`/`RewardManager`/`TitleDirector`) `WasCollected` 방어 |
+| 91 | 1.5.62 | `OfflineSession` 결과·패턴 객체 `WasCollected` 방어 |
+| 92 | 1.5.63 | `Offline.LogOnce` 핫패스 락 제거, 빈 키 가드 및 `SongOwnership.FilePath` 캐싱 |
+| 93 | 1.5.64 | `PlayAssist` 설정·판정 객체 `WasCollected` 방어 |
+| 94 | 1.5.65 | `PlayOverlay` 키뷰어 `WasCollected` 방어, `Vec2` 전환 및 스프라이트 정리 예외 방어 |
+| 95 | 1.5.66 | `MediaDuration` WAV `byteRate` `ulong` 오버플로 방지 및 캐시 중복 조회 제거 |
+| 96 | 1.5.67 | `TextSanitizer.NormalizeKey` 무할당 빠른 경로 및 `ModConfig.ColorOf` `AsSpan` 전환 |
+| 97 | 1.5.68 | `HookGuard` 빈 키/경고 카운터 최적화 및 `UpdateResilience` `WasCollected` 조기 반환 |
+| 98 | 1.5.69 | `DiagnosticPatches` `WasCollected` 방어 및 `ModHealth.DisableCustomSongs` 빈 사유 폴백 |
+| 99 | 1.5.70 | `CurtainBypassPatches` 배열 `WasCollected` 가드, `JsonMapFile.Write` null 맵 방어 및 문서 최신화 |
+
 ### 70~84차 요약
 | 회차 | 버전 | 핵심 |
 |---|---|---|
