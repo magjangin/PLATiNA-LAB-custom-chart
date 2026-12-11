@@ -39,6 +39,17 @@ internal static class TextSanitizer
     public static string NormalizeKey(string rawKey)
     {
         if (string.IsNullOrEmpty(rawKey)) return string.Empty;
+        bool needsNorm = false;
+        for (int i = 0; i < rawKey.Length; i++)
+        {
+            char ch = rawKey[i];
+            if (IsSpaceOrZwsp(ch) || ch == '\uFEFF' || char.IsUpper(ch))
+            {
+                needsNorm = true;
+                break;
+            }
+        }
+        if (!needsNorm) return rawKey;
         var sb = new System.Text.StringBuilder(rawKey.Length);
         foreach (var ch in rawKey)
             if (!IsSpaceOrZwsp(ch) && ch != '\uFEFF') sb.Append(char.ToLowerInvariant(ch));

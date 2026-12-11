@@ -1529,6 +1529,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `ReadWav`의 폴백 `byteRate` 계산을 `ulong`으로 확장해 32비트 곱셈 오버플로를 막고, `Cached`의 중복 `ContainsKey` 조회를 제거.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+---
+
+## 96차 (2026-12-10): `TextSanitizer`·`ModConfig` 키·색상 파싱 무할당 경로 개선 → v1.5.67
+
+대상: `TextSanitizer.cs`·`ModConfig.cs`.
+
+- **수정:** `TextSanitizer.NormalizeKey`에 이미 정규화된 키를 무할당으로 통과시키는 빠른 경로를 추가하고, `ModConfig.ColorOf`의 16진수 파싱을 `v[1..]`에서 `v.AsSpan(1)`로 전환.
+- **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
+
 ### 70~84차 요약
 | 회차 | 버전 | 핵심 |
 |---|---|---|
