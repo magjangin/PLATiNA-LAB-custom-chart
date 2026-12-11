@@ -71,7 +71,7 @@ internal static class DiagnosticPatches
     private static void LogUpdatePostProcess(AbstractPreFilteredCache __instance)
     {
         const string Hook = "AbstractPreFilteredCache.UpdatePostProcessData";
-        if (__instance is null || !CustomSongs.Injected || HookGuard.IsDisabled(Hook)) return;
+        if (__instance is null || __instance.WasCollected || !CustomSongs.Injected || HookGuard.IsDisabled(Hook)) return;
         try { LogCustomCategory(__instance); }
         catch (Exception e) { HookGuard.Fail(Hook, e); }
     }
@@ -79,7 +79,9 @@ internal static class DiagnosticPatches
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("AbstractPreFilteredCache.UpdatePostProcessData")]
     private static void LogCustomCategory(AbstractPreFilteredCache cache)
     {
-        if (cache.Key != CustomSongs.CategoryTag) return;
-        Core.Log.Msg($"[CustomSongs] custom 카테고리 raw={cache.RawData?.Count} post={cache.PostProcessData?.Count}");
+        if (cache.WasCollected || cache.Key != CustomSongs.CategoryTag) return;
+        var raw = cache.RawData;
+        var post = cache.PostProcessData;
+        Core.Log.Msg($"[CustomSongs] custom 카테고리 raw={(raw is null || raw.WasCollected ? null : raw.Count)} post={(post is null || post.WasCollected ? null : post.Count)}");
     }
 }
