@@ -1,0 +1,391 @@
+using HarmonyLib;
+using Il2CppCysharp.Threading.Tasks;
+using Il2CppHighendGames.GamePlatform;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using Il2CppPlatinaLab.Main;
+using Il2CppPlatinaLab.Main.Common.Dialog;
+using Il2CppPlatinaLab.Main.Director;
+using Il2CppPlatinaLab.Main.Endpoint;
+using Il2CppPlatinaLab.Main.Endpoint.Model;
+using Il2CppPlatinaLab.Main.Repository;
+using Il2CppPlatinaLab.Main.Reward;
+using Il2CppPlatinaLab.Main.Select.PersonalAgendaToastBoard;
+using Il2CppPlatinaLab.Main.Story;
+using Il2CppPlatinaLab.Main.Tutorial;
+using Il2CppSteamworks;
+
+namespace PLATiNALAB.Mod;
+
+[OfflineOnly]
+[HarmonyPatch(typeof(RewardManager), nameof(RewardManager.Load))]
+internal static class RewardManager_Load_Patch
+{
+    private const string Hook = "RewardManager.Load";
+
+    private static bool Prefix(RewardManager __instance, ref UniTask __result)
+    {
+        if (!Offline.Enabled) return true;
+        if (HookGuard.IsDisabled(Hook)) return true;
+        try
+        {
+            EnsureRewardMap(__instance);
+            __result = CompletedTask();
+            Offline.LogOnce("RewardManager.Load", "[SteamBypass] RewardManager.Load -> 성공 완료 (오프라인)");
+            return false;
+        }
+        catch (Exception e)
+        {
+            HookGuard.Fail(Hook, e);
+            return true;
+        }
+    }
+
+    private const string EnsureRewardMapDirectHook = "RewardManager.EnsureRewardMapDirect";
+    private const string CreateRewardMapFallbackHook = "RewardManager.CreateRewardMapFallback";
+
+    private static void EnsureRewardMap(RewardManager instance)
+    {
+        if (instance is null || instance.WasCollected) return;
+        if (!HookGuard.IsDisabled(EnsureRewardMapDirectHook))
+        {
+            try
+            {
+                EnsureRewardMapDirect(instance);
+                return;
+            }
+            catch (Exception e) { HookGuard.Fail(EnsureRewardMapDirectHook, e); }
+        }
+        try
+        {
+            if (UpdateResilience.SafeGetFieldOrProperty<object>(instance, "_newRewardMap") == null && !HookGuard.IsDisabled(CreateRewardMapFallbackHook))
+            {
+                var map = CreateRewardMapFallback();
+                if (map != null) UpdateResilience.SafeSetFieldOrProperty(instance, "_newRewardMap", map);
+            }
+        }
+        catch (Exception e)
+        {
+            if (!HookGuard.Fail(CreateRewardMapFallbackHook, e))
+                Core.Log.Warning($"[SteamBypass] EnsureRewardMap 폴백 실패: {e.Message}");
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(EnsureRewardMapDirectHook)]
+    private static void EnsureRewardMapDirect(RewardManager instance)
+    {
+        if (instance._newRewardMap is null)
+            instance._newRewardMap = new Il2CppSystem.Collections.Generic.Dictionary<int, Il2CppPlatinaLab.DataModel.Reward>();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(CreateRewardMapFallbackHook)]
+    private static object CreateRewardMapFallback() =>
+        new Il2CppSystem.Collections.Generic.Dictionary<int, Il2CppPlatinaLab.DataModel.Reward>();
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded("RewardManager.Load")]
+    private static UniTask CompletedTask() => UniTask.CompletedTask;
+}
+
+[OfflineOnly]
+[HarmonyPatch(typeof(RewardManager), nameof(RewardManager.FetchAllUnlockStates))]
+internal static class RewardManager_FetchAllUnlockStates_Patch
+{
+    private const string Hook = "RewardManager.FetchAllUnlockStates";
+
+    private static bool Prefix(ref UniTask __result)
+    {
+        if (!Offline.Enabled) return true;
+        if (HookGuard.IsDisabled(Hook)) return true;
+        try
+        {
+            __result = CompletedTask();
+            Offline.LogOnce("RewardManager.FetchAllUnlockStates", "[SteamBypass] RewardManager.FetchAllUnlockStates -> 성공 완료 (오프라인)");
+            return false;
+        }
+        catch (Exception e)
+        {
+            HookGuard.Fail(Hook, e);
+            return true;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded("RewardManager.FetchAllUnlockStates")]
+    private static UniTask CompletedTask() => UniTask.CompletedTask;
+}
+
+[OfflineOnly]
+[HarmonyPatch(typeof(PersonalAgendaToastBoardFriendsPage), nameof(PersonalAgendaToastBoardFriendsPage.FetchFocusInfoViaAPI))]
+internal static class PersonalAgendaToastBoardFriendsPage_FetchFocusInfoViaAPI_Patch
+{
+    private const string Hook = "PersonalAgendaToastBoardFriendsPage.FetchFocusInfoViaAPI";
+
+    private static bool Prefix(ref UniTask<Il2CppReferenceArray<Il2CppSystem.ValueTuple<string, Il2CppSystem.Nullable<int>>>> __result)
+    {
+        if (!Offline.Enabled) return true;
+        if (HookGuard.IsDisabled(Hook)) return true;
+        try
+        {
+            __result = SuccessResult();
+            Offline.LogOnce("PersonalAgendaToastBoardFriendsPage.FetchFocusInfoViaAPI", "[SteamBypass] PersonalAgendaToastBoardFriendsPage.FetchFocusInfoViaAPI -> 빈 배열 반환");
+            return false;
+        }
+        catch (Exception e)
+        {
+            HookGuard.Fail(Hook, e);
+            return true;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded("PersonalAgendaToastBoardFriendsPage.FetchFocusInfoViaAPI")]
+    private static UniTask<Il2CppReferenceArray<Il2CppSystem.ValueTuple<string, Il2CppSystem.Nullable<int>>>> SuccessResult()
+    {
+        var arr = new Il2CppReferenceArray<Il2CppSystem.ValueTuple<string, Il2CppSystem.Nullable<int>>>(0);
+        return UniTask.FromResult(arr);
+    }
+}
+
+[OfflineOnly]
+[HarmonyPatch(typeof(SocialSurface), nameof(SocialSurface.GetScoreRecordsOfFocusedUsers))]
+internal static class SocialSurface_GetScoreRecordsOfFocusedUsers_Patch
+{
+    private const string Hook = "SocialSurface.GetScoreRecordsOfFocusedUsers";
+
+    private static bool Prefix(ref UniTask<SurfaceResult<Il2CppReferenceArray<SocialFocusedUserScoreRecordEntry>>> __result)
+    {
+        if (!Offline.Enabled) return true;
+        if (HookGuard.IsDisabled(Hook)) return true;
+        try
+        {
+            __result = SuccessResult();
+            Offline.LogOnce("SocialSurface.GetScoreRecordsOfFocusedUsers", "[SteamBypass] SocialSurface.GetScoreRecordsOfFocusedUsers -> 빈 배열 반환");
+            return false;
+        }
+        catch (Exception e)
+        {
+            HookGuard.Fail(Hook, e);
+            return true;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded("SocialSurface.GetScoreRecordsOfFocusedUsers")]
+    private static UniTask<SurfaceResult<Il2CppReferenceArray<SocialFocusedUserScoreRecordEntry>>> SuccessResult()
+    {
+        var arr = new Il2CppReferenceArray<SocialFocusedUserScoreRecordEntry>(0);
+        return UniTask.FromResult(SurfaceResult<Il2CppReferenceArray<SocialFocusedUserScoreRecordEntry>>.Success(arr));
+    }
+}
+
+[OfflineOnly]
+[HarmonyPatch(typeof(SocialSurface), nameof(SocialSurface.GetFollowingList))]
+internal static class SocialSurface_GetFollowingList_Patch
+{
+    private const string Hook = "SocialSurface.GetFollowingList";
+
+    private static bool Prefix(ref UniTask<SurfaceResult<Il2CppReferenceArray<SocialUserFollowingListEntry>>> __result)
+    {
+        if (!Offline.Enabled) return true;
+        if (HookGuard.IsDisabled(Hook)) return true;
+        try
+        {
+            __result = SuccessResult();
+            Offline.LogOnce("SocialSurface.GetFollowingList", "[SteamBypass] SocialSurface.GetFollowingList -> 빈 배열 반환");
+            return false;
+        }
+        catch (Exception e)
+        {
+            HookGuard.Fail(Hook, e);
+            return true;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded("SocialSurface.GetFollowingList")]
+    private static UniTask<SurfaceResult<Il2CppReferenceArray<SocialUserFollowingListEntry>>> SuccessResult()
+    {
+        var arr = new Il2CppReferenceArray<SocialUserFollowingListEntry>(0);
+        return UniTask.FromResult(SurfaceResult<Il2CppReferenceArray<SocialUserFollowingListEntry>>.Success(arr));
+    }
+}
+
+/// <summary>
+/// 오프라인 모드에서 게임이 로그인·서버 실패로 스스로 종료하는 것만 막는다. 사용자가 메뉴에서 누른 종료는 허용한다
+/// (decf3b7에서는 모든 종료를 막아 게임 메뉴로 끌 수 없었다). 판단 기준은 <see cref="Offline.ShouldBlockQuit"/>.
+/// </summary>
+[OfflineOnly]
+[HarmonyPatch(typeof(UnityEngine.Application), nameof(UnityEngine.Application.Quit), new Type[] { })]
+internal static class Application_Quit_Patch
+{
+    private static bool Prefix()
+    {
+        if (!Offline.ShouldBlockQuit(out var reason)) return true;
+        Offline.WarnThrottled("Application.Quit", $"[SteamBypass] Application.Quit() 차단 ({reason}) — 오프라인 실행 유지. 종료하려면 2초 뒤 다시 종료를 누르세요.");
+        return false;
+    }
+}
+
+/// <summary>
+/// Application.Quit(int) 오버로드도 같은 정책으로 막는다 (20차). 인자 없는 Quit()만 막으면 게임이 종료 코드를 넘기는
+/// 경로로 바꾸거나 이미 그렇게 부르는 경우 오프라인 실행이 그대로 꺼진다.
+/// </summary>
+[OfflineOnly]
+[HarmonyPatch(typeof(UnityEngine.Application), nameof(UnityEngine.Application.Quit), new Type[] { typeof(int) })]
+internal static class Application_QuitExitCode_Patch
+{
+    private static bool Prefix(int exitCode)
+    {
+        if (!Offline.ShouldBlockQuit(out var reason)) return true;
+        Offline.WarnThrottled("Application.QuitExitCode", $"[SteamBypass] Application.Quit({exitCode}) 차단 ({reason}) — 오프라인 실행 유지. 종료하려면 2초 뒤 다시 종료를 누르세요.");
+        return false;
+    }
+}
+
+[OfflineOnly]
+[HarmonyPatch(typeof(StoryManager), nameof(StoryManager.IsPrologueFirstHalfRead), MethodType.Getter)]
+internal static class StoryManager_IsPrologueFirstHalfRead_Patch
+{
+    private static bool Prefix(ref bool __result)
+    {
+        if (!Offline.Enabled) return true;
+        __result = true;
+        return false;
+    }
+}
+
+[OfflineOnly]
+[HarmonyPatch(typeof(StoryManager), nameof(StoryManager.IsPrologueSecondHalfRead), MethodType.Getter)]
+internal static class StoryManager_IsPrologueSecondHalfRead_Patch
+{
+    private static bool Prefix(ref bool __result)
+    {
+        if (!Offline.Enabled) return true;
+        __result = true;
+        return false;
+    }
+}
+
+[OfflineOnly]
+[HarmonyPatch(typeof(StoryManager), nameof(StoryManager.IsStoryRead))]
+internal static class StoryManager_IsStoryRead_Patch
+{
+    private static bool Prefix(ref bool __result)
+    {
+        if (!Offline.Enabled) return true;
+        __result = true;
+        return false;
+    }
+}
+
+[OfflineOnly]
+[HarmonyPatch(typeof(TitleDirector), nameof(TitleDirector.LoadPrologueScene))]
+internal static class TitleDirector_LoadPrologueScene_Patch
+{
+    private const string Hook = "TitleDirector.LoadPrologueScene";
+    private const string NextSceneHook = "TitleDirector.LoadNextSceneDirect";
+
+    private static bool Prefix(TitleDirector __instance, ref UniTask __result)
+    {
+        if (!Offline.Enabled) return true;
+        if (HookGuard.IsDisabled(Hook)) return true;
+        try
+        {
+            // 61차: 다음 씬 전환에 실패했는데도 원본을 막고 완료를 돌려주면 타이틀 화면에서 아무 씬으로도 넘어가지 않아 영구히 멈춘다
+            // (무한 대기). 전환을 실제로 요청했을 때만 원본(프롤로그)을 건너뛰고, 아니면 원본을 실행해 프롤로그를 보여 준다.
+            if (!TryLoadNextScene(__instance))
+            {
+                Offline.LogOnce(Hook + ".fallback", "[SteamBypass] TitleDirector.LoadPrologueScene: MainMenu 직행 실패 → 원본(프롤로그) 실행");
+                return true;
+            }
+            __result = CompletedTask();
+            return false;
+        }
+        catch (Exception e)
+        {
+            HookGuard.Fail(Hook, e);
+            return true;
+        }
+    }
+
+    private static bool TryLoadNextScene(TitleDirector instance)
+    {
+        if (instance is null || instance.WasCollected || HookGuard.IsDisabled(NextSceneHook)) return false;
+        try { return LoadNextSceneDirect(instance); }
+        catch (Exception e)
+        {
+            HookGuard.Fail(NextSceneHook, e);
+            return false;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(NextSceneHook)]
+    private static bool LoadNextSceneDirect(TitleDirector instance)
+    {
+        Core.Log.Msg("[SteamBypass] TitleDirector.LoadPrologueScene 스킵 -> MainMenu로 직행");
+        instance.LoadNextScene("MainMenu");
+        return true;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(Hook)]
+    private static UniTask CompletedTask() => UniTask.CompletedTask;
+}
+
+[OfflineOnly]
+[HarmonyPatch(typeof(TutorialLauncher), nameof(TutorialLauncher.Enter))]
+internal static class TutorialLauncher_Enter_Patch
+{
+    private static bool Prefix()
+    {
+        if (!Offline.Enabled) return true;
+        Core.Log.Msg("[SteamBypass] TutorialLauncher.Enter 차단 (튜토리얼 스킵)");
+        return false;
+    }
+}
+
+[OfflineOnly]
+[HarmonyPatch(typeof(StorySequenceDirector), nameof(StorySequenceDirector.AskTutorialAndProceed))]
+internal static class StorySequenceDirector_AskTutorialAndProceed_Patch
+{
+    private const string Hook = "StorySequenceDirector.AskTutorialAndProceed";
+
+    private static bool Prefix(ref UniTask __result)
+    {
+        if (!Offline.Enabled) return true;
+        if (HookGuard.IsDisabled(Hook)) return true;
+        try
+        {
+            __result = CompletedTask();
+            return false;
+        }
+        catch (Exception e)
+        {
+            HookGuard.Fail(Hook, e);
+            return true;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded("StorySequenceDirector.AskTutorialAndProceed")]
+    private static UniTask CompletedTask() => UniTask.CompletedTask;
+}
+
+[OfflineOnly]
+[HarmonyPatch(typeof(StorySequenceDirector), nameof(StorySequenceDirector.LoadTutorialScene))]
+internal static class StorySequenceDirector_LoadTutorialScene_Patch
+{
+    private const string Hook = "StorySequenceDirector.LoadTutorialScene";
+
+    private static bool Prefix(ref UniTask __result)
+    {
+        if (!Offline.Enabled) return true;
+        if (HookGuard.IsDisabled(Hook)) return true;
+        try
+        {
+            __result = CompletedTask();
+            return false;
+        }
+        catch (Exception e)
+        {
+            HookGuard.Fail(Hook, e);
+            return true;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded("StorySequenceDirector.LoadTutorialScene")]
+    private static UniTask CompletedTask() => UniTask.CompletedTask;
+}
