@@ -209,15 +209,35 @@ internal static partial class BmsConverter
             });
         }
 
-        // BPM 변경: 03(16진 정수), 08(#BPMxx 참조). 0 이하 비정상 BPM은 무시(0으로 나누기 방지).
-        var bpms = new JsonObject();
+        double initialBpm = double.IsFinite(bms.Bpm) && bms.Bpm > 0 ? bms.Bpm : 130;
+
+        // BPM 변경: 03(16진 정수), 08(#BPMxx/#BPMxxx 참조). 0 이하 비정상 BPM은 무시(0으로 나누기 방지).
+        // 실제 BPM 변화가 없는(초기 BPM과 동일한 값만 반복하는) 비변속 곡은 bpms를 비워 기존 고정 BPM 경로를 유지한다.
+        var rawBpmChanges = new List<(double pos, double bpm)>();
         bool hasStop = false;
         foreach (var o in bms.Objects)
         {
             if (o.Channel == "09") { hasStop = true; continue; }
             double? bpm = o.Channel == "03" && int.TryParse(o.Value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex) ? hex
                 : o.Channel == "08" && bms.BpmTable.TryGetValue(o.Value, out var t) ? t : null;
-            if (bpm > 0) bpms[o.Position.ToString("R", CultureInfo.InvariantCulture)] = bpm.Value;
+            if (bpm > 0)
+            {
+                if (rawBpmChanges.Count > 0 && Math.Abs(rawBpmChanges[^1].pos - o.Position) < 1e-9)
+                    rawBpmChanges[^1] = (o.Position, bpm.Value);
+                else
+                    rawBpmChanges.Add((o.Position, bpm.Value));
+            }
+        }
+
+        var bpms = new JsonObject();
+        double activeBpm = initialBpm;
+        foreach (var (pos, bpm) in rawBpmChanges)
+        {
+            if (Math.Abs(bpm - activeBpm) > 1e-9)
+            {
+                bpms[pos.ToString("R", CultureInfo.InvariantCulture)] = bpm;
+                activeBpm = bpm;
+            }
         }
 
         if (bms.MeterChanges.Count > 0)
@@ -231,7 +251,6 @@ internal static partial class BmsConverter
         if (unpaired > 0)
             Core.Log.Warning($"[BMS] {log}: 짝이 맞지 않는 롱노트 오브젝트 {unpaired}개 (끝 없는 시작은 단노트로, 시작 없는 끝은 무시)");
 
-        double initialBpm = double.IsFinite(bms.Bpm) && bms.Bpm > 0 ? bms.Bpm : 130;
         var lanesSb = new System.Text.StringBuilder(32);
         for (int i = 0; i < lanes.Count; i++)
         {
@@ -267,25 +286,39 @@ internal static partial class BmsConverter
         if (double.IsNaN(startPos) || double.IsInfinity(startPos)) startPos = 1;
         if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0) seconds = 0;
 
-        var changes = new List<(double pos, int order, double bpm)>();
-        if (bpms != null)
+        double bpm = double.IsFinite(initialBpm) && initialBpm >= 0.1 && initialBpm <= 100000 ? initialBpm : 120;
+
+        // 비변속 곡 빠른 경로: 기존 고정 BPM 공식(startPos + seconds * bpm / 240) 직접 사용
+        if (bpms == null || bpms.Count == 0)
         {
-            int order = 0;
-            foreach (var kv in bpms)
-            {
-                // 값의 내부 형식(int/double/JsonElement)과 무관하게 읽는다 (ReadDouble 설명 참고)
-                double b = ReadDouble(kv.Value, 0);
-                if (TryDouble(kv.Key, out var p) && p >= 0 && b >= 0.1 && b <= 100000)
-                    changes.Add((p, order++, b));
-            }
-            changes.Sort((a, c) =>
-            {
-                int cmp = a.pos.CompareTo(c.pos);
-                return cmp != 0 ? cmp : a.order.CompareTo(c.order);
-            });
+            double direct = startPos + Math.Max(seconds, 0) * bpm / 240.0;
+            return double.IsFinite(direct) ? direct : startPos;
         }
 
-        double bpm = double.IsFinite(initialBpm) && initialBpm >= 0.1 && initialBpm <= 100000 ? initialBpm : 120;
+        var changes = new List<(double pos, int order, double bpm)>(bpms.Count);
+        bool hasEffectiveChange = false;
+        int order = 0;
+        foreach (var kv in bpms)
+        {
+            // 값의 내부 형식(int/double/JsonElement)과 무관하게 읽는다 (ReadDouble 설명 참고)
+            double b = ReadDouble(kv.Value, 0);
+            if (TryDouble(kv.Key, out var p) && p >= 0 && b >= 0.1 && b <= 100000)
+            {
+                changes.Add((p, order++, b));
+                if (Math.Abs(b - bpm) > 1e-9) hasEffectiveChange = true;
+            }
+        }
+        if (!hasEffectiveChange)
+        {
+            double direct = startPos + Math.Max(seconds, 0) * bpm / 240.0;
+            return double.IsFinite(direct) ? direct : startPos;
+        }
+        changes.Sort((a, c) =>
+        {
+            int cmp = a.pos.CompareTo(c.pos);
+            return cmp != 0 ? cmp : a.order.CompareTo(c.order);
+        });
+
         int i = 0;
         while (i < changes.Count && changes[i].pos <= startPos) bpm = changes[i++].bpm; // 시작 위치에서 이미 적용 중인 BPM
         double pos = startPos, remaining = Math.Max(seconds, 0);
