@@ -293,7 +293,8 @@ internal static partial class BmsConverter
             else if (key.StartsWith("BPM") && key.Length > 3 && TryDouble(arg, out var b) && b >= 0.1 && b <= 100000)
             {
                 var bpmKey = key[3..].Trim();
-                if (bpmKey.Length == 2 && IsValidWavSlotId(bpmKey)) chart.BpmTable[bpmKey] = b;
+                if (IsValidWavSlotId(bpmKey) && bpmKey is not ("CMD" or "MAX" or "MIN" or "INFO"))
+                    chart.BpmTable[bpmKey] = b;
             }
         }
 
@@ -302,6 +303,7 @@ internal static partial class BmsConverter
         if (headerOnly) return chart;
 
         int width = chart.Wav.Count > 0 ? Math.Max(2, chart.Wav.Keys.Max(k => k.Length)) : 2;
+        bool has3CharBpmKey = chart.BpmTable.Keys.Any(k => k.Length == 3);
         if (chart.LnObj != null && chart.LnObj.Length > width)
             chart.LnObj = chart.LnObj[..width];
         int objectIndex = 0;
@@ -314,7 +316,10 @@ internal static partial class BmsConverter
                     chart.MeterChanges.Add(measure);
                 continue;
             }
-            int w = (channel is "03" or "08" or "09") ? 2 : width; // 03(16진)·08(#BPMxx 2자리)·09(STOP 2자리)은 wav 폭과 무관하게 2자리 고정
+            // 03(16진)·09(STOP)은 항상 2자리. 08(#BPMxx)은 3자리 #BPMxxx가 정의된 변속곡이면 3자리도 유연하게 읽는다.
+            int w = channel is "03" or "09" ? 2
+                : channel == "08" ? (has3CharBpmKey && data.Length % 3 == 0 && (data.Length % 2 != 0 || (data.Length >= 3 && chart.BpmTable.ContainsKey(data[..3]))) ? 3 : 2)
+                : width;
             int count = data.Length / w;
             for (int i = 0; i < count; i++)
             {
