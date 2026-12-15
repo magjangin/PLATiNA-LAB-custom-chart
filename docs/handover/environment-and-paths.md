@@ -1,0 +1,25 @@
+# PLATiNA LAB-unity-il2cpp — 대상 게임 버전 · 환경 · 산출물 경로
+
+> `AGENTS.md`에서 분리한 원문입니다 (내용 무손실). 허브: [AGENTS.md](../../AGENTS.md)
+
+## 1. 대상 게임 버전 & 환경 정보
+- **게임명:** PLATiNA LAB (Steam App ID: `3430470`)
+- **Steam Build ID / 지문:** `26909943` / `GameAssembly.dll` `107,589,120`바이트 (`ModHealth`가 `appmanifest_3430470.acf`의 `buildid`와 실제 파일 크기를 이중 확인 — `.acf` 자동 업데이트 차단·DepotDownloader 복사본 환경 대비)
+- **Unity 버전:** `6000.3.28f1`
+- **스크립팅 백엔드:** IL2CPP (metadata v39)
+- **모드 로더:** MelonLoader 0.7.3 Open-Beta (`net6` 런타임)
+
+---
+
+## 2. 디컴파일 & 덤프 산출물 경로
+- **Dummy DLL 원본:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\dummy_dll`
+- **MelonLoader Interop 어셈블리:** `H:\steam\steamapps\common\PLATiNA LAB\MelonLoader\Il2CppAssemblies`
+- **`ilspycmd` 디컴파일 소스 코드:**
+  - `H:\source\repos\PLATiNA LAB-unity-il2cpp\src_dummy\Main` (`Il2CppPlatinaLab.Main.dll`)
+  - `H:\source\repos\PLATiNA LAB-unity-il2cpp\src_dummy\DataModel` (`Il2CppPlatinaLab.DataModel.dll`)
+- **실행 로그:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\logs\`
+- **런타임 데이터 경로 (게임 폴더 기준):** `hwa\`(커스텀 곡), `SaveCustomKey\config.txt`(설정 핫리로드), `UserData\PLATiNALAB\song_ids.json`(곡 ID 영속화)·`song_ownership.json`(공식 곡 보유·해금 기록, 19차) — 둘 다 `JsonMapFile`로 임시 파일 교체 저장·`.bak` 직전본·손상 시 `.corrupt` 보관·시작 때 잠겨 못 읽으면 덮어쓰지 않음(62차) — ·`ChartDump\`·`CustomCharts\`
+- **오프라인 인터롭 하네스:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\interop-harness` (`dotnet run -c Release`, 종료 코드 0 = 통과)
+- **후킹 명세서:** [docs/hooks.md](../hooks.md) (`H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\hooks.md`)
+- **차트(PPP JSON) 형식 & 커스텀 차트 사용법:** [docs/chart_format.md](../chart_format.md) (`H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\chart_format.md`)
+- **업데이트 내성 감사 & 감사 이력(1~99차):** [docs/update_resilience_audit.md](../update_resilience_audit.md) (`H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`)
