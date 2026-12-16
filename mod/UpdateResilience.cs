@@ -16,7 +16,9 @@ internal static class UpdateResilience
 
     // 판정 훅(게임 루프 스레드)과 메인 스레드가 함께 쓴다. 못 찾은 결과(null)도 저장해 매번 다시 탐색하지 않는다.
     private static readonly ConcurrentDictionary<(Type, string), PropertyInfo> s_propertyCache = new();
+    private static int s_propertyCacheCount;
     private static readonly ConcurrentDictionary<(Type, string, bool), MemberInfo> s_backingCache = new();
+    private static int s_backingCacheCount;
 
     /// <summary>
     /// 프로퍼티 또는 백킹 멤버를 찾아 안전하게 값을 설정한다.
@@ -156,8 +158,14 @@ internal static class UpdateResilience
     {
         var key = (type, memberName);
         if (s_propertyCache.TryGetValue(key, out var cached)) return cached;
-        if (s_propertyCache.Count >= MaxCacheEntries) s_propertyCache.Clear();
-        return s_propertyCache.GetOrAdd(key, FindPropertyUncached);
+        if (Volatile.Read(ref s_propertyCacheCount) >= MaxCacheEntries)
+        {
+            s_propertyCache.Clear();
+            Volatile.Write(ref s_propertyCacheCount, 0);
+        }
+        var found = FindPropertyUncached(key);
+        if (s_propertyCache.TryAdd(key, found)) Interlocked.Increment(ref s_propertyCacheCount);
+        return found;
     }
 
     private static PropertyInfo FindPropertyUncached((Type Type, string Name) key)
@@ -201,8 +209,14 @@ internal static class UpdateResilience
     {
         var key = (type, memberName, write);
         if (s_backingCache.TryGetValue(key, out var cached)) return cached;
-        if (s_backingCache.Count >= MaxCacheEntries) s_backingCache.Clear();
-        return s_backingCache.GetOrAdd(key, FindBackingUncached);
+        if (Volatile.Read(ref s_backingCacheCount) >= MaxCacheEntries)
+        {
+            s_backingCache.Clear();
+            Volatile.Write(ref s_backingCacheCount, 0);
+        }
+        var found = FindBackingUncached(key);
+        if (s_backingCache.TryAdd(key, found)) Interlocked.Increment(ref s_backingCacheCount);
+        return found;
     }
 
     private static MemberInfo FindBackingUncached((Type Type, string Name, bool Write) key)
@@ -259,7 +273,7 @@ internal static class UpdateResilience
         return (Il2CppSystem.Action)(() =>
         {
             try { before?.Invoke(); } catch (Exception e) { Core.Log.Warning($"[Resilience] Action Before 래퍼 예외: {e.Message}"); }
-            try { original?.Invoke(); } catch (Exception e) { Core.Log.Warning($"[Resilience] Action 원본 대리자 실행 예외: {e.Message}"); }
+            try { if (original is not null && !original.WasCollected) original.Invoke(); } catch (Exception e) { Core.Log.Warning($"[Resilience] Action 원본 대리자 실행 예외: {e.Message}"); }
             try { after?.Invoke(); } catch (Exception e) { Core.Log.Warning($"[Resilience] Action After 래퍼 예외: {e.Message}"); }
         });
     }

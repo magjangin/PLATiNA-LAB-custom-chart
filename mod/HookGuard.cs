@@ -32,7 +32,7 @@ internal static class HookGuard
 
     public static bool IsDisabled(string hook) => s_any && !string.IsNullOrEmpty(hook) && s_disabled.ContainsKey(hook);
 
-    public static IReadOnlyCollection<string> Disabled => s_disabled.Keys.ToArray();
+    public static IReadOnlyCollection<string> Disabled => s_any ? s_disabled.Keys.ToArray() : Array.Empty<string>();
 
     /// <summary>훅 예외 보고. 바인딩 실패면 그 훅을 꺼서 게임 원본 동작을 남긴다.</summary>
     public static bool Fail(string hook, Exception e, bool required = false) =>
@@ -40,6 +40,7 @@ internal static class HookGuard
 
     private static bool FailCore(string hook, Exception e, bool required, bool forceBinding)
     {
+        if (e == null) return false;
         if (string.IsNullOrEmpty(hook)) hook = "(unknown)";
         var root = Unwrap(e);
         if (forceBinding || IsBindingFailure(root))
@@ -65,6 +66,7 @@ internal static class HookGuard
     /// <summary>JIT 바인딩 단계의 실패 = 컴파일 시점 인터롭과 런타임 인터롭이 어긋남. 재시도해도 계속 실패한다.</summary>
     public static bool IsBindingFailure(Exception e)
     {
+        if (e == null) return false;
         var root = Unwrap(e);
         return root is MissingMemberException or TypeLoadException or BadImageFormatException
             or FileLoadException or InvalidProgramException
