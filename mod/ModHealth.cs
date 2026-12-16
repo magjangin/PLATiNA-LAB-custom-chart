@@ -81,6 +81,8 @@ internal static class ModHealth
         CheckRequiredPatches();
     }
 
+    private static readonly Regex s_buildIdRegex = new("\"buildid\"\\s+\"(\\d+)\"", RegexOptions.Compiled);
+
     private static void LogBuildId()
     {
         try
@@ -94,7 +96,7 @@ internal static class ModHealth
             string build = null;
             foreach (var line in File.ReadLines(manifest))
             {
-                var match = Regex.Match(line, "\"buildid\"\\s+\"(\\d+)\"");
+                var match = s_buildIdRegex.Match(line);
                 if (match.Success) { build = match.Groups[1].Value; break; }
             }
             if (build == null) { Core.Log.Warning("[Health] 매니페스트에서 buildid를 찾지 못함"); return; }
@@ -193,6 +195,7 @@ internal static class ModHealth
 
     public static void Mark(string hook)
     {
+        if (string.IsNullOrEmpty(hook)) return;
         lock (s_lock)
         {
             if (s_playing != null) s_fired.Add(hook);
@@ -204,7 +207,6 @@ internal static class ModHealth
     {
         CustomSong song;
         bool locate, parse, music, video;
-        var missing = new List<string>();
         lock (s_lock)
         {
             song = s_playing;
@@ -215,6 +217,7 @@ internal static class ModHealth
             music = s_fired.Contains("Music");
             video = s_fired.Contains("Video");
         }
+        var missing = new List<string>();
         // 63차: MusicPath/VideoPath는 캐시가 만료되면 파일 존재 확인(최대 12회 File.Exists)을 한다 → 다른 스레드의 Mark가 기다리지 않게 락 밖에서
         if (!locate) missing.Add("리소스 주소 치환(Locate)");
         if (!parse) missing.Add("차트 교체(PatternParser.Parse)");
