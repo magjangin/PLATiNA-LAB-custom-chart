@@ -1,18 +1,13 @@
 using HarmonyLib;
 using Il2CppCysharp.Threading.Tasks;
-using Il2CppHighendGames.GamePlatform;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
-using Il2CppPlatinaLab.Main;
-using Il2CppPlatinaLab.Main.Common.Dialog;
 using Il2CppPlatinaLab.Main.Director;
 using Il2CppPlatinaLab.Main.Endpoint;
 using Il2CppPlatinaLab.Main.Endpoint.Model;
-using Il2CppPlatinaLab.Main.Repository;
 using Il2CppPlatinaLab.Main.Reward;
 using Il2CppPlatinaLab.Main.Select.PersonalAgendaToastBoard;
 using Il2CppPlatinaLab.Main.Story;
 using Il2CppPlatinaLab.Main.Tutorial;
-using Il2CppSteamworks;
 
 namespace PLATiNALAB.Mod;
 
@@ -73,7 +68,9 @@ internal static class RewardManager_Load_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(EnsureRewardMapDirectHook)]
     private static void EnsureRewardMapDirect(RewardManager instance)
     {
-        if (instance._newRewardMap is null)
+        if (instance is null || instance.WasCollected) return;
+        var existing = instance._newRewardMap;
+        if (existing is null || existing.WasCollected)
             instance._newRewardMap = new Il2CppSystem.Collections.Generic.Dictionary<int, Il2CppPlatinaLab.DataModel.Reward>();
     }
 
@@ -333,7 +330,7 @@ internal static class TutorialLauncher_Enter_Patch
     private static bool Prefix()
     {
         if (!Offline.Enabled) return true;
-        Core.Log.Msg("[SteamBypass] TutorialLauncher.Enter 차단 (튜토리얼 스킵)");
+        Offline.LogOnce("TutorialLauncher.Enter", "[SteamBypass] TutorialLauncher.Enter 차단 (튜토리얼 스킵)");
         return false;
     }
 }
