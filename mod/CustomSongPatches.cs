@@ -171,7 +171,7 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
     {
         // 카테고리 UI를 그릴 때마다 모든 카테고리 키로 불린다. 문자열 비교(관리 코드)를 먼저 해서
         // custom이 아닌 대부분의 호출은 Unity Object의 == null(IL2CPP 호출) 없이 끝낸다.
-        if (categoryKey != CustomSongs.CategoryTag || __instance is null || HookGuard.IsDisabled(Hook)) return;
+        if (categoryKey != CustomSongs.CategoryTag || __instance is null || __instance.WasCollected || HookGuard.IsDisabled(Hook)) return;
         try
         {
             bool retryDonor = !s_hasDonor && s_dataSet is not null && s_donorRetries < MaxDonorRetries
@@ -236,14 +236,16 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
     private static SongCategoryResourceDataSet Create(SongCategoryResourceCollection collection)
     {
         var donor = collection.GetDataSet(DonorKey);
-        if (donor == null && collection._categoryResourceDataSet?.Length > 0) donor = collection._categoryResourceDataSet[0];
+        if ((donor is null || donor.WasCollected) && collection._categoryResourceDataSet is not null && !collection._categoryResourceDataSet.WasCollected && collection._categoryResourceDataSet.Length > 0)
+            donor = collection._categoryResourceDataSet[0];
 
         var ds = UnityEngine.ScriptableObject.CreateInstance(Il2CppType.Of<SongCategoryResourceDataSet>()).Cast<SongCategoryResourceDataSet>();
-        if (ds is null) return null;
+        if (ds is null || ds.WasCollected) return null;
         ds.hideFlags = UnityEngine.HideFlags.DontUnloadUnusedAsset;
         ds._categoryKey = CustomSongs.CategoryTag;
         ds._displayedName = DisplayedName;
-        if (donor != null)
+        bool hasDonor = donor is not null && !donor.WasCollected;
+        if (hasDonor)
         {
             s_lastCreateHadDonor = true;
             ds._carouselBackground = donor._carouselBackground;
@@ -255,7 +257,7 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
         ds._booth = TextResource();
         ds._eyeCatchV1 = TextResource();
         ds._detailBanner = TextResource();
-        Core.Log.Msg($"[CustomSongs] custom 카테고리 리소스 세트 생성 (배경/색 차용: {donor?._categoryKey ?? "없음"})");
+        Core.Log.Msg($"[CustomSongs] custom 카테고리 리소스 세트 생성 (배경/색 차용: {(hasDonor ? donor._categoryKey : "없음")})");
         return ds;
     }
 
@@ -463,7 +465,7 @@ internal static class CategoryCacheFactory_CreateAll_Patch
     private static void AddCategory(Il2CppSystem.Collections.Generic.List<AbstractPreFilteredCache> list)
     {
         foreach (var c in list)
-            if (c != null && c.Key == CustomSongs.CategoryTag) return;
+            if (c is not null && !c.WasCollected && c.Key == CustomSongs.CategoryTag) return;
         var cache = new TagCategoryCache(CustomSongs.CategoryTag, CustomSongs.CategoryTag);
         list.Add(cache);
         // 57차: CreateAll은 선곡 화면에 들어갈 때마다 새 목록을 만든다 → 추가 로그·카테고리 목록(캐시마다 GetType·게터 호출)은
@@ -473,7 +475,7 @@ internal static class CategoryCacheFactory_CreateAll_Patch
         Core.Log.Msg($"[CustomSongs] 카테고리 '{CustomSongs.CategoryTag}' 추가 (총 {list.Count}개)");
         var keys = new List<string>();
         foreach (var c in list)
-            if (c != null) keys.Add($"{c.Key}({c.GetType().Name}:{ReadSongCategoryKey(c)})");
+            if (c is not null && !c.WasCollected) keys.Add($"{c.Key}({c.GetType().Name}:{ReadSongCategoryKey(c)})");
         Core.Log.Msg($"[CustomSongs] 카테고리 목록: {string.Join(", ", keys)}");
     }
 
