@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.6.3] - 2026-12-16
+
+### 안정성 (103차 감사)
+- `CustomMedia.GetClip`·`GetCover`·`CreateAudioClip`·`SetClipData`에 빈 경로/바이트 및 `WasCollected` 가드를 추가하고, `Sprite.Create` 실패 시 생성된 `Texture2D`를 즉시 해제해 누수를 방지했습니다.
+- `CustomMedia.Patches`의 `afterDispose` 래핑 경로에 `WasCollected` 가드를 추가하고 `BGAPlayer.SetClip`에 빈 경로 방어를 보강했습니다.
+
 ## [1.6.2] - 2026-12-16
 
 ### 성능 · 안정성 (102차 감사)

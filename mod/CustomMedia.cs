@@ -101,7 +101,7 @@ internal static class CustomMedia
 
     public static HEAudioClip GetClip(string path)
     {
-        if (HookGuard.IsDisabled(CreateAudioClipHook)) return null;
+        if (string.IsNullOrEmpty(path) || HookGuard.IsDisabled(CreateAudioClipHook)) return null;
         var stamp = GetFileStamp(path);
         if (stamp.Length < 0) return null;
         lock (s_clipLock)
@@ -181,8 +181,9 @@ internal static class CustomMedia
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(CreateAudioClipHook)]
     private static HEAudioClip CreateAudioClip(byte[] bytes)
     {
+        if (bytes == null || bytes.Length == 0) return null;
         var clip = ScriptableObject.CreateInstance(Il2CppType.Of<HEAudioClip>()).Cast<HEAudioClip>();
-        if (clip is null) return null;
+        if (clip is null || clip.WasCollected) return null;
         clip.hideFlags = HideFlags.DontUnloadUnusedAsset;
         // RIFF+WAVE 헤더면 wav, 아니면 ogg
         var format = bytes.Length >= 12 && bytes.AsSpan(0, 4).SequenceEqual("RIFF"u8) && bytes.AsSpan(8, 4).SequenceEqual("WAVE"u8)
@@ -199,6 +200,7 @@ internal static class CustomMedia
 
     private static bool SetClipData(HEAudioClip clip, byte[] bytes, AudioFormat format)
     {
+        if (clip is null || clip.WasCollected) return false;
         var il2cppBytes = new Il2CppStructArray<byte>(bytes);
         if (!HookGuard.IsDisabled(SetClipDataDirectHook))
         {
@@ -348,6 +350,7 @@ internal static class CustomMedia
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("CoverManager.GetCoverSprite")]
     public static Sprite GetCover(string path)
     {
+        if (string.IsNullOrEmpty(path)) return null;
         long now = Environment.TickCount64;
         lock (s_coverLock)
         {
@@ -416,6 +419,11 @@ internal static class CustomMedia
         try
         {
             sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            if (sprite is null || sprite.WasCollected)
+            {
+                UnityEngine.Object.Destroy(tex);
+                return null;
+            }
             sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
         }
         catch
