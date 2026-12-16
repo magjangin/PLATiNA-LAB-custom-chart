@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.6.12] - 2026-12-16
+
+### 안정성 · 정리 (112차 감사)
+- `PlayOverlay.JudgmentBar`의 `LoadRanges`에서 `JudgmentTimingMap`과 튜플에 `is null || WasCollected` 가드를 적용했습니다.
+- `PlayOverlay.KeyViewer`의 `ShapeSprite`에서 `Sprite.Create` 실패 시 생성된 `Texture2D`를 즉시 해제해 누수를 방지하고, 분할 후 남은 미사용 `using` 지시문을 정리했습니다.
+
 ## [1.6.11] - 2026-12-16
 
 ### 성능 · 안정성 (111차 감사)
