@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.6.6] - 2026-12-16
+
+### 성능 · 안정성 (106차 감사)
+- `Offline.WarnThrottled`의 `ConcurrentDictionary.Count` 버킷 락을 `Volatile.Read`/`Interlocked` 카운터와 단일 `TryAdd`로 전환했습니다.
+- `SongOwnership.Prefix`·`Record`에 빈 곡 ID 조기 가드를 보강하고, `SongOwnershipStore.MergeMissing`이 빈 사전에 대해 락을 잡지 않도록 단락했습니다.
+
 ## [1.6.5] - 2026-12-16
 
 ### 안정성 (105차 감사)

@@ -80,7 +80,7 @@ internal sealed class SongOwnershipStore
     /// </summary>
     public int MergeMissing(Dictionary<string, int> older)
     {
-        if (older == null) return 0;
+        if (older == null || older.Count == 0) return 0;
         const int validMask = (1 << (KindCount * 2)) - 1;
         int merged = 0;
         lock (_lock)
