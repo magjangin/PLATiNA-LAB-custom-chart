@@ -255,6 +255,7 @@ internal static class PlayAssist
         [MethodImpl(MethodImplOptions.NoInlining), Guarded("PatternPlayer.ProcessJudgeResult")] // 리플렉션 폴백이 JudgmentType을 박싱한다
         private static void ForcePerfect(JudgeResult judgeResult)
         {
+            if (judgeResult is null || judgeResult.WasCollected) return;
             if (!HookGuard.IsDisabled(SetPerfectHook))
             {
                 try
