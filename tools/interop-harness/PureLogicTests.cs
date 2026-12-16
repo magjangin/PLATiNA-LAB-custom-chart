@@ -486,6 +486,19 @@ internal static partial class PureLogicTests
         var kr64 = new byte[] { 0xB0, 0xA1, 0xB3, 0xAA };
         if (EncodingHelper.DetectCodePage(kr64) != 949)
             Fail($"CP949 감지 회귀: cp={EncodingHelper.DetectCodePage(kr64)}");
+        // 116~118차: 빈 입력/null 가드 회귀 (EncodingHelper·JsonMapFile·SongOwnershipStore·InteropNames)
+        if (!EncodingHelper.TryReadAllLines("", out var emptyPathLines, out var emptyPathErr) || emptyPathLines.Length != 0 || emptyPathErr != null)
+            Fail("EncodingHelper.TryReadAllLines(\"\") 빈 경로 가드 실패");
+        if (EncodingHelper.DetectCodePage(null) != 949 || EncodingHelper.DetectCodePage(Array.Empty<byte>()) != 949)
+            Fail("EncodingHelper.DetectCodePage(null/empty) 기본값 949 실패");
+        if (!JsonMapFile.TryRead("", out var emptyMap, out _) || emptyMap.Count != 0)
+            Fail("JsonMapFile.TryRead(\"\") 빈 경로 가드 실패");
+        if (JsonMapFile.Write("dummy.json", null, _ => { }))
+            Fail("JsonMapFile.Write(null map) false 반환 실패");
+        if (st62.MergeMissing(new Dictionary<string, int>()) != 0)
+            Fail("SongOwnershipStore.MergeMissing(empty) 0 반환 실패");
+        if (InteropNames.SafeGetTypes(null).Length != 0)
+            Fail("InteropNames.SafeGetTypes(null) 빈 배열 반환 실패");
         return failed;
     }
 }
