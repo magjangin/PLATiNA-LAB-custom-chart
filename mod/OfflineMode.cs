@@ -83,6 +83,7 @@ internal static class Offline
     public static void NoteBootCompleted() => s_bootCompleted = true;
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long[]> s_warnState = new();
+    private static int s_warnStateCount;
 
     /// <summary>
     /// 오류 팝업 차단 경고를 키마다 10초에 한 번만 남기고, 그 사이 생략한 횟수를 함께 적는다 (20차).
@@ -92,11 +93,24 @@ internal static class Offline
     {
         if (string.IsNullOrEmpty(key)) return;
         const long WindowMs = 10_000;
-        // 람다 GetOrAdd는 Il2Cppmscorlib 참조 환경에서 CS0656(NullableAttribute)을 낸다 → TryGetValue + GetOrAdd(값)
+        // 람다 GetOrAdd는 Il2Cppmscorlib 참조 환경에서 CS0656(NullableAttribute)을 낸다 → TryGetValue + TryAdd
         if (!s_warnState.TryGetValue(key, out var st))
         {
-            if (s_warnState.Count >= 256) s_warnState.Clear();
-            st = s_warnState.GetOrAdd(key, new long[] { long.MinValue, 0 });
+            if (Volatile.Read(ref s_warnStateCount) >= 256)
+            {
+                s_warnState.Clear();
+                Volatile.Write(ref s_warnStateCount, 0);
+            }
+            var created = new long[] { long.MinValue, 0 };
+            if (s_warnState.TryAdd(key, created))
+            {
+                Interlocked.Increment(ref s_warnStateCount);
+                st = created;
+            }
+            else if (!s_warnState.TryGetValue(key, out st))
+            {
+                st = created;
+            }
         }
         long now = Environment.TickCount64;
         lock (st)
@@ -208,7 +222,7 @@ internal static class SongOwnership
             return true;
         }
         result = s_store.Resolve(id, kind, out bool known);
-        if (!known && id != null && Interlocked.CompareExchange(ref s_missingLogged, 1, 0) == 0)
+        if (!known && !string.IsNullOrEmpty(id) && Interlocked.CompareExchange(ref s_missingLogged, 1, 0) == 0)
             Core.Log.Warning($"[Ownership] 소유 기록이 없는 공식 곡('{id}' 등)은 잠긴 상태로 표시합니다. " +
                              "OfflineMode=0으로 스팀 온라인 실행 후 선곡 화면을 한 번 열면 보유한 곡이 기록됩니다.");
         return false;
@@ -217,7 +231,7 @@ internal static class SongOwnership
     /// <summary>판정 훅 Postfix (온라인). 원본이 돌려준 값을 기록한다.</summary>
     public static void Record(string songId, int kind, bool value)
     {
-        if (songId == null || Offline.Enabled) return;
+        if (string.IsNullOrEmpty(songId) || Offline.Enabled) return;
         if (s_store.Record(songId, kind, value))
         {
             Interlocked.Exchange(ref s_dirtySince, Environment.TickCount64);
