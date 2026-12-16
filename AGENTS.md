@@ -1,7 +1,7 @@
 # PLATiNA LAB-unity-il2cpp (AGENTS.md)
 
 PLATiNA LAB(Steam App ID `3430470`)에 커스텀 곡·차트(BMS/PPP JSON), 미디어 교체, 판정바/키뷰어 오버레이 및 선택적 오프라인 실행 모드를 주입하는 MelonLoader 모드입니다.
-Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.3(`net6`) 기반이며, 검증 기준은 Steam Build ID `26909943`(`GameAssembly.dll` `107,589,120`바이트, 오프라인 하네스 101개 검증 및 인게임 확인 이력 보유)입니다.
+Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.3(`net6`) 기반이며, 검증 기준은 Steam Build ID `26909943`(`GameAssembly.dll` `107,589,120`바이트, 오프라인 하네스 102개 `[Guarded]` 검증 및 인게임 확인 이력 보유)입니다.
 
 ## 핵심 불변 규칙 (Always-On Invariants)
 
@@ -10,7 +10,7 @@ Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.3(`net6`) 기반이�
 3. **공식 곡 소유권 원칙:** 미보유 유료 DLC를 무조건 해금하는 기능은 공개 릴리즈에 넣지 않으며, 온라인(`OfflineMode=0`) 기록(`song_ownership.json`)을 오프라인(`OfflineMode=1`)에서 재현합니다.
 4. **리플렉션 폴백 & 키 일관성:** `UpdateResilience` 멤버명은 호출부 문자열 상수·정적 인터롭 타입으로 넘기고, `HookGuard.Fail`/`IsDisabled` 및 `ModHealth.Mark`/`ReportPlay` 짝을 유지하며, 게임 업데이트 시 `TestedBuildId` 등을 함께 갱신합니다.
 5. **하네스 통과 필수:** 코드 수정 후 `tools/interop-harness`가 종료 코드 `0`으로 통과해야 하며, 빌드/실행 중 `Mods/` 잠금 외 오류를 방치하지 않습니다.
-6. **GitHub 릴리스 규칙:** 릴리스 에셋은 zip으로 묶지 않고 빌드된 `.dll` 파일 자체(`PLATiNALAB.Mod.dll`)를 직접 업로드하며, 게임 파일·디컴파일 코드는 포함하지 않습니다.
+6. **GitHub 릴리스 & 버전 규칙:** 릴리스 에셋은 zip으로 묶지 않고 빌드된 `.dll` 파일 자체(`PLATiNALAB.Mod.dll`)를 직접 업로드하며, 게임 파일·디컴파일 코드는 포함하지 않습니다. 패치 버전이 50 이상에 도달하면 마이너 버전을 올리고 패치를 0으로 초기화합니다(`X.(Y+1).0`, `tools/release.ps1` 자동 검증).
 
 ## 빌드 · 테스트 · 실행
 

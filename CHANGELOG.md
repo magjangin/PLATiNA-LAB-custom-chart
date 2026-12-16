@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.6.19] - 2026-12-16
+
+### 문서 · 정리 (119차 감사)
+- `AGENTS.md`, `docs/handover/build-and-release.md`, `docs/handover/environment-and-paths.md`에 패치 50 이상 마이너 버전 롤오버 규칙 및 100~119차 감사 이력을 반영했습니다.
+- `docs/hooks.md`(분할 파일 경로 최신화), `docs/chart_format.md`(3자리 확장 BPM 채널 `08` 판별 규칙), `docs/update_resilience_audit.md`(100~119차 요약표)를 최신 코드와 동기화했습니다.
+
 ## [1.6.18] - 2026-12-16
 
 ### 테스트 · 검증 (118차 감사)
