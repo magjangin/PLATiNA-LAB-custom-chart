@@ -1,7 +1,7 @@
 using MelonLoader;
 using PLATiNALAB.Mod;
 
-[assembly: MelonInfo(typeof(Core), "PLATiNA LAB Custom Mod", "1.6.16", "Hwa-young-wang")]
+[assembly: MelonInfo(typeof(Core), "PLATiNA LAB Custom Mod", "1.6.17", "Hwa-young-wang")]
 [assembly: MelonGame("HIGHEND GAMES", "PLATiNA  LAB")]
 
 namespace PLATiNALAB.Mod;
@@ -70,6 +70,7 @@ public class Core : MelonMod
 
     public override void OnApplicationQuit()
     {
+        PlayOverlay.InPlay = false;
         try { SongOwnership.Flush(); }
         catch (Exception e) { Log.Warning($"[Ownership] 종료 시 저장 실패: {e.Message}"); }
     }
