@@ -1,10 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using HarmonyLib;
-using Il2CppInterop.Runtime;
 using Il2CppPlatinaLab.Main;
 using Il2CppPlatinaLab.Main.InGame;
-using Il2CppPlatinaLab.Main.InGame.Pattern.Note;
 using Il2CppTMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -251,6 +249,11 @@ internal static partial class PlayOverlay
             tex.SetPixels(pixels);
             tex.Apply();
             var sprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            if (sprite is null || sprite.WasCollected)
+            {
+                UnityEngine.Object.Destroy(tex);
+                return null;
+            }
             sprite.hideFlags = HideFlags.HideAndDontSave;
             s_shapeSprites[(shape, w, h)] = sprite;
             return sprite;
