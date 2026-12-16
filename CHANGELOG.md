@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.6.11] - 2026-12-16
+
+### 성능 · 안정성 (111차 감사)
+- `PlayOverlay.WarnOnce`의 `ContainsKey` + `ConcurrentDictionary.Count` 버킷 락을 `Volatile.Read`/`Interlocked` 락프리 카운터와 단일 `TryAdd`로 개선했습니다.
+- `PlayOverlay`의 `Group`·`NewImage`·`NewText`에서 `Vector2.zero`/`one` IL2CPP 호출을 `Vec2`로 대체하고, `DestroyRoot` 및 TMP 폰트 탐색 경로에 `is null || WasCollected` 가드를 보강했습니다.
+
 ## [1.6.10] - 2026-12-16
 
 ### 성능 · 안정성 (110차 감사)

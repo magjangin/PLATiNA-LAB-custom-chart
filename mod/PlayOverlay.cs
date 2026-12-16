@@ -77,6 +77,7 @@ internal static partial class PlayOverlay
     private static long s_fontSearchIntervalMs = FirstFontSearchIntervalMs;
     private static readonly Dictionary<(int, int, int), Sprite> s_shapeSprites = new();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> s_warned = new();
+    private static int s_warnedCount;
 
     // ---------------- 그리기 캐시 ----------------
     // 매 프레임 바뀌지 않는 부분(판정바 틀·범위·중앙선, 키 칸 위치·글자)은 화면 크기나 설정이 바뀔 때만 다시 설정한다.
@@ -175,7 +176,12 @@ internal static partial class PlayOverlay
     /// <summary>같은 경고는 한 번만 남긴다 (메인·입력 스레드 공용, 로그 스팸 및 집합 무한 증가 방지).</summary>
     private static void WarnOnce(string message)
     {
-        if (!s_warned.ContainsKey(message) && s_warned.Count < 256 && s_warned.TryAdd(message, 0)) Core.Log.Warning(message);
+        if (string.IsNullOrEmpty(message)) return;
+        if (Volatile.Read(ref s_warnedCount) < 256 && s_warned.TryAdd(message, 0))
+        {
+            Interlocked.Increment(ref s_warnedCount);
+            Core.Log.Warning(message);
+        }
     }
 
     /// <summary>Core.OnUpdate (메인 스레드).</summary>
@@ -268,7 +274,7 @@ internal static partial class PlayOverlay
         s_labelShown = false;
         s_barLayoutValid = false;
         s_keyLayoutValid = false;
-        if (root is not null)
+        if (root is not null && !root.WasCollected)
         {
             try { UnityEngine.Object.Destroy(root); } catch { }
         }
@@ -332,7 +338,7 @@ internal static partial class PlayOverlay
         go.AddComponent<RectTransform>();
         go.transform.SetParent(s_root.transform, false);
         var rt = go.GetComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+        rt.anchorMin = Vec2(0f, 0f); rt.anchorMax = Vec2(1f, 1f); rt.offsetMin = Vec2(0f, 0f); rt.offsetMax = Vec2(0f, 0f);
         return go.transform;
     }
 
@@ -343,7 +349,7 @@ internal static partial class PlayOverlay
         img.raycastTarget = false;
         go.transform.SetParent(parent, false);
         var rt = go.GetComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.zero; rt.pivot = Vector2.zero;
+        rt.anchorMin = Vec2(0f, 0f); rt.anchorMax = Vec2(0f, 0f); rt.pivot = Vec2(0f, 0f);
         return img;
     }
 
@@ -360,7 +366,7 @@ internal static partial class PlayOverlay
         else s_fontApplied = false;
         go.transform.SetParent(parent, false);
         var rt = go.GetComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.zero; rt.pivot = Vector2.zero;
+        rt.anchorMin = Vec2(0f, 0f); rt.anchorMax = Vec2(0f, 0f); rt.pivot = Vec2(0f, 0f);
         return t;
     }
 
@@ -407,18 +413,20 @@ internal static partial class PlayOverlay
     private static TMP_FontAsset TryFindLocalizedFont()
     {
         var loc = UnityEngine.Object.FindObjectOfType<Il2CppPlatinaLab.Main.Common.Font.LocalizeTMPFont>();
-        if (loc == null || loc._text == null) return null;
-        var font = loc._text.font;
-        return font != null ? font : null;
+        if (loc is null || loc.WasCollected) return null;
+        var text = loc._text;
+        if (text is null || text.WasCollected) return null;
+        var font = text.font;
+        return font is not null && !font.WasCollected ? font : null;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("PlayOverlay.AnyTMPFont")]
     private static TMP_FontAsset TryFindAnyTmpFont()
     {
         var any = UnityEngine.Object.FindObjectOfType<TextMeshProUGUI>();
-        if (any == null) return null;
+        if (any is null || any.WasCollected) return null;
         var font = any.font;
-        return font != null ? font : null;
+        return font is not null && !font.WasCollected ? font : null;
     }
 
     /// <summary>왼쪽 위 기준 픽셀 사각형(sxtg2 좌표계)을 캔버스(왼쪽 아래 기준)에 놓는다.</summary>
