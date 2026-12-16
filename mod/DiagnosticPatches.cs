@@ -79,7 +79,7 @@ internal static class DiagnosticPatches
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("AbstractPreFilteredCache.UpdatePostProcessData")]
     private static void LogCustomCategory(AbstractPreFilteredCache cache)
     {
-        if (cache.WasCollected || cache.Key != CustomSongs.CategoryTag) return;
+        if (cache is null || cache.WasCollected || cache.Key != CustomSongs.CategoryTag) return;
         var raw = cache.RawData;
         var post = cache.PostProcessData;
         Core.Log.Msg($"[CustomSongs] custom 카테고리 raw={(raw is null || raw.WasCollected ? null : raw.Count)} post={(post is null || post.WasCollected ? null : post.Count)}");
