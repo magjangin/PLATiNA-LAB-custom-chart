@@ -1565,6 +1565,30 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `CurtainBypassManager.DismissInternal`의 `FindObjectsOfType` 배열에 `WasCollected` 가드를 추가하고, `JsonMapFile.Write`에 `map == null` 가드를 추가했으며 `AGENTS.md`와 감사 요약표를 최신화.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+### 100~119차 요약 (2026-12-16, 마이너 버전 롤오버 v1.6.0~v1.6.19)
+| 회차 | 버전 | 핵심 |
+|---|---|---|
+| 100 | 1.6.0 | `BmsConverter` 3자리 `#BPMxxx` 채널 `08` 선행 `"000"` 폭 판별 버그 수정, LINQ 제거 및 회귀 테스트 추가 |
+| 101 | 1.6.1 | `CustomSongs` 락프리 카운터·`SongIdMapPath` 캐싱 및 `CustomSongs.Injection` `WasCollected` 가드 보강 |
+| 102 | 1.6.2 | `CustomChart.Key` 지연 캐싱·`CustomSong` LINQ 제거 및 `CustomCharts` 빈 스트림/`WasCollected` 가드 |
+| 103 | 1.6.3 | `CustomMedia` 빈 경로/`WasCollected`/`Sprite.Create` 텍스처 누수 방어 및 `afterDispose` `WasCollected` 가드 |
+| 104 | 1.6.4 | `CustomSongPatches` 기증 세트·배열·카테고리 순회 `WasCollected` 가드 보강 및 Unity `==`/`!=` 호출 제거 |
+| 105 | 1.6.5 | `OfflineSession` `SendGameEnd`·`SectionRecords`·`Snapshot`·`Response` `WasCollected` 가드 보강 |
+| 106 | 1.6.6 | `Offline.WarnThrottled` 락프리 카운터 전환 및 `SongOwnership` 빈 키·빈 사전 단락 |
+| 107 | 1.6.7 | `SteamBypassPatches` `RuntimeDatabase` 반응형 프로퍼티 단일 조회·`WasCollected` 가드 및 미사용 `using` 정리 |
+| 108 | 1.6.8 | `SteamBypassPatches.Endpoints` `LoginOutcome`/`UserProfile` `WasCollected` 가드 및 미사용 `using` 정리 |
+| 109 | 1.6.9 | `SteamBypassPatches.GameFlow` `RewardManager` `WasCollected` 가드, `TutorialLauncher` `Offline.LogOnce` 통일 및 `using` 정리 |
+| 110 | 1.6.10 | `AddressableKeyRedirect` 리다이렉트 로그 락프리 카운터 전환 및 `SectionController` `WasCollected` 가드 |
+| 111 | 1.6.11 | `PlayOverlay` 락프리 `WarnOnce`·`Vec2` 전환 및 `DestroyRoot`·TMP 폰트 탐색 `WasCollected` 가드 |
+| 112 | 1.6.12 | `PlayOverlay.JudgmentBar`·`KeyViewer` `WasCollected`/텍스처 누수 방어 및 미사용 `using` 정리 |
+| 113 | 1.6.13 | `ModConfig.FilePath` 캐싱·락프리 `WarnOnce` 전환 및 `PlayAssist.ForcePerfect` `WasCollected` 가드 |
+| 114 | 1.6.14 | `UpdateResilience` 락프리 캐시·`WrapAction` `WasCollected`, `HookGuard` 무할당 `Disabled`·null 방어, `NativeField` 빈 사유 폴백 |
+| 115 | 1.6.15 | `ModHealth` 정규식 사전 컴파일·`ReportPlay` 지연 할당, `SafePatcher`·`DiagnosticPatches` 방어 보강 |
+| 116 | 1.6.16 | `MediaDuration` 락프리 캐시, `InteropNames` `Span` 무할당·null 가드, `EncodingHelper`·`JsonMapFile` 빈 입력 가드 |
+| 117 | 1.6.17 | `tools/release.ps1` 패치 버전 50 이상 마이너 롤오버 가드 추가 및 `Core.OnApplicationQuit` `InPlay` 해제 |
+| 118 | 1.6.18 | 오프라인 하네스(`PureLogicTests`·`Program.ModChecks`) 빈 입력·null 예외 회귀 테스트 보강 |
+| 119 | 1.6.19 | 전체 문서(`AGENTS.md`·`docs/handover/`·`docs/hooks.md`·`docs/chart_format.md`·`docs/update_resilience_audit.md`) 최신화 및 최종 정리 |
+
 ### 85~99차 요약
 | 회차 | 버전 | 핵심 |
 |---|---|---|
