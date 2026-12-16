@@ -66,8 +66,10 @@ internal sealed class CustomSong
 
     public string FirstExisting(params string[] names)
     {
+        if (string.IsNullOrEmpty(Folder) || names == null) return null;
         foreach (var n in names)
         {
+            if (string.IsNullOrEmpty(n)) continue;
             var p = Path.Combine(Folder, n);
             if (File.Exists(p)) return p;
         }
@@ -184,7 +186,7 @@ internal sealed class CustomSong
 
         // PatternIndex = 990000 + 곡번호*10 + i 이므로 곡당 10개까지. 예전에는 11번째부터 경고 없이 사라졌다 (47차)
         if (difficulties.Count > 10)
-            Core.Log.Warning($"[CustomSongs] {song.Id} info.txt 난이도 {difficulties.Count}개 중 앞 10개만 사용합니다 (곡당 최대 10개): 제외 {string.Join(", ", difficulties.Skip(10))}");
+            Core.Log.Warning($"[CustomSongs] {song.Id} info.txt 난이도 {difficulties.Count}개 중 앞 10개만 사용합니다 (곡당 최대 10개): 제외 {string.Join(", ", difficulties.GetRange(10, difficulties.Count - 10))}");
         for (int i = 0; i < difficulties.Count && i < 10; i++)
         {
             var d = difficulties[i];
@@ -277,5 +279,6 @@ internal sealed class CustomChart
     public void InvalidateMedia() => _bms?.Invalidate();
     /// <summary>BMS가 없을 때: chart_{난이도}.json 우선, 없으면 chart.json. 둘 다 없으면 chart_{난이도}.json으로 템플릿을 만든다.</summary>
     public string ChartPath => Song.FirstExisting($"chart_{Difficulty}.json", "chart.json") ?? Path.Combine(Song.Folder, $"chart_{Difficulty}.json");
-    public string Key => $"{Song.Id}_{Difficulty}";
+    private string _key;
+    public string Key => _key ??= $"{Song.Id}_{Difficulty}";
 }
