@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+## [1.6.14] - 2026-12-16
+
+### 성능 · 안정성 (114차 감사)
+- `UpdateResilience`의 프로퍼티·백킹 캐시 상한 검사에서 `ConcurrentDictionary.Count` 버킷 락을 `Volatile.Read`/`Interlocked` 카운터로 전환하고, `WrapAction`에 `original.WasCollected` 가드를 추가했습니다.
+- `HookGuard.Disabled`에 비활성 훅이 없을 때 `Array.Empty<string>()` 무할당 빠른 경로를 추가하고, `IsBindingFailure`/`FailCore`에 null 예외 방어를 보강했습니다.
+- `NativeField.Disable`에 빈 사유 문자열 폴백을 추가했습니다.
+
 ## [1.6.13] - 2026-12-16
 
 ### 성능 · 안정성 (113차 감사)
