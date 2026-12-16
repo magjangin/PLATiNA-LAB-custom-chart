@@ -198,6 +198,7 @@ internal static class CustomCharts
     /// <summary>스트림 전체를 관리 배열로 읽는다. 실패하면 null (호출부가 원본 되감기로 처리).</summary>
     private static byte[] ReadAll(Il2CppSystem.IO.Stream stream)
     {
+        if (stream is null || stream.WasCollected) return null;
         Il2CppSystem.IO.MemoryStream ms = null;
         try
         {
@@ -232,7 +233,8 @@ internal static class CustomCharts
     {
         try
         {
-            return new Il2CppSystem.IO.MemoryStream(new Il2CppStructArray<byte>(bytes ?? Array.Empty<byte>()));
+            if (bytes == null || bytes.Length == 0) return new Il2CppSystem.IO.MemoryStream();
+            return new Il2CppSystem.IO.MemoryStream(new Il2CppStructArray<byte>(bytes));
         }
         catch (Exception e)
         {
