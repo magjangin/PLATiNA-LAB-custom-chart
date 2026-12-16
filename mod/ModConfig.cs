@@ -42,15 +42,21 @@ internal static class ModConfig
     public static Color KeyViewerNormalColor = DefaultNormalColor;
     public static Color KeyViewerPitchPressedColor = DefaultPitchPressedColor;
 
-    public static string FilePath => Path.Combine(MelonEnvironment.GameRootDirectory, "SaveCustomKey", "config.txt");
+    public static readonly string FilePath = Path.Combine(MelonEnvironment.GameRootDirectory, "SaveCustomKey", "config.txt");
 
     private static (long Ticks, long Length) s_lastStamp = (long.MinValue, -1);
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> s_warned = new(StringComparer.OrdinalIgnoreCase);
+    private static int s_warnedCount;
 
     private static void WarnOnce(string key, string msg)
     {
-        if (!s_warned.ContainsKey(key) && s_warned.Count < 256 && s_warned.TryAdd(key, 0)) Core.Log.Warning($"[Config] {msg}");
+        if (string.IsNullOrEmpty(key)) return;
+        if (Volatile.Read(ref s_warnedCount) < 256 && s_warned.TryAdd(key, 0))
+        {
+            Interlocked.Increment(ref s_warnedCount);
+            Core.Log.Warning($"[Config] {msg}");
+        }
     }
 
     private const string DefaultText = @"# PLATiNA LAB 모드 설정 파일 (SaveCustomKey/config.txt)
