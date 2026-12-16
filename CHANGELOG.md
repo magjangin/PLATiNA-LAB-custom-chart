@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.6.18] - 2026-12-16
+
+### 테스트 · 검증 (118차 감사)
+- 오프라인 하네스(`PureLogicTests`·`Program.ModChecks`)에 `EncodingHelper`·`JsonMapFile`·`SongOwnershipStore`·`InteropNames`의 빈 입력/null 가드 회귀 테스트와 `HookGuard.IsBindingFailure(null)` 검증을 추가했습니다.
+
 ## [1.6.17] - 2026-12-16
 
 ### 배포 도구 · 안정성 (117차 감사)
