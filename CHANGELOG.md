@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.6.4] - 2026-12-16
+
+### 안정성 · 성능 (104차 감사)
+- `SongCategoryResourceCollection.GetDataSet` 및 `Create` 경로의 기증 세트·배열·인스턴스에 `is null || WasCollected` 가드를 적용해 불필요한 Unity `==`/`!=` 인터롭 호출과 수거 객체 역참조를 제거했습니다.
+- `CategoryCacheFactory.CreateAll`의 카테고리 순회에 `is not null && !WasCollected` 가드를 보강했습니다.
+
 ## [1.6.3] - 2026-12-16
 
 ### 안정성 (103차 감사)
