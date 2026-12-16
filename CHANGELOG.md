@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.6.5] - 2026-12-16
+
+### 안정성 (105차 감사)
+- `OfflineSession`의 `SendGameEnd`·`EnsureSectionRecordsDirect`·`SetEmptyResponseArrays`·`FillSnapshot`에 `WasCollected` 가드를 보강했습니다.
+
 ## [1.6.4] - 2026-12-16
 
 ### 안정성 · 성능 (104차 감사)

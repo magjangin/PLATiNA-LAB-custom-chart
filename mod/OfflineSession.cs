@@ -153,7 +153,7 @@ internal static class InGameSurface_SendGameEnd_Patch
             }
         }
 
-        if (localRecord is not null && !HookGuard.IsDisabled(Hook)) // 게임 record의 != 는 IL2CPP 호출 → 참조 비교
+        if (localRecord is not null && !localRecord.WasCollected && !HookGuard.IsDisabled(Hook)) // 게임 record의 != 는 IL2CPP 호출 → 참조 비교
         {
             try
             {
@@ -323,7 +323,9 @@ internal static class InGameSurface_SendGameEnd_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(EnsureSectionRecordsDirectHook)]
     private static void EnsureSectionRecordsDirect(GameEndResult request)
     {
-        if (request.SectionRecords is null)
+        if (request is null || request.WasCollected) return;
+        var existing = request.SectionRecords;
+        if (existing is null || existing.WasCollected)
             request.SectionRecords = new Il2CppReferenceArray<SectionRecord>(0);
     }
 
@@ -371,6 +373,7 @@ internal static class InGameSurface_SendGameEnd_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(ResponseArraysHook)]
     private static void SetEmptyResponseArrays(EndGameResponse response)
     {
+        if (response is null || response.WasCollected) return;
         response.GrantedItems = new Il2CppReferenceArray<Il2CppPlatinaLab.DataModel.ItemBase>(0);
         response.UpdatedAchievements = new Il2CppReferenceArray<UserAchievementState>(0);
     }
@@ -378,6 +381,7 @@ internal static class InGameSurface_SendGameEnd_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(FillSnapshotHook)]
     private static void FillSnapshot(GameEndResultSnapShot snapshot, int finalScore, int accuracy, int mastery)
     {
+        if (snapshot is null || snapshot.WasCollected) return;
         var zeroAccuracy = Il2CppPlatinaLab.Main.Common.Types.Accuracy.CreateFrom(0);
         var zeroMastery = Il2CppPlatinaLab.Main.Common.Types.Mastery.CreateFrom(0);
         snapshot.RecordPatternScore(0, finalScore);
