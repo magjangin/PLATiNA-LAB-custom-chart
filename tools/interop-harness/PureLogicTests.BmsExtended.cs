@@ -266,6 +266,22 @@ internal static partial class PureLogicTests
                 failed++;
             }
         }
+
+        // 100차: 6의 배수 길이(예: "000001")의 3자리 #BPMxxx 채널 08도 앞 슬롯이 "000"일 때 3자리로 정확히 판별
+        var bpm3LeadZeroPath = Path.Combine(tmp, "bpm3_lead_zero.bms");
+        File.WriteAllText(bpm3LeadZeroPath, string.Join('\n',
+            "#BPM 120",
+            "#BPM001 180",
+            "#WAV001 ShortNote.wav",
+            "#00108:000001",
+            "#00111:001000"));
+        var bpm3LeadZeroPpp = BmsConverter.Convert(BmsConverter.Parse(bpm3LeadZeroPath), null, new[] { "11" }, null);
+        var bpm3Map = bpm3LeadZeroPpp["bpms"]!.AsObject();
+        if (bpm3Map.Count != 1 || Math.Abs(BmsConverter.ReadDouble(bpm3Map["2.5"], 0) - 180) > 1e-9)
+        {
+            Console.WriteLine($"   [FAIL Bms3DigitLeadZero] bpms={bpm3Map.ToJsonString()} (기대 2.5→180)");
+            failed++;
+        }
         return failed;
     }
 }

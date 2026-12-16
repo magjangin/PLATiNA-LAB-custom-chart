@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-16
+
+### 버그 수정 · 성능 (100차 감사, 마이너 버전 롤오버)
+- `BmsConverter.Parse`의 3자리 `#BPMxxx` 채널 `08` 폭 판별(`ResolveBpmChannelWidth`)을 보강해, 6의 배수 길이이면서 첫 슬롯이 `"000"`인 변속 데이터(예: `#00108:000001`)가 2자리로 오판되는 버그를 수정했습니다.
+- `BmsConverter.Parse`·`Convert`에서 LINQ(`.Max`/`.Any`/`.Concat`) 할당을 직접 루프로 대체했습니다.
+- 오프라인 하네스(`PureLogicTests.BmsExtended`)에 선행 `"000"` 포함 3자리 BPM 채널 회귀 테스트를 추가했습니다.
+
 ## [1.5.70] - 2026-12-10
 
 ### 안정성 · 문서 (99차 감사)
