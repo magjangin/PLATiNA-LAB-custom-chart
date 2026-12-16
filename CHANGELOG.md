@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.6.10] - 2026-12-16
+
+### 성능 · 안정성 (110차 감사)
+- `AddressableKeyRedirect.Prefix`의 리다이렉트 로그 중복 방지 경로에서 `lock`을 제거하고 `ConcurrentDictionary` + `Volatile.Read`/`Interlocked` 락프리 카운터로 전환했습니다.
+- `CurtainBypassPatches`의 `SectionController.Initialize` 패치에 `patternInfo.WasCollected` 가드를 추가했습니다.
+
 ## [1.6.9] - 2026-12-16
 
 ### 안정성 · 정리 (109차 감사)

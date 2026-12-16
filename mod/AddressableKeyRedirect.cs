@@ -22,8 +22,8 @@ namespace PLATiNALAB.Mod;
 /// </summary>
 internal static class AddressableKeyRedirect
 {
-    private static readonly object s_logLock = new();
-    private static readonly HashSet<string> s_loggedRedirects = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> s_loggedRedirects = new();
+    private static int s_loggedRedirectsCount;
 
     public static void Apply(HarmonyLib.Harmony harmony)
     {
@@ -181,9 +181,11 @@ internal static class AddressableKeyRedirect
             if (newPtr == IntPtr.Zero) return;
             __0 = new Il2CppSystem.Object(newPtr);
             ModHealth.Mark("Locate");
-            bool first;
-            lock (s_logLock) first = s_loggedRedirects.Count < 1024 && s_loggedRedirects.Add(s);
-            if (first) Core.Log.Msg($"[KeyRedirect] '{s}' -> '{redirected}'");
+            if (Volatile.Read(ref s_loggedRedirectsCount) < 1024 && s_loggedRedirects.TryAdd(s, 0))
+            {
+                Interlocked.Increment(ref s_loggedRedirectsCount);
+                Core.Log.Msg($"[KeyRedirect] '{s}' -> '{redirected}'");
+            }
         }
         catch (Exception e) { HookGuard.Fail(Hook, e); }
     }
