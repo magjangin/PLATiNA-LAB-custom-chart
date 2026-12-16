@@ -188,6 +188,7 @@ internal static partial class CustomSongs
 
     // 판정 게터는 곡마다 여러 번(로딩 스레드 포함) 불린다 → lock 없이 읽는 ConcurrentDictionary (21차, 예전엔 조회마다 lock 2회)
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<IntPtr, string> s_idByNativeString = new();
+    private static int s_idByNativeStringCount;
 
     private static string ResolveSongIdFromPtr(IntPtr idPtr)
     {
@@ -195,8 +196,13 @@ internal static partial class CustomSongs
         if (s_idByNativeString.TryGetValue(idPtr, out var cached) && NativeStrings.EqualsManaged(idPtr, cached)) return cached;
         var id = Il2CppInterop.Runtime.IL2CPP.Il2CppStringToManaged(idPtr);
         if (id == null) return null;
-        if (s_idByNativeString.Count >= 8192) s_idByNativeString.Clear(); // 카탈로그 재생성이 반복돼도 무한히 자라지 않게
-        s_idByNativeString[idPtr] = id;
+        if (Volatile.Read(ref s_idByNativeStringCount) >= 8192)
+        {
+            s_idByNativeString.Clear(); // 카탈로그 재생성이 반복돼도 무한히 자라지 않게
+            Volatile.Write(ref s_idByNativeStringCount, 0);
+        }
+        if (s_idByNativeString.TryAdd(idPtr, id)) Interlocked.Increment(ref s_idByNativeStringCount);
+        else s_idByNativeString[idPtr] = id;
         return id;
     }
 
@@ -295,7 +301,7 @@ internal static partial class CustomSongs
         return nextNumber++;
     }
 
-    private static string SongIdMapPath => Path.Combine(MelonEnvironment.UserDataDirectory, "PLATiNALAB", "song_ids.json");
+    private static readonly string SongIdMapPath = Path.Combine(MelonEnvironment.UserDataDirectory, "PLATiNALAB", "song_ids.json");
 
     /// <summary>
     /// 곡 번호 영속화 파일을 읽는다. 본 파일이 손상됐으면 직전 저장본(.bak)으로 복구하고, 손상 파일은 .corrupt로 옮겨 남긴다.
