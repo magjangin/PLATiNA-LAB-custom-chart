@@ -121,6 +121,7 @@ static partial class P
             ("DiskFileNotFound", new FileNotFoundException("missing", @"C:\hwa\cover.png"), false),
             ("IOException", new IOException("io"), false),
             ("NullRef", new NullReferenceException("nre"), false),
+            ("NullException", null, false),
         };
         foreach (var (label, ex, expected) in bindingCases)
         {
