@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.6.13] - 2026-12-16
+
+### 성능 · 안정성 (113차 감사)
+- `ModConfig.FilePath`를 `static readonly` 필드로 캐싱하고, `ModConfig.WarnOnce`의 `ContainsKey` + `ConcurrentDictionary.Count` 버킷 락을 `Volatile.Read`/`Interlocked` 락프리 카운터로 전환했습니다.
+- `PlayAssist.ForcePerfect` 진입부에 `is null || WasCollected` 가드를 추가했습니다.
+
 ## [1.6.12] - 2026-12-16
 
 ### 안정성 · 정리 (112차 감사)
