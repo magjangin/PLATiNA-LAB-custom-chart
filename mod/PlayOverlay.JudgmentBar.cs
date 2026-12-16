@@ -1,9 +1,6 @@
-using System.Runtime.InteropServices;
 using System.Text;
-using HarmonyLib;
 using Il2CppInterop.Runtime;
 using Il2CppPlatinaLab.Main;
-using Il2CppPlatinaLab.Main.InGame;
 using Il2CppPlatinaLab.Main.InGame.Pattern.Note;
 using Il2CppTMPro;
 using UnityEngine;
@@ -23,13 +20,13 @@ internal static partial class PlayOverlay
             var map = Constants.JudgmentTimingMap;
             var text = new StringBuilder();
             var loaded = new float[RangeMs.Length];
-            if (map == null) return;
+            if (map is null || map.WasCollected) return;
             for (int i = 0; i < Judgments.Length; i++)
             {
                 var judgment = (JudgmentType)Judgments[i];
                 if (!map.ContainsKey(judgment)) continue;
                 var tuple = map[judgment];
-                if (tuple == null || tuple.Pointer == IntPtr.Zero) continue;
+                if (tuple is null || tuple.WasCollected || tuple.Pointer == IntPtr.Zero) continue;
                 var data = (double*)IL2CPP.il2cpp_object_unbox(tuple.Pointer);
                 if (data == null) continue;
                 double early = data[0], late = data[1];
