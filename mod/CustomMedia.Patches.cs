@@ -110,7 +110,7 @@ internal static class SoundData_FromHEAudioClip_Patch
         ModHealth.Mark("Music");
 
         // afterDispose 실행 중 예외를 경고 로그로 격리하는 try-catch 래퍼 (GC 수명 대책은 아님)
-        if (afterDispose is not null) afterDispose = UpdateResilience.WrapAction(afterDispose);
+        if (afterDispose is not null && !afterDispose.WasCollected) afterDispose = UpdateResilience.WrapAction(afterDispose);
 
         Core.Log.Msg($"[CustomMedia] 음원 '{name}' -> {path} ({(CustomSongs.Current != null ? "인게임" : "미리듣기")})");
     }
@@ -138,7 +138,7 @@ internal static class BGAPlayer_SetClip_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("BGAPlayer.SetClip")]
     private static void Apply(BGAPlayer bga, bool isLooping, string path)
     {
-        if (bga is null || bga.WasCollected) return;
+        if (string.IsNullOrEmpty(path) || bga is null || bga.WasCollected) return;
         var player = GetVideoPlayer(bga);
         if (player is null || player.WasCollected) return;
         player.source = UnityEngine.Video.VideoSource.Url;
