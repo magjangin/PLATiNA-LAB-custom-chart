@@ -302,8 +302,12 @@ internal static partial class BmsConverter
             Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: #RANDOM/#IF가 있어 고정 분기({loggedRoll}번)만 변환합니다 (다른 분기의 노트는 무시)");
         if (headerOnly) return chart;
 
-        int width = chart.Wav.Count > 0 ? Math.Max(2, chart.Wav.Keys.Max(k => k.Length)) : 2;
-        bool has3CharBpmKey = chart.BpmTable.Keys.Any(k => k.Length == 3);
+        int width = 2;
+        foreach (var k in chart.Wav.Keys)
+            if (k.Length > width) width = k.Length;
+        bool has3CharBpmKey = false;
+        foreach (var k in chart.BpmTable.Keys)
+            if (k.Length == 3) { has3CharBpmKey = true; break; }
         if (chart.LnObj != null && chart.LnObj.Length > width)
             chart.LnObj = chart.LnObj[..width];
         int objectIndex = 0;
@@ -318,7 +322,7 @@ internal static partial class BmsConverter
             }
             // 03(16진)·09(STOP)은 항상 2자리. 08(#BPMxx)은 3자리 #BPMxxx가 정의된 변속곡이면 3자리도 유연하게 읽는다.
             int w = channel is "03" or "09" ? 2
-                : channel == "08" ? (has3CharBpmKey && data.Length % 3 == 0 && (data.Length % 2 != 0 || (data.Length >= 3 && chart.BpmTable.ContainsKey(data[..3]))) ? 3 : 2)
+                : channel == "08" ? ResolveBpmChannelWidth(data, has3CharBpmKey, chart.BpmTable)
                 : width;
             int count = data.Length / w;
             for (int i = 0; i < count; i++)
@@ -332,6 +336,25 @@ internal static partial class BmsConverter
         }
         chart.Objects.Sort(CompareObjects);
         return chart;
+    }
+
+    private static int ResolveBpmChannelWidth(string data, bool has3CharBpmKey, Dictionary<string, double> bpmTable)
+    {
+        if (!has3CharBpmKey || data.Length == 0 || data.Length % 3 != 0) return 2;
+        if (data.Length % 2 != 0) return 3;
+        // 6의 배수 길이(예: "000001")는 앞 슬롯이 "000"일 수 있으므로 전체 비영 슬롯의 테이블 매치 수로 3자리/2자리를 판별한다.
+        int match3 = 0, match2 = 0;
+        for (int i = 0; i < data.Length; i += 3)
+        {
+            var slice = data.AsSpan(i, 3);
+            if (!IsAllZero(slice) && bpmTable.ContainsKey(SliceUpper(slice))) match3++;
+        }
+        for (int i = 0; i < data.Length; i += 2)
+        {
+            var slice = data.AsSpan(i, 2);
+            if (!IsAllZero(slice) && bpmTable.ContainsKey(SliceUpper(slice))) match2++;
+        }
+        return match3 > match2 ? 3 : 2;
     }
 
     private static bool IsDirective(string line, string directive) =>

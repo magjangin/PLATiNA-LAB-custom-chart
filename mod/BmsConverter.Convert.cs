@@ -158,7 +158,8 @@ internal static partial class BmsConverter
         }
 
         // 끝이 없는 홀드는 단노트로
-        foreach (var s in openHold.Values.Concat(openLnType.Values)) { notes.Add((s.pos, null, s.lane)); unpaired++; }
+        foreach (var s in openHold.Values) { notes.Add((s.pos, null, s.lane)); unpaired++; }
+        foreach (var s in openLnType.Values) { notes.Add((s.pos, null, s.lane)); unpaired++; }
 
         notes.Sort((a, b) =>
         {
