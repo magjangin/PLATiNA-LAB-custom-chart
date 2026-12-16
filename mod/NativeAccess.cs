@@ -91,7 +91,7 @@ internal sealed class NativeField
     public void Disable(string reason)
     {
         if (Interlocked.Exchange(ref _broken, 1) != 0) return;
-        Core.Log.Warning($"[Native] {_label} 직접 읽기를 끄고 관리 경로로 전환: {reason}");
+        Core.Log.Warning($"[Native] {_label} 직접 읽기를 끄고 관리 경로로 전환: {(string.IsNullOrEmpty(reason) ? "(원인 미상)" : reason)}");
     }
 
     public unsafe bool TryReadPointer(IntPtr obj, out IntPtr value)
