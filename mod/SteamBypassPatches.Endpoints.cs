@@ -1,18 +1,10 @@
 using HarmonyLib;
 using Il2CppCysharp.Threading.Tasks;
-using Il2CppHighendGames.GamePlatform;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppPlatinaLab.Main;
 using Il2CppPlatinaLab.Main.Common.Dialog;
-using Il2CppPlatinaLab.Main.Director;
 using Il2CppPlatinaLab.Main.Endpoint;
 using Il2CppPlatinaLab.Main.Endpoint.Model;
-using Il2CppPlatinaLab.Main.Repository;
-using Il2CppPlatinaLab.Main.Reward;
-using Il2CppPlatinaLab.Main.Select.PersonalAgendaToastBoard;
-using Il2CppPlatinaLab.Main.Story;
-using Il2CppPlatinaLab.Main.Tutorial;
-using Il2CppSteamworks;
 
 namespace PLATiNALAB.Mod;
 
@@ -71,7 +63,7 @@ internal static class LoginSurface_LoginSteam_Patch
                     else if (pt == typeof(bool)) args[i] = true;
                     else args[i] = pt.IsValueType ? Activator.CreateInstance(pt) : null;
                 }
-                if (ctor.Invoke(args) is LoginOutcome created) return created;
+                if (ctor.Invoke(args) is LoginOutcome created && !created.WasCollected) return created;
             }
             catch { }
         }
@@ -134,6 +126,7 @@ internal static class UserSurface_GetUserProfile_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(SetProfileFieldsDirectHook)]
     private static void SetProfileFieldsDirect(UserProfile profile)
     {
+        if (profile is null || profile.WasCollected) return;
         profile.Nickname = Offline.Nickname;
         profile.PlayerCode = "OFFLINE";
     }
