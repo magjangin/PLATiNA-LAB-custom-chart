@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.6.9] - 2026-12-16
+
+### 안정성 · 정리 (109차 감사)
+- `SteamBypassPatches.GameFlow`의 `EnsureRewardMapDirect`에 `_newRewardMap` `WasCollected` 가드를 보강하고, `TutorialLauncher.Enter` 로그를 `Offline.LogOnce` 규칙으로 통일했습니다.
+- 파일 분할 후 남은 미사용 `using` 지시문을 정리했습니다.
+
 ## [1.6.8] - 2026-12-16
 
 ### 안정성 · 정리 (108차 감사)
