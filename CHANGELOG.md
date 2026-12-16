@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+## [1.6.8] - 2026-12-16
+
+### 안정성 · 정리 (108차 감사)
+- `SteamBypassPatches.Endpoints`의 `LoginOutcome` 동적 생성자 폴백과 `SetProfileFieldsDirect`에 `WasCollected` 가드를 보강하고, 분할 후 남은 미사용 `using` 지시문을 정리했습니다.
+
 ## [1.6.7] - 2026-12-16
 
 ### 안정성 · 정리 (107차 감사)
