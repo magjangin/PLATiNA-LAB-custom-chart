@@ -159,7 +159,7 @@ internal static class InteropNames
             {
                 // "Ns.Outer+<>c" → 마지막 중첩 이름만 본다 (바깥 타입의 제네릭 인자 등에 든 '<'와 구분)
                 int plus = original.LastIndexOf('+');
-                var last = plus >= 0 ? original[(plus + 1)..] : original;
+                var last = plus >= 0 ? original.AsSpan(plus + 1) : original.AsSpan();
                 if (last.IndexOf('<') >= 0) return Signals.OriginalName;
             }
         }
@@ -233,6 +233,7 @@ internal static class InteropNames
     /// <summary>ReflectionTypeLoadException이 나도 읽힌 타입은 돌려준다 (인터롭 일부 타입 로드 실패 대비).</summary>
     public static Type[] SafeGetTypes(Assembly asm)
     {
+        if (asm == null) return Array.Empty<Type>();
         try { return asm.GetTypes(); }
         catch (ReflectionTypeLoadException e)
         {

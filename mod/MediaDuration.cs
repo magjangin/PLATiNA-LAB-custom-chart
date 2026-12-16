@@ -12,6 +12,7 @@ internal static class MediaDuration
 {
     private const int MaxCache = 64;
     private static readonly ConcurrentDictionary<string, (long Ticks, long Length, double? Duration)> s_cache = new(StringComparer.OrdinalIgnoreCase);
+    private static int s_cacheCount;
 
     /// <summary>Ogg Vorbis: 마지막 페이지의 granule position / 식별 헤더의 샘플레이트. 대용량 파일 전체 로드 없이 스트림 앞/뒤만 읽는다.</summary>
     public static double? Ogg(string path) => Cached("ogg", path, ReadOgg);
@@ -101,8 +102,14 @@ internal static class MediaDuration
 
         var dur = reader(path);
         if (dur is { } d && (d <= 0 || double.IsNaN(d) || double.IsInfinity(d))) dur = null;
-        if (s_cache.Count >= MaxCache) s_cache.Clear();
-        s_cache[key] = (ticks, length, dur);
+        if (Volatile.Read(ref s_cacheCount) >= MaxCache)
+        {
+            s_cache.Clear();
+            Volatile.Write(ref s_cacheCount, 0);
+        }
+        var entry = (ticks, length, dur);
+        if (s_cache.TryAdd(key, entry)) Interlocked.Increment(ref s_cacheCount);
+        else s_cache[key] = entry;
         return dur;
     }
 

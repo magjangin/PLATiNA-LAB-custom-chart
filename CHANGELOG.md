@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+## [1.6.16] - 2026-12-16
+
+### 성능 · 안정성 (116차 감사)
+- `MediaDuration.Cached`의 `ConcurrentDictionary.Count` 버킷 락을 `Volatile.Read`/`Interlocked` 카운터로 전환했습니다.
+- `InteropNames.ReasonSelf`의 중첩 타입 이름 검사를 `ReadOnlySpan<char>`로 전환해 부분 문자열 할당을 제거하고, `SafeGetTypes`에 `asm == null` 가드를 추가했습니다.
+- `EncodingHelper.TryReadAllLines`·`DetectCodePage`와 `JsonMapFile.TryReadCore`에 빈 경로/빈 바이트 배열 가드를 보강했습니다.
+
 ## [1.6.15] - 2026-12-16
 
 ### 성능 · 안정성 (115차 감사)

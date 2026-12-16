@@ -28,7 +28,7 @@ internal static class EncodingHelper
     public static bool TryReadAllLines(string path, out string[] lines, out string error)
     {
         error = null;
-        if (!File.Exists(path)) { lines = Array.Empty<string>(); return true; }
+        if (string.IsNullOrEmpty(path) || !File.Exists(path)) { lines = Array.Empty<string>(); return true; }
         byte[] bytes;
         try
         {
@@ -131,6 +131,7 @@ internal static class EncodingHelper
     /// <summary>점수가 가장 높은 코드 페이지 (테스트용으로 분리). 모든 후보가 불가능하면 1252.</summary>
     internal static int DetectCodePage(byte[] bytes)
     {
+        if (bytes == null || bytes.Length == 0) return 949;
         int best = 949;
         long bestScore = long.MinValue;
         foreach (var (cp, scorer) in s_scorers)
