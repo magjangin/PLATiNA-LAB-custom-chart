@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.6.15] - 2026-12-16
+
+### 성능 · 안정성 (115차 감사)
+- `ModHealth.LogBuildId`의 `buildid` 정규식을 사전 컴파일하고, `ReportPlay`의 `List<string>` 할당을 공식 곡 조기 반환 이후로 지연시켰으며 `Mark`에 빈 훅 이름 가드를 추가했습니다.
+- `SafePatcher`의 실패 타입 기록에 `type.FullName ?? type.Name` 폴백을 두고, `DiagnosticPatches.LogCustomCategory`에 `cache is null` 가드를 보강했습니다.
+
 ## [1.6.14] - 2026-12-16
 
 ### 성능 · 안정성 (114차 감사)
