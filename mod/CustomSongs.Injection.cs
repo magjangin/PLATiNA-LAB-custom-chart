@@ -166,7 +166,7 @@ internal static partial class CustomSongs
     {
         foreach (var s in songs)
         {
-            if (s is null) continue;
+            if (s is null || s.WasCollected) continue;
             var id = s.Id;
             if (id != null && id.StartsWith(IdPrefix, StringComparison.Ordinal)) into.Add(id);
         }
@@ -218,6 +218,7 @@ internal static partial class CustomSongs
     {
         foreach (var p in patterns)
         {
+            if (p is null || p.WasCollected) continue;
             if (p.GroupId == s_baseSongId && p.LineModeType == basePattern.LineModeType && !string.IsNullOrEmpty(p.Difficulty))
                 into.TryAdd(p.Difficulty, p);
         }
@@ -237,8 +238,9 @@ internal static partial class CustomSongs
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(PreferredBaseSongHook)]
     private static bool IsPreferredBaseSongDirect(PatternInfo p)
     {
+        if (p is null || p.WasCollected) return false;
         var s = p.FindSongInfo();
-        return s is not null && s.LockTypeString == "none" && s.ESDProduct == "default";
+        return s is not null && !s.WasCollected && s.LockTypeString == "none" && s.ESDProduct == "default";
     }
 
     /// <summary>실측 키(2026-10-30). _difficultyTypeInfos를 못 읽을 때 쓴다.</summary>
@@ -265,7 +267,7 @@ internal static partial class CustomSongs
     private static void ReadDifficultyKeysDirect(SongDataManager mgr, List<string> into)
     {
         var infos = mgr._difficultyTypeInfos;
-        if (infos == null) return;
+        if (infos is null || infos.WasCollected) return;
         foreach (var kv in infos) into.Add(kv.Key);
     }
 
@@ -284,7 +286,7 @@ internal static partial class CustomSongs
     private static void RegisterSongMetaDirect(SongDataManager mgr, CustomSong custom, string baseSongId)
     {
         var metas = mgr._songMetaData;
-        if (metas == null || metas.ContainsKey(custom.Id)) return;
+        if (metas is null || metas.WasCollected || metas.ContainsKey(custom.Id)) return;
         var baseMeta = metas.ContainsKey(baseSongId) ? metas[baseSongId] : null;
         var meta = new SongMetaDataInfo();
         PopulateSongMeta(meta, baseMeta, custom);
@@ -325,12 +327,13 @@ internal static partial class CustomSongs
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(PopulateSongMetaDirectHook)]
     private static void PopulateSongMetaDirect(SongMetaDataInfo meta, SongMetaDataInfo baseMeta, CustomSong custom)
     {
-        if (baseMeta is not null) { meta.Genre = baseMeta.Genre; meta.LicensedBy = baseMeta.LicensedBy; }
+        bool hasBase = baseMeta is not null && !baseMeta.WasCollected;
+        if (hasBase) { meta.Genre = baseMeta.Genre; meta.LicensedBy = baseMeta.LicensedBy; }
         meta.Id = custom.Id;
         meta.Title = custom.Title;
         meta.Artist = custom.Artist;
         meta.Composer = custom.Artist;
-        meta.BPM = custom.Bpm ?? baseMeta?.BPM;
+        meta.BPM = custom.Bpm ?? (hasBase ? baseMeta.BPM : null);
     }
 
     /// <summary>훅에서 Inject를 부를 때의 공통 처리. 바인딩 실패면 주입을 끄고, 그 밖의 예외는 전체 스택을 남긴다.</summary>
