@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-16
+
+### 성능 · 안정성 (101차 감사)
+- `CustomSongs.ResolveSongIdFromPtr`의 `ConcurrentDictionary.Count` 버킷 락을 `Volatile.Read`/`Interlocked` 카운터로 대체하고, `SongIdMapPath`를 `static readonly` 필드로 캐싱했습니다.
+- `CustomSongs.Injection`의 `ReadExistingCustomIdsDirect`·`CollectBasePatternsDirect`·`IsPreferredBaseSongDirect`·`ReadDifficultyKeysDirect`·`RegisterSongMetaDirect`·`PopulateSongMetaDirect`에 `is null || WasCollected` 가드를 보강했습니다.
+
 ## [1.6.0] - 2026-12-16
 
 ### 버그 수정 · 성능 (100차 감사, 마이너 버전 롤오버)
