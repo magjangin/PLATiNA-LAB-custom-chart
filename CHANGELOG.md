@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [1.6.7] - 2026-12-16
+
+### 안정성 · 정리 (107차 감사)
+- `SteamBypassPatches`의 `RuntimeDatabase` 직접 설정 5개 메서드에서 반응형 프로퍼티 중복 조회를 단일 조회 + `WasCollected` 가드로 개선하고, `SetReactiveValue` 폴백에도 `WasCollected` 조기 반환을 추가했습니다.
+- 파일 분할 이후 남은 미사용 `using` 지시문을 정리했습니다.
+
 ## [1.6.6] - 2026-12-16
 
 ### 성능 · 안정성 (106차 감사)

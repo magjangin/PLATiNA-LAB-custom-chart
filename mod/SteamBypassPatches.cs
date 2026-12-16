@@ -1,17 +1,9 @@
 using HarmonyLib;
 using Il2CppCysharp.Threading.Tasks;
 using Il2CppHighendGames.GamePlatform;
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppPlatinaLab.Main;
-using Il2CppPlatinaLab.Main.Common.Dialog;
 using Il2CppPlatinaLab.Main.Director;
-using Il2CppPlatinaLab.Main.Endpoint;
-using Il2CppPlatinaLab.Main.Endpoint.Model;
 using Il2CppPlatinaLab.Main.Repository;
-using Il2CppPlatinaLab.Main.Reward;
-using Il2CppPlatinaLab.Main.Select.PersonalAgendaToastBoard;
-using Il2CppPlatinaLab.Main.Story;
-using Il2CppPlatinaLab.Main.Tutorial;
 using Il2CppSteamworks;
 
 namespace PLATiNALAB.Mod;
@@ -274,21 +266,38 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbUserIdHook)]
     private static void SetDbUserIdDirect(RuntimeDatabase db)
     {
-        if (db.UserId is not null)
-            db.UserId.Value = new Il2CppPlatinaLab.Main.User.UserId(new Il2CppSystem.Guid(BuildOfflineUserGuidString()));
+        var prop = db.UserId;
+        if (prop is not null && !prop.WasCollected)
+            prop.Value = new Il2CppPlatinaLab.Main.User.UserId(new Il2CppSystem.Guid(BuildOfflineUserGuidString()));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbNicknameHook)]
-    private static void SetDbNicknameDirect(RuntimeDatabase db) { if (db.UserNickname is not null) db.UserNickname.Value = Offline.Nickname; }
+    private static void SetDbNicknameDirect(RuntimeDatabase db)
+    {
+        var prop = db.UserNickname;
+        if (prop is not null && !prop.WasCollected) prop.Value = Offline.Nickname;
+    }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbNicknameValidHook)]
-    private static void SetDbNicknameValidDirect(RuntimeDatabase db) { if (db.IsUserNicknameValid is not null) db.IsUserNicknameValid.Value = true; }
+    private static void SetDbNicknameValidDirect(RuntimeDatabase db)
+    {
+        var prop = db.IsUserNicknameValid;
+        if (prop is not null && !prop.WasCollected) prop.Value = true;
+    }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbSessionTokenHook)]
-    private static void SetDbSessionTokenDirect(RuntimeDatabase db) { if (db.UserSessionToken is not null) db.UserSessionToken.Value = "platinalab-offline-session"; }
+    private static void SetDbSessionTokenDirect(RuntimeDatabase db)
+    {
+        var prop = db.UserSessionToken;
+        if (prop is not null && !prop.WasCollected) prop.Value = "platinalab-offline-session";
+    }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbProfileLoadedHook)]
-    private static void SetDbProfileLoadedDirect(RuntimeDatabase db) { if (db.IsUserProfileLoaded is not null) db.IsUserProfileLoaded.Value = true; }
+    private static void SetDbProfileLoadedDirect(RuntimeDatabase db)
+    {
+        var prop = db.IsUserProfileLoaded;
+        if (prop is not null && !prop.WasCollected) prop.Value = true;
+    }
 
     private static string BuildOfflineUserGuidString()
     {
@@ -304,7 +313,7 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
 
     private static void SetReactiveValue(object reactive, object value)
     {
-        if (reactive == null) return;
+        if (reactive == null || (reactive is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase il2 && il2.WasCollected)) return;
         try
         {
             const System.Reflection.BindingFlags declared =
