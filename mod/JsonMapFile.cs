@@ -36,7 +36,7 @@ internal static class JsonMapFile
         isIoError = false;
         try
         {
-            if (!File.Exists(path)) return true;
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return true;
             using var fs = File.OpenRead(path);
             var parsed = JsonSerializer.Deserialize<Dictionary<string, int>>(fs);
             if (parsed == null)
