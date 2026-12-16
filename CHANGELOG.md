@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-16
+
+### 성능 · 안정성 (102차 감사)
+- `CustomChart.Key`를 지연 캐싱해 매 플레이/파싱마다 발생하는 키 문자열 할당을 제거하고, `CustomSong.FirstExisting`에 빈 폴더/이름 가드를 추가했습니다.
+- `CustomSong.Load`의 초과 난이도 경고에서 LINQ `Skip(10)` 대신 `List.GetRange`를 사용하도록 정리했습니다.
+- `CustomCharts.ReadAll`에 `WasCollected` 조기 반환 가드를 추가하고, `ToStream`에서 빈 바이트 배열일 때 불필요한 `Il2CppStructArray<byte>` 할당을 생략했습니다.
+
 ## [1.6.1] - 2026-12-16
 
 ### 성능 · 안정성 (101차 감사)
