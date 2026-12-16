@@ -24,6 +24,15 @@ Set-Location $root
 $core = Get-Content (Join-Path $root 'mod\Core.cs') -Raw
 if ($core -notmatch 'MelonInfo\(typeof\(Core\),\s*"[^"]+",\s*"(?<v>[^"]+)"') { throw 'Core.cs 에서 버전을 찾지 못했습니다.' }
 $version = $Matches['v']
+if ($version -notmatch '^(?<maj>\d+)\.(?<min>\d+)\.(?<pat>\d+)$') { throw "버전 형식($version)이 major.minor.patch가 아닙니다." }
+$verMajor = [int]$Matches['maj']
+$verMinor = [int]$Matches['min']
+$verPatch = [int]$Matches['pat']
+if ($verPatch -ge 50) {
+    $nextVer = "$verMajor.$($verMinor + 1).0"
+    $msg = "패치 버전($verPatch)이 50 이상입니다. 마이너 버전을 올리고 패치를 0으로 초기화하세요 (권장: $nextVer)."
+    if ($Publish) { throw $msg } else { Write-Warning $msg }
+}
 $tag = "v$version"
 Write-Host "버전 $version ($tag)"
 
