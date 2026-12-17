@@ -35,7 +35,7 @@
   5. 리플렉션 폴백(`UpdateResilience.SafeSetFieldOrProperty`/`SafeGetFieldOrProperty`)의 멤버 이름은 **호출부에 문자열 상수**로 두고, 대상 인자는 **인터롭 타입으로 정적 타입이 잡힌 변수**로 넘긴다 (`object`·배열 순회 금지). 이름을 넘겨받는 헬퍼는 자기 인자를 그대로 전달하면 하네스가 래퍼로 인식한다(`SetSongField`, `CopyMember`). `[Reflect]`가 모드 자신의 `UpdateResilience.CanResolve`로 인터롭에서 찾히는지 확인한다.
   6. `HookGuard.Fail(키)`로 끄는 키는 반드시 어딘가에서 `HookGuard.IsDisabled(키)`로 단락하고, 모든 `[Guarded]` 키도 `IsDisabled`로 단락해야 한다 (`[GuardKey]`가 보고 전용 0종을 강제). 키는 `const string`으로 한 곳에 둔다.
   7. `ModHealth.Mark(키)`를 추가·변경하면 `ReportPlay`의 `s_fired.Contains(키)`와 짝을 맞춘다 (`[Mark]`). 게임 업데이트 후에는 `ModHealth.TestedBuildId`·`TestedGameAssemblySize`·`TestedLocateCount`를 갱신해야 하네스 `[Fingerprint]`가 통과한다 (일부러 실패시켜 갱신을 잊지 않게 함).
-  8. 오프라인 전용 패치 클래스에는 `[OfflineOnly]`를 붙이고 Prefix/Postfix 첫 줄에서 `Offline.Enabled`(종료는 `Offline.ShouldBlockQuit`)를 확인한다. 하네스 `[Offline]`이 IL에서 이 호출을 확인하고, Steamworks·`HighendGames.GamePlatform` 타입을 겨냥한 패치에 `[OfflineOnly]`가 없으면 실패한다.
+  8. 오프라인 전용 패치 클래스에는 `[OfflineOnly]`를 붙이고 Prefix/Postfix 첫 줄에서 `Offline.Enabled`(종료는 `Offline.ShouldBlockQuit`)를 확인한다. 하네스 `[Offline]`이 IL의 **첫 메서드 호출**이 이 게이트인지 확인하고(125차부터 — 예전에는 어디서든 부르기만 하면 통과), Steamworks·`HighendGames.GamePlatform` 타입을 겨냥한 패치에 `[OfflineOnly]`가 없으면 실패한다.
 
 ---
 
