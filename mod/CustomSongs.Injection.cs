@@ -26,9 +26,12 @@ internal static partial class CustomSongs
         // BuildNameBanners·CreateAll마다 불린다. 같은 목록에 이미 넣었으면 패턴 전체(곡 수 × 난이도)를 다시 훑지 않는다.
         // 게임이 데이터를 새 목록으로 다시 만들거나 같은 목록을 비우고 채우면(개수 변화) 아래에서 다시 확인한다.
         if (Injected && patterns.Pointer == s_injectedList && patterns.Count == s_injectedCount) return;
-        int firstIndex = All[0].Charts[0].PatternIndex;
+        // 123차: 예전에는 첫 곡 첫 차트의 패턴 번호 하나만 찾았다. 그 차트가 남는 난이도 키가 없어(곡당 난이도가 게임 키보다 많음)
+        // 주입되지 않았으면, 게임이 커스텀 패턴을 담은 채 목록을 새로 만들 때 "미주입"으로 오판해 나머지 패턴을 한 번 더 넣었다
+        // → 등록된 커스텀 패턴 번호 중 하나라도 있으면 주입된 것으로 본다.
+        var customIndices = s_byPatternIndex;
         foreach (var p in patterns)
-            if (p.PatternIndex == firstIndex) { MarkInjected(patterns.Pointer, patterns.Count); return; } // 이미 주입됨
+            if (p is not null && !p.WasCollected && customIndices.ContainsKey(p.PatternIndex)) { MarkInjected(patterns.Pointer, patterns.Count); return; } // 이미 주입됨
 
         // 기반 패턴: 일반 기본곡(lock=none, ESD=default)의 4라인 Easy.
         // 튜토리얼(tutorial_kr, lock=unlisted)을 쓰면 BGA 영상/타임 이벤트에 튜토리얼 안내가 섞여 나온다(실측).
