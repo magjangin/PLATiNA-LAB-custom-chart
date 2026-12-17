@@ -67,8 +67,13 @@ internal static class LoginSurface_LoginSteam_Patch
             }
             catch { }
         }
+        // 124차: 예전에는 직접 생성·생성자 폴백이 모두 실패해도 로그 없이 null을 성공 결과로 넘겼다 (게임 쪽 NRE의 원인을 찾을 단서가 없었다)
+        if (Interlocked.Exchange(ref s_nullOutcomeWarned, 1) == 0)
+            Core.Log.Warning("[SteamBypass] LoginOutcome을 만들 생성자를 찾지 못해 빈(null) 결과로 진행합니다 — 게임 업데이트로 LoginOutcome 생성자가 바뀌었는지 확인하세요");
         return null;
     }
+
+    private static int s_nullOutcomeWarned;
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(OutcomeDirectHook)]
     private static LoginOutcome CreateOutcomeDirect() => new(true, Offline.Nickname, true);

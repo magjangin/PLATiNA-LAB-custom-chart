@@ -273,6 +273,49 @@ static partial class P
         return failed;
     }
 
+    /// <summary>
+    /// [Scene] 모드가 이름으로 부르는 게임 씬이 빌드 씬 목록에 있는지 (124차). 오프라인 모드의 프롤로그 스킵은
+    /// TitleDirector.LoadNextScene(TitleDirector_LoadPrologueScene_Patch.MainMenuScene)으로 넘어가는데, 씬 이름이 바뀌면
+    /// 예외 없이 아무 씬으로도 넘어가지 않아 타이틀에서 멈출 수 있다(61차). 빌드 씬 경로는 *_Data\globalgamemanagers에
+    /// 평문("Assets/PlatinaLab/Scenes/Menu/MainMenu.unity")으로 들어 있다 (Build 26909943 실측 1건).
+    /// </summary>
+    static int VerifySceneNames(Assembly modAsm)
+    {
+        var scene = modAsm.GetType("PLATiNALAB.Mod.TitleDirector_LoadPrologueScene_Patch")
+            ?.GetField("MainMenuScene", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetRawConstantValue() as string;
+        if (string.IsNullOrEmpty(scene))
+        {
+            Console.WriteLine("   [FAIL Scene] TitleDirector_LoadPrologueScene_Patch.MainMenuScene 상수를 찾지 못함");
+            return 1;
+        }
+        string ggm = null;
+        try
+        {
+            foreach (var data in Directory.GetDirectories(Game, "*_Data"))
+            {
+                var p = Path.Combine(data, "globalgamemanagers");
+                if (File.Exists(p)) { ggm = p; break; }
+            }
+        }
+        catch (Exception e) { Console.WriteLine($"   (게임 폴더 탐색 실패: {e.Message})"); }
+        if (ggm == null)
+        {
+            Console.WriteLine($"   [WARN Scene] *_Data\\globalgamemanagers를 찾지 못해 씬 이름 대조를 생략합니다 ({Game})");
+            Console.WriteLine("[Scene] 빌드 씬 이름 대조 생략, 실패 0개");
+            return 0;
+        }
+        var bytes = File.ReadAllBytes(ggm);
+        int hits = CountOccurrences(bytes, System.Text.Encoding.UTF8.GetBytes("/" + scene + ".unity"), _ => true);
+        int failed = 0;
+        if (hits == 0)
+        {
+            failed++;
+            Console.WriteLine($"   [FAIL Scene] 빌드 씬 목록에 '{scene}.unity'가 없음 — 오프라인 프롤로그 스킵이 넘어갈 씬 이름(TitleDirector_LoadPrologueScene_Patch.MainMenuScene)을 갱신하세요");
+        }
+        Console.WriteLine($"[Scene] 빌드 씬 이름 대조('{scene}' {hits}건) 실패 {failed}개");
+        return failed;
+    }
+
     /// <summary>needle이 나오는 횟수 (accept는 일치 구간 바로 뒤 인덱스로 추가 조건을 본다).</summary>
     static int CountOccurrences(byte[] haystack, byte[] needle, Func<int, bool> accept)
     {

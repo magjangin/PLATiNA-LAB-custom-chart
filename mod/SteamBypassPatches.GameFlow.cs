@@ -213,7 +213,7 @@ internal static class Application_Quit_Patch
     private static bool Prefix()
     {
         if (!Offline.ShouldBlockQuit(out var reason)) return true;
-        Offline.WarnThrottled("Application.Quit", $"[SteamBypass] Application.Quit() 차단 ({reason}) — 오프라인 실행 유지. 종료하려면 2초 뒤 다시 종료를 누르세요.");
+        Offline.WarnThrottled("Application.Quit", $"[SteamBypass] Application.Quit() 차단 (오프라인 실행 유지): {reason}");
         return false;
     }
 }
@@ -229,7 +229,7 @@ internal static class Application_QuitExitCode_Patch
     private static bool Prefix(int exitCode)
     {
         if (!Offline.ShouldBlockQuit(out var reason)) return true;
-        Offline.WarnThrottled("Application.QuitExitCode", $"[SteamBypass] Application.Quit({exitCode}) 차단 ({reason}) — 오프라인 실행 유지. 종료하려면 2초 뒤 다시 종료를 누르세요.");
+        Offline.WarnThrottled("Application.QuitExitCode", $"[SteamBypass] Application.Quit({exitCode}) 차단 (오프라인 실행 유지): {reason}");
         return false;
     }
 }
@@ -277,6 +277,13 @@ internal static class TitleDirector_LoadPrologueScene_Patch
     private const string Hook = "TitleDirector.LoadPrologueScene";
     private const string NextSceneHook = "TitleDirector.LoadNextSceneDirect";
 
+    /// <summary>
+    /// 프롤로그 대신 넘어갈 씬 이름. 인터롭에 드러나지 않는 문자열 의존이라, 하네스 [Scene](124차)이 게임 빌드 씬 목록
+    /// (*_Data\globalgamemanagers의 Assets/…/MainMenu.unity)에 그대로 있는지 확인한다. 이름이 바뀌면 LoadNextScene이
+    /// 예외 없이 아무 씬으로도 넘어가지 않아 61차의 "타이틀에서 영구 대기"가 다시 생길 수 있다.
+    /// </summary>
+    internal const string MainMenuScene = "MainMenu";
+
     private static bool Prefix(TitleDirector __instance, ref UniTask __result)
     {
         if (!Offline.Enabled) return true;
@@ -287,7 +294,7 @@ internal static class TitleDirector_LoadPrologueScene_Patch
             // (무한 대기). 전환을 실제로 요청했을 때만 원본(프롤로그)을 건너뛰고, 아니면 원본을 실행해 프롤로그를 보여 준다.
             if (!TryLoadNextScene(__instance))
             {
-                Offline.LogOnce(Hook + ".fallback", "[SteamBypass] TitleDirector.LoadPrologueScene: MainMenu 직행 실패 → 원본(프롤로그) 실행");
+                Offline.LogOnce(Hook + ".fallback", $"[SteamBypass] TitleDirector.LoadPrologueScene: {MainMenuScene} 직행 실패 → 원본(프롤로그) 실행");
                 return true;
             }
             __result = CompletedTask();
@@ -314,8 +321,8 @@ internal static class TitleDirector_LoadPrologueScene_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(NextSceneHook)]
     private static bool LoadNextSceneDirect(TitleDirector instance)
     {
-        Core.Log.Msg("[SteamBypass] TitleDirector.LoadPrologueScene 스킵 -> MainMenu로 직행");
-        instance.LoadNextScene("MainMenu");
+        Core.Log.Msg($"[SteamBypass] TitleDirector.LoadPrologueScene 스킵 -> {MainMenuScene}로 직행");
+        instance.LoadNextScene(MainMenuScene);
         return true;
     }
 
