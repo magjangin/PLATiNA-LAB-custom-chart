@@ -10,6 +10,12 @@
 - `CHANGELOG.md` `[1.7.0]` 항목의 롤오버 사유 문구를 실제 규칙(패치 50 이상 롤오버, `1.7.0`은 소유자 지시에 따른 수동 마이너 업)과 맞췄고, 감사 이력 문서에 120~121차를 추가했습니다.
 - 인수인계 ① 항목: 게임 버전 고정 여부(고정 안 함 — `.acf` `AutoUpdateBehavior=0`, 2026-12-17 실측)를 `AGENTS.md`와 `docs/handover/environment-and-paths.md`에 명시했습니다.
 
+### BMS 변환 · 문서 (122차 감사, 풀코스 2회차)
+- `#LNOBJ`가 같은 채널의 홀드(WAV 이름 `HoldStart`/`HoldEnd`, LNTYPE 1 `5x`/`6x`) 앞 단노트를 홀드 너머까지 늘려 노트가 겹치던 문제를 고쳤습니다. 이제 바로 앞 노트가 단노트일 때만 늘립니다.
+- 앞선 단노트 없이 나온 `#LNOBJ` 끝도 `짝이 맞지 않는 롱노트 오브젝트` 경고 집계에 넣습니다.
+- 하네스 회귀 테스트 `BmsLnObjAfterHold`를 추가했습니다.
+- `README.md` info.txt 표에 기본 레벨 키 `level`(우선순위 포함)과 빠져 있던 별칭(`difficulties`, `按键`)을, `docs/chart_format.md`에 `#LNOBJ` 짝 규칙을 적었습니다.
+
 ## [1.7.0] - 2026-12-17
 
 ### 버전 · 배포

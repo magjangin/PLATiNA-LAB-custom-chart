@@ -96,6 +96,8 @@ internal static partial class BmsConverter
             if (channel != o.Channel) // 51~59 / 61~69: LNTYPE 1 시작·끝 쌍
             {
                 if (!inLane) { ignored++; continue; }
+                // 122차: 이 채널의 직전 노트가 롱노트가 됐으므로 뒤따르는 #LNOBJ가 그 앞의 단노트를 롱노트 너머로 늘리지 않게 한다
+                lastShort.Remove(channel);
                 if (openLnType.Remove(channel, out var s))
                 {
                     if (pos > s.pos) notes.Add((s.pos, pos, lane));
@@ -121,6 +123,7 @@ internal static partial class BmsConverter
                     }
                     else unpaired++;
                 }
+                else unpaired++; // 122차: 앞선 단노트가 없는 #LNOBJ 끝도 짝 안 맞는 오브젝트로 센다 (경고 집계 누락)
                 continue;
             }
 
@@ -132,6 +135,8 @@ internal static partial class BmsConverter
             }
             if (!inLane) { ignored++; continue; }
 
+            // 122차: 홀드 시작·끝도 이 채널의 "직전 노트"다 → #LNOBJ가 홀드 앞 단노트를 홀드를 가로질러 늘리던 문제 방지
+            if (role is Role.HoldStart or Role.HoldEnd) lastShort.Remove(channel);
             switch (role)
             {
                 case Role.HoldStart:

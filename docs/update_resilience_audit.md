@@ -1573,6 +1573,7 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 |---|---|---|---|---|
 | 120 | `PlayOverlay.JudgmentBar`·`CustomMedia`·`PROGRESS.md` | `LoadRanges` null 검사를 할당 전으로, `GetClip` `Song?.MusicPath` 가드 | — | `LoadRanges` 불필요 할당 제거 |
 | 121 | 기반 파일(`Core`·`ModConfig`·`JsonMapFile`·`SongOwnershipStore`·`SafePatcher`·`HookGuard`·`ModHealth`·`EncodingHelper`·`TextSanitizer`·`InteropNames`·`NativeAccess`·`UpdateResilience`·`DiagnosticPatches`)·`release.ps1`·`CHANGELOG` | `ModConfig.Text` 32자 자르기가 서로게이트 쌍을 반으로 가르던 문제 수정, `[1.7.0]` 롤오버 사유 문구 정정 | 변경 없음 (빌드 지문·매니페스트 이중 확인·`[Guarded]` 사전 JIT 이미 갖춤) | 변경 없음 (가드·캐시 경로 모두 락프리/무할당 확인) |
+| 122 | BMS·차트·미디어(`BmsConverter`·`BmsConverter.Convert`·`CustomCharts`·`MediaDuration`·`CustomSongModel`)·`README` info.txt 표 | `#LNOBJ`가 홀드 앞 단노트를 홀드 너머로 늘리던 문제 수정, 앞 노트 없는 `#LNOBJ`도 짝 없는 오브젝트로 집계, 회귀 테스트 `BmsLnObjAfterHold` 추가 | 변경 없음 (변환기는 게임 타입 무관, `CustomCharts`의 게임 멤버 접근은 이미 `[Guarded]` 2종으로 격리) | 변경 없음 (변환 결과는 차트·음원·영상 스탬프 + 난이도 키로 캐시, 일반 곡은 5초 TTL 폴더 확인으로 단락) |
 
 ### 100~119차 요약 (2026-12-16, 마이너 버전 롤오버 v1.6.0~v1.6.19)
 | 회차 | 버전 | 핵심 |
