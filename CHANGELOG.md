@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+## [1.6.20] - 2026-12-17
+
+### 안정성 · 문서 (120차 감사)
+- `PlayOverlay.JudgmentBar.LoadRanges`에서 `JudgmentTimingMap` null/수집 검사를 `StringBuilder`·배열 할당 전으로 앞당겨 불필요한 할당을 제거했습니다.
+- `CustomMedia.GetClip`의 현재 재생 음원 경로 조회에 `Song?.MusicPath` null-조건부 가드를 보강했습니다.
+- `PROGRESS.md`의 오프라인 검증 하네스 수치와 감사 차수/버전(`120차`, `v1.6.20`)을 최신 상태와 동기화했습니다.
+
 ## [1.6.19] - 2026-12-16
 
 ### 문서 · 정리 (119차 감사)

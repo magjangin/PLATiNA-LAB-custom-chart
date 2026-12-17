@@ -135,7 +135,7 @@ internal static class CustomMedia
         }
         if (clip is null) return null;
 
-        string currentMusic = CustomSongs.Current?.Song.MusicPath;
+        string currentMusic = CustomSongs.Current?.Song?.MusicPath;
         string previewMusic = PreviewSong?.MusicPath;
         lock (s_clipLock)
         {
