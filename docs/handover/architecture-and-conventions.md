@@ -7,6 +7,7 @@
 - **Nullable Context 해제:** `Il2Cppmscorlib` 참조 시 `CS0656` 방지를 위해 `.csproj`에 `<Nullable>disable</Nullable>` 설정.
 - **커스텀 차트 (`mod/CustomCharts.cs`):** `PatternParser.Parse(PatternPlayer, Stream)` Prefix에서 `ref Stream`을 `Il2CppSystem.IO.MemoryStream`으로 교체. 키 = `{GroupId}__{FilePath 파일명}`.
 - **커스텀 곡 (`mod/CustomSongs.cs`, `mod/CustomSongPatches.cs`):**
+  - 기반 패턴은 기본곡(`lock=none`, `ESD=default`)의 `FourLines_Easy`(`CustomSongs.BasePatternKey`). 이 파일명은 인터롭에 드러나지 않는 문자열 의존이라 하네스 `[Catalog]`(123차)가 게임 Addressables 카탈로그(`*_Data\StreamingAssets\aa\catalog.bin`)에서 그대로 있는지 확인한다.
   - `hwa\<곡폴더>\`에서 스캔. 곡 번호는 `UserData\PLATiNALAB\song_ids.json`에 폴더명별로 영속화(`hwa_NNN`, `PatternIndex = 990000 + N*10 + i`).
   - `info.txt`에 없는 메타(`#TITLE`, `#ARTIST`, `#BPM`, `#PLAYLEVEL`)는 BMS 헤더에서 자동 보완.
   - `CategoryCacheFactory.CreateAll` Postfix에서 `custom` 카테고리 추가, `SongCategoryResourceCollection.GetDataSet`에서 UI 리소스 생성.
@@ -24,7 +25,7 @@
 - **진단 패치 (`mod/DiagnosticPatches.cs`):** 로그 전용 패치는 `DiagnosticLogs=1`일 때만 수동 적용.
 - **패치 적용 (`mod/SafePatcher.cs`, 17차):** `[assembly: HarmonyDontPatchAll]`로 MelonLoader 자동 `PatchAll`을 끄고, `Core.OnInitializeMelon`에서 `[HarmonyPatch]` 클래스마다 `CreateClassProcessor(t).Patch()`를 따로 try/catch로 적용한다. 새 `[HarmonyPatch]` 클래스는 별도 등록 없이 자동 수집된다. 하네스 `[SafePatch]`가 자동 PatchAll이 꺼져 있는지 검사한다.
 - **오버레이 성능 규칙 (`mod/PlayOverlay.cs`, 17차):** 매 프레임 경로에서 `Mathf.*`, `new Color/Rect/Vector2`, `Rect.x` 등 Unity 값 형식 헬퍼와 Unity `== null`을 쓰지 않는다(전부 IL2CPP 호출). `Rgba`/`Vec2`/`Box`(필드 직접 대입)와 `MathF`·`Math`를 쓰고, 화면 크기·오버레이 생존은 30프레임마다 확인한다. `Build()` 실패 시 루트를 파괴하고, 120프레임 연속 오류면 그 실행 동안 오버레이를 끈다(21차, `s_broken`) — 매 프레임 예외·GameObject 누수 방지.
-- **코드 작성 필수 규칙 (하네스 `[Guarded]`/`[HarmonyPatch]`/`[PatchArgs]`/`[Required]`/`[Layout]`/`[Body]`/`[Diag]`/`[NativeField]`/`[Reflect]`/`[GuardKey]`/`[Mark]`/`[ModHelpers]`/`[Fingerprint]`/`[SafePatch]`/`[Offline]` 검증):**
+- **코드 작성 필수 규칙 (하네스 `[Guarded]`/`[HarmonyPatch]`/`[PatchArgs]`/`[Required]`/`[Layout]`/`[Body]`/`[Diag]`/`[NativeField]`/`[Reflect]`/`[GuardKey]`/`[Mark]`/`[ModHelpers]`/`[Fingerprint]`/`[Catalog]`/`[SafePatch]`/`[Offline]` 검증):**
   1. 게임 타입 직접 참조를 `try`로 감쌀 때는 `[MethodImpl(NoInlining), Guarded("...")]` 별도 메서드로 분리 (같은 메서드의 `try`는 JIT 실패를 못 잡음). 게임 멤버를 직접 참조하는 모든 `[NoInlining]` 격리 메서드에도 `[Guarded]` 필수. `HookGuard.IsBindingFailure`는 어셈블리 로드 실패(`FileLoadException`·`InvalidProgramException`·CLR 어셈블리 `FileNotFoundException`)까지 바인딩 실패로 취급하고 `[ModHelpers]`가 이를 검증한다.
   2. 모드 클래스 필드에 게임 `enum`을 그대로 저장하지 말고 `int`로 저장.
   3. 게임 `record` 객체(`SongInfo`, `PatternInfo`, `PlayResult` 등)에 `== null`/`!= null` 대신 `is null`/`is not null` 사용 (인터롭 `op_Equality`는 `il2cpp_runtime_invoke`).

@@ -212,6 +212,81 @@ static partial class P
         Console.WriteLine($"[BmsFind] 난이도별 BMS 선택 {cases.Length}건 중 실패 {failed}건");
         return failed;
     }
+
+    /// <summary>
+    /// [Catalog] 커스텀 곡 주입이 기대는 게임 리소스 이름을 Addressables 카탈로그(&lt;게임&gt;_Data\StreamingAssets\aa\catalog.bin|json)에서 확인한다 (123차).
+    /// - CustomSongs.BasePatternKey: 커스텀 패턴이 복제하고 차트 로드를 통과시키는 기반 패턴 파일명. 업데이트로 이름이 바뀌면 게임 로그에
+    ///   "기반 패턴 … 없음" 경고 한 줄만 남고 커스텀 곡 전체가 빠지므로, 인터롭 검사로는 안 잡히는 이 문자열 의존을 오프라인에서 먼저 잡는다.
+    /// - CustomSongs.IdPrefix + 숫자(hwa_NNN): 공식 리소스 키가 커스텀 곡 ID 모양을 쓰면 AddressableKeyRedirect가 공식 리소스까지 치환할 수 있다.
+    /// 카탈로그의 키·파일명은 평문(UTF-8)으로 들어 있다 (Build 26909943 catalog.bin 실측: "FourLines_Easy.ppp" 1건, "hwa_" 0건).
+    /// </summary>
+    static int VerifyCatalog(Assembly modAsm)
+    {
+        var songs = modAsm.GetType("PLATiNALAB.Mod.CustomSongs");
+        string Const(string name) =>
+            songs?.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetRawConstantValue() as string;
+        var baseKey = Const("BasePatternKey");
+        var prefix = Const("IdPrefix");
+        if (string.IsNullOrEmpty(baseKey) || string.IsNullOrEmpty(prefix))
+        {
+            Console.WriteLine("   [FAIL Catalog] CustomSongs.BasePatternKey/IdPrefix 상수를 찾지 못함");
+            return 1;
+        }
+        string catalog = null;
+        try
+        {
+            foreach (var data in Directory.GetDirectories(Game, "*_Data"))
+            {
+                foreach (var name in new[] { "catalog.bin", "catalog.json" })
+                {
+                    var p = Path.Combine(data, "StreamingAssets", "aa", name);
+                    if (File.Exists(p)) { catalog = p; break; }
+                }
+                if (catalog != null) break;
+            }
+        }
+        catch (Exception e) { Console.WriteLine($"   (게임 폴더 탐색 실패: {e.Message})"); }
+        if (catalog == null)
+        {
+            Console.WriteLine($"   [WARN Catalog] Addressables 카탈로그(*_Data\\StreamingAssets\\aa\\catalog.bin|json)를 찾지 못해 대조를 생략합니다 ({Game})");
+            Console.WriteLine("[Catalog] Addressables 카탈로그 대조 생략, 실패 0개");
+            return 0;
+        }
+        var bytes = File.ReadAllBytes(catalog);
+        int failed = 0;
+        // "FourLines_Easy." — 확장자(.ppp)까지는 묶지 않되 다른 이름(FourLines_EasyPlus 등)의 접두사로만 걸리지 않게 '.'까지 본다
+        var baseNeedle = System.Text.Encoding.UTF8.GetBytes(baseKey + ".");
+        int baseHits = CountOccurrences(bytes, baseNeedle, _ => true);
+        if (baseHits == 0)
+        {
+            failed++;
+            Console.WriteLine($"   [FAIL Catalog] 기반 패턴 '{baseKey}.*'이 카탈로그에 없음 — 게임 업데이트로 패턴 파일명이 바뀌었으면 CustomSongs.BasePatternKey를 갱신하세요 ({Path.GetFileName(catalog)})");
+        }
+        var prefixNeedle = System.Text.Encoding.UTF8.GetBytes(prefix);
+        int idLikeHits = CountOccurrences(bytes, prefixNeedle, end => end < bytes.Length && bytes[end] is >= (byte)'0' and <= (byte)'9');
+        if (idLikeHits > 0)
+        {
+            failed++;
+            Console.WriteLine($"   [FAIL Catalog] 공식 리소스 키에 커스텀 곡 ID 모양('{prefix}' + 숫자)이 {idLikeHits}건 — AddressableKeyRedirect가 공식 리소스를 치환할 수 있으니 CustomSongs.IdPrefix를 바꾸세요");
+        }
+        Console.WriteLine($"[Catalog] Addressables 카탈로그 대조(기반 패턴 '{baseKey}' {baseHits}건, '{prefix}'+숫자 {idLikeHits}건) 실패 {failed}개");
+        return failed;
+    }
+
+    /// <summary>needle이 나오는 횟수 (accept는 일치 구간 바로 뒤 인덱스로 추가 조건을 본다).</summary>
+    static int CountOccurrences(byte[] haystack, byte[] needle, Func<int, bool> accept)
+    {
+        int count = 0, from = 0;
+        while (from <= haystack.Length - needle.Length)
+        {
+            int idx = haystack.AsSpan(from).IndexOf(needle);
+            if (idx < 0) break;
+            int at = from + idx;
+            if (accept(at + needle.Length)) count++;
+            from = at + 1;
+        }
+        return count;
+    }
 }
 
 internal enum HarnessMode { Zero = 0, One = 1, Two = 2 }
