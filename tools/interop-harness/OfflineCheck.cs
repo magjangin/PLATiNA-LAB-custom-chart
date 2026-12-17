@@ -5,7 +5,9 @@ using System.Reflection.Emit;
 /// [Offline] 오프라인 전용 패치의 게이트 검사 (19차 감사).
 /// decf3b7에서 스팀·로그인·서버 우회가 게이트 없이 모든 사용자에게 걸려, 스팀으로 정상 실행해도 공식 곡 기록이 서버로 가지 않고
 /// 게임 메뉴의 종료가 막혔다. 같은 실수를 다시 하지 않도록 빌드된 DLL에서 확인한다.
-///   1. [OfflineOnly] 클래스의 Prefix/Postfix는 IL에서 Offline.get_Enabled 또는 Offline.ShouldBlockQuit를 직접 호출해야 한다.
+///   1. [OfflineOnly] 클래스의 Prefix/Postfix는 IL의 첫 메서드 호출이 Offline.get_Enabled 또는 Offline.ShouldBlockQuit여야 한다.
+///      (125차: 예전에는 IL 어디서든 한 번 부르기만 하면 통과해, 게이트 앞에서 우회 동작·게임 멤버 접근을 하는 회귀를 못 잡았다.
+///       규칙 문서(architecture-and-conventions.md 규칙 8)는 처음부터 "첫 줄에서 확인"이었다.)
 ///   2. Steamworks·HighendGames.GamePlatform 타입을 겨냥한 [HarmonyPatch] 클래스는 [OfflineOnly]여야 한다.
 /// </summary>
 static class OfflineCheck
@@ -41,7 +43,7 @@ static class OfflineCheck
                 if (!CallsOfflineGate(m))
                 {
                     failed++;
-                    Console.WriteLine($"   [FAIL Offline] {type.FullName}.{m.Name}: Offline.Enabled/ShouldBlockQuit를 확인하지 않음 — OfflineMode=0에서도 우회가 걸린다");
+                    Console.WriteLine($"   [FAIL Offline] {type.FullName}.{m.Name}: 첫 메서드 호출이 Offline.Enabled/ShouldBlockQuit가 아님 — OfflineMode=0에서도 우회(또는 게이트 앞 동작)가 걸린다");
                 }
         }
         Console.WriteLine($"[Offline] 오프라인 전용 패치 게이트 검사: [OfflineOnly] 클래스 {checkedClasses}개 중 실패 {failed}개");
@@ -78,15 +80,13 @@ static class OfflineCheck
             {
                 case OperandType.InlineMethod:
                 {
+                    // 첫 메서드 호출(call·callvirt·newobj·ldftn)에서 판정을 끝낸다. 해석하지 못하면 게이트로 볼 근거가 없으므로 실패로 본다.
                     try
                     {
                         var member = m.Module.ResolveMethod(BitConverter.ToInt32(il, i), typeArgs, methodArgs);
-                        if (member?.DeclaringType?.FullName == "PLATiNALAB.Mod.Offline" && member.Name is "get_Enabled" or "ShouldBlockQuit")
-                            return true;
+                        return member?.DeclaringType?.FullName == "PLATiNALAB.Mod.Offline" && member.Name is "get_Enabled" or "ShouldBlockQuit";
                     }
-                    catch { }
-                    i += 4;
-                    break;
+                    catch { return false; }
                 }
                 case OperandType.InlineNone: break;
                 case OperandType.ShortInlineBrTarget:
