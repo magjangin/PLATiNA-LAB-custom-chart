@@ -282,6 +282,24 @@ internal static partial class PureLogicTests
             Console.WriteLine($"   [FAIL Bms3DigitLeadZero] bpms={bpm3Map.ToJsonString()} (기대 2.5→180)");
             failed++;
         }
+
+        // 122차: #LNOBJ는 같은 채널의 바로 앞 노트만 늘린다 — 사이에 WAV 이름 홀드가 있으면 그 앞 단노트를 홀드 너머로 늘리지 않고 짝 없는 끝으로 센다
+        var lnObjAfterHoldPath = Path.Combine(tmp, "lnobj_after_hold.bms");
+        File.WriteAllText(lnObjAfterHoldPath, string.Join('\n',
+            "#BPM 120",
+            "#WAV01 ShortNote.wav",
+            "#WAV02 HoldStart.wav",
+            "#WAV03 HoldEnd.wav",
+            "#LNOBJ ZZ",
+            "#00111:01020300",
+            "#00211:ZZ"));
+        var lnObjAfterHoldNotes = BmsConverter.Convert(BmsConverter.Parse(lnObjAfterHoldPath), null, new[] { "11" }, null)["notes"]!.AsArray();
+        var firstEnd = lnObjAfterHoldNotes.Count > 0 ? lnObjAfterHoldNotes[0]!["endPosition"] : null;
+        if (lnObjAfterHoldNotes.Count != 2 || firstEnd != null)
+        {
+            Console.WriteLine($"   [FAIL BmsLnObjAfterHold] notes={lnObjAfterHoldNotes.Count} (기대 2), 첫 노트 end={firstEnd?.ToJsonString() ?? "null"} (기대 null)");
+            failed++;
+        }
         return failed;
     }
 }
