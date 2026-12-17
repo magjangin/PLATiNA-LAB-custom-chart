@@ -18,9 +18,9 @@ internal static partial class PlayOverlay
         try
         {
             var map = Constants.JudgmentTimingMap;
+            if (map is null || map.WasCollected) return;
             var text = new StringBuilder();
             var loaded = new float[RangeMs.Length];
-            if (map is null || map.WasCollected) return;
             for (int i = 0; i < Judgments.Length; i++)
             {
                 var judgment = (JudgmentType)Judgments[i];
