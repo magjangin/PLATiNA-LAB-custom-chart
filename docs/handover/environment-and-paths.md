@@ -19,9 +19,10 @@
   - `H:\source\repos\PLATiNA LAB-unity-il2cpp\src_dummy\Main` (`Il2CppPlatinaLab.Main.dll`)
   - `H:\source\repos\PLATiNA LAB-unity-il2cpp\src_dummy\DataModel` (`Il2CppPlatinaLab.DataModel.dll`)
 - **Addressables 카탈로그:** `H:\steam\steamapps\common\PLATiNA LAB\PLATiNA LAB_Data\StreamingAssets\aa\catalog.bin` (키·파일명 평문 포함 — 하네스 `[Catalog]`가 기반 패턴 `FourLines_Easy.ppp` 존재와 `hwa_`+숫자 부재를 확인, 123차)
+- **빌드 씬 목록:** `H:\steam\steamapps\common\PLATiNA LAB\PLATiNA LAB_Data\globalgamemanagers` (`Assets/PlatinaLab/Scenes/Menu/MainMenu.unity` 등 씬 경로 평문 — 하네스 `[Scene]`이 오프라인 프롤로그 스킵 대상 `MainMenu`를 확인, 124차)
 - **실행 로그:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\logs\`
 - **런타임 데이터 경로 (게임 폴더 기준):** `hwa\`(커스텀 곡), `SaveCustomKey\config.txt`(설정 핫리로드), `UserData\PLATiNALAB\song_ids.json`(곡 ID 영속화)·`song_ownership.json`(공식 곡 보유·해금 기록, 19차) — 둘 다 `JsonMapFile`로 임시 파일 교체 저장·`.bak` 직전본·손상 시 `.corrupt` 보관·시작 때 잠겨 못 읽으면 덮어쓰지 않음(62차) — ·`ChartDump\`·`CustomCharts\`
 - **오프라인 인터롭 하네스:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\interop-harness` (`dotnet run -c Release`, 종료 코드 0 = 통과)
 - **후킹 명세서:** [docs/hooks.md](../hooks.md) (`H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\hooks.md`)
 - **차트(PPP JSON) 형식 & 커스텀 차트 사용법:** [docs/chart_format.md](../chart_format.md) (`H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\chart_format.md`)
-- **업데이트 내성 감사 & 감사 이력(1~123차):** [docs/update_resilience_audit.md](../update_resilience_audit.md) (`H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`)
+- **업데이트 내성 감사 & 감사 이력(1~124차):** [docs/update_resilience_audit.md](../update_resilience_audit.md) (`H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`)

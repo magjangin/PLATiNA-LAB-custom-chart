@@ -129,7 +129,14 @@ internal static class Offline
         if (!Enabled) return false;
         if (!s_bootCompleted)
         {
-            if (Environment.TickCount64 - s_initTick < BootTimeoutMs) { reason = "로그인 완료 전"; return true; }
+            // 124차: 차단 경고가 분기와 무관하게 "2초 뒤 다시 누르세요"라고 안내했지만, 두 번 눌러 허용하는 규칙은 아래 오류 분기에만 있다
+            // (부팅 중에는 게임이 스스로 Quit를 반복할 수 있어 허용하지 않는다) → 분기마다 실제로 종료할 수 있는 조건을 reason에 적는다
+            long elapsed = Environment.TickCount64 - s_initTick;
+            if (elapsed < BootTimeoutMs)
+            {
+                reason = $"로그인 완료 전이라 막습니다. 로그인이 끝나거나 {(BootTimeoutMs - elapsed + 999) / 1000}초가 지나면 종료할 수 있습니다";
+                return true;
+            }
             s_bootCompleted = true;
             Core.Log.Warning($"[Offline] 로그인 완료 신호 없이 {BootTimeoutMs / 1000}초가 지나 부팅 완료로 간주합니다 (로그인 우회 훅이 꺼졌는지 [HookGuard]/[SafePatcher] 로그 확인).");
         }
@@ -151,7 +158,7 @@ internal static class Offline
                     return false;
                 }
                 Interlocked.Exchange(ref s_lastBlockedQuitTick, now);
-                reason = $"서버 오류 우회 {since / 1000}초 후";
+                reason = $"서버 오류를 우회한 지 {since / 1000}초라 막습니다. 종료하려면 2초 뒤 다시 종료를 누르세요";
                 return true;
             }
         }
