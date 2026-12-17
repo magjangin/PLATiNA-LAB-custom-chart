@@ -1565,6 +1565,15 @@ Il2CppInterop이 바꾼 이름을 실측했다. 바뀐 타입에는 `[Obfuscated
 - **수정:** `CurtainBypassManager.DismissInternal`의 `FindObjectsOfType` 배열에 `WasCollected` 가드를 추가하고, `JsonMapFile.Write`에 `map == null` 가드를 추가했으며 `AGENTS.md`와 감사 요약표를 최신화.
 - **검증:** Release 빌드(경고 0) 및 오프라인 인터롭 하네스 전체 통과. 인게임 실기는 미실행.
 
+## 120~125차 (2026-12-17): 풀코스 5회 반복 (v1.6.20 → v1.7.0 → v1.7.1)
+
+120차는 단독 감사(v1.6.20), 121~125차는 "풀코스(①감사 ②업데이트 내성 ③병목 ④문서 ⑤빌드·검증 ⑥청소 ⑦커밋·푸시)"를 5회 반복한 기록이다. 릴리스는 125차에만 한 번 낸다. 회차마다 앞 회차가 보지 않은 파일을 맡고, 고칠 것이 없으면 "변경 없음"으로 남긴다.
+
+| 회차 | 대상 | ① 감사·개선 | ② 업데이트 내성 | ③ 병목 |
+|---|---|---|---|---|
+| 120 | `PlayOverlay.JudgmentBar`·`CustomMedia`·`PROGRESS.md` | `LoadRanges` null 검사를 할당 전으로, `GetClip` `Song?.MusicPath` 가드 | — | `LoadRanges` 불필요 할당 제거 |
+| 121 | 기반 파일(`Core`·`ModConfig`·`JsonMapFile`·`SongOwnershipStore`·`SafePatcher`·`HookGuard`·`ModHealth`·`EncodingHelper`·`TextSanitizer`·`InteropNames`·`NativeAccess`·`UpdateResilience`·`DiagnosticPatches`)·`release.ps1`·`CHANGELOG` | `ModConfig.Text` 32자 자르기가 서로게이트 쌍을 반으로 가르던 문제 수정, `[1.7.0]` 롤오버 사유 문구 정정 | 변경 없음 (빌드 지문·매니페스트 이중 확인·`[Guarded]` 사전 JIT 이미 갖춤) | 변경 없음 (가드·캐시 경로 모두 락프리/무할당 확인) |
+
 ### 100~119차 요약 (2026-12-16, 마이너 버전 롤오버 v1.6.0~v1.6.19)
 | 회차 | 버전 | 핵심 |
 |---|---|---|

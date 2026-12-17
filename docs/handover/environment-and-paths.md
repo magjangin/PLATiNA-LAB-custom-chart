@@ -5,6 +5,7 @@
 ## 1. 대상 게임 버전 & 환경 정보
 - **게임명:** PLATiNA LAB (Steam App ID: `3430470`)
 - **Steam Build ID / 지문:** `26909943` / `GameAssembly.dll` `107,589,120`바이트 (`ModHealth`가 `appmanifest_3430470.acf`의 `buildid`와 실제 파일 크기를 이중 확인 — `.acf` 자동 업데이트 차단·DepotDownloader 복사본 환경 대비)
+- **버전 고정 여부 (2026-12-17 실측):** 고정하지 않음. `appmanifest_3430470.acf`는 `buildid`·`TargetBuildID` 모두 `26909943`, `AutoUpdateBehavior` `0`(항상 최신 유지)이고 읽기 전용 속성도 없다 → 스팀이 패치를 받으면 바로 바뀐다. 업데이트를 막아야 하면 `.acf`를 읽기 전용으로 두거나 DepotDownloader로 `26909943` 사본을 따로 받아 쓴다. 바뀌었는지는 시작 로그 `[Health]` 두 줄(빌드 ID·`GameAssembly.dll` 크기)과 하네스 `[Fingerprint]`로 확인한다.
 - **Unity 버전:** `6000.3.28f1`
 - **스크립팅 백엔드:** IL2CPP (metadata v39)
 - **모드 로더:** MelonLoader 0.7.3 Open-Beta (`net6` 런타임)
@@ -22,4 +23,4 @@
 - **오프라인 인터롭 하네스:** `H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\interop-harness` (`dotnet run -c Release`, 종료 코드 0 = 통과)
 - **후킹 명세서:** [docs/hooks.md](../hooks.md) (`H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\hooks.md`)
 - **차트(PPP JSON) 형식 & 커스텀 차트 사용법:** [docs/chart_format.md](../chart_format.md) (`H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\chart_format.md`)
-- **업데이트 내성 감사 & 감사 이력(1~119차):** [docs/update_resilience_audit.md](../update_resilience_audit.md) (`H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`)
+- **업데이트 내성 감사 & 감사 이력(1~121차):** [docs/update_resilience_audit.md](../update_resilience_audit.md) (`H:\source\repos\PLATiNA LAB-unity-il2cpp\docs\update_resilience_audit.md`)

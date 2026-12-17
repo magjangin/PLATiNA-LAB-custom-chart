@@ -255,7 +255,9 @@ DiagnosticLogs=0
         if (v.Length > maxLength)
         {
             WarnOnce($"range:{key}", $"'{key}'의 값이 {maxLength}자를 넘어 앞 {maxLength}자만 사용합니다.");
-            return v[..maxLength];
+            // 121차: 자르는 자리가 서로게이트 쌍(이모지 등) 한가운데면 앞 글자까지만 남긴다 (반쪽 서로게이트가 닉네임에 남지 않게)
+            int cut = char.IsHighSurrogate(v[maxLength - 1]) ? maxLength - 1 : maxLength;
+            return v[..cut];
         }
         return v;
     }
