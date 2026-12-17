@@ -1,3 +1,5 @@
+[한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+
 # PLATiNA LAB Custom Chart Mod
 
 [PLATiNA LAB](https://store.steampowered.com/app/3430470/)에 커스텀 곡·차트를 넣는 MelonLoader 모드입니다.
