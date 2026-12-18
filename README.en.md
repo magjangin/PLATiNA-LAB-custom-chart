@@ -211,7 +211,7 @@ The mod has been verified on a specific game build (Build ID `26909943`, `GameAs
 - `필수 패치 누락` (missing required patch) or `[HookGuard] ... 훅을 끕니다` (turning off hook): That feature (or custom song injection) is turned off automatically, and the original game behavior is kept. It is designed so that playing normal songs is not affected.
 - `[Init] ... 실패` (failed): Only that initialization step was skipped.
 
-To check things without the game first, run `dotnet run -c Release` in `tools/interop-harness` (exit code 0 = pass. It checks hook targets, argument binding, JIT binding, field layouts, reflection fallback names, HookGuard keys, `[ModHelpers]` unit checks, and even the offline-only patch gates). The detailed checking order is in [`docs/update_resilience_audit.en.md`](docs/update_resilience_audit.en.md).
+To check things without the game first, run `dotnet run -c Release` in `tools/interop-harness` (exit code 0 = pass. It checks hook targets, argument binding, JIT binding, field layouts, reflection fallback names, HookGuard keys, `[ModHelpers]` unit checks, and even the offline-only patch gates). The detailed checking order is in [`docs-en/update_resilience_audit.md`](docs-en/update_resilience_audit.md).
 
 ## Repository layout
 
@@ -219,8 +219,8 @@ To check things without the game first, run `dotnet run -c Release` in `tools/in
 | --- | --- |
 | `mod/` | Mod source code |
 | `tools/interop-harness/` | Offline tool that verifies interop assemblies and hook targets without the game |
-| [`docs/update_resilience_audit.en.md`](docs/update_resilience_audit.en.md) | Update resilience audit record and the checking order after a game update |
-| [`docs/chart_format.en.md`](docs/chart_format.en.md) | Details of the chart (PPP JSON) format and BMS conversion rules |
-| [`docs/hooks.en.md`](docs/hooks.en.md) | Specification of hooked methods |
+| [`docs-en/update_resilience_audit.md`](docs-en/update_resilience_audit.md) | Update resilience audit record and the checking order after a game update |
+| [`docs-en/chart_format.md`](docs-en/chart_format.md) | Details of the chart (PPP JSON) format and BMS conversion rules |
+| [`docs-en/hooks.md`](docs-en/hooks.md) | Specification of hooked methods |
 | `docs/handover/` | Architecture rules (`architecture-and-conventions.md`), record of failed approaches (`dead-ends.md`), on-device check list (`next-steps.md`) |
 | `AGENTS.md` | Development handover hub (target build, paths, core hooks, release rules) |

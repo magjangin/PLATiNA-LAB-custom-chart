@@ -1,4 +1,4 @@
-[한국어](chart_format.md) · [English](chart_format.en.md) · [日本語](chart_format.ja.md) · [简体中文](chart_format.zh-CN.md)
+[한국어](../docs/chart_format.md) · [English](../docs-en/chart_format.md) · [日本語](../docs-ja/chart_format.md) · [简体中文](chart_format.md)
 
 > 本文档为韩语原版的翻译。
 

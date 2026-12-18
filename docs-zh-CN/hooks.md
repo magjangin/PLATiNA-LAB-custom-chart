@@ -1,4 +1,4 @@
-[한국어](hooks.md) · [English](hooks.en.md) · [日本語](hooks.ja.md) · [简体中文](hooks.zh-CN.md)
+[한국어](../docs/hooks.md) · [English](../docs-en/hooks.md) · [日本語](../docs-ja/hooks.md) · [简体中文](hooks.md)
 
 > 本文档为韩语原版的翻译。
 

@@ -1,4 +1,4 @@
-[한국어](update_resilience_audit.md) · [English](update_resilience_audit.en.md) · [日本語](update_resilience_audit.ja.md) · [简体中文](update_resilience_audit.zh-CN.md)
+[한국어](update_resilience_audit.md) · [English](../docs-en/update_resilience_audit.md) · [日本語](../docs-ja/update_resilience_audit.md) · [简体中文](../docs-zh-CN/update_resilience_audit.md)
 
 # 업데이트 내성 감사 (2026-11-08)
 
