@@ -123,7 +123,7 @@ internal static class BGAPlayer_SetClip_Patch
 
     private static void Postfix(BGAPlayer __instance, bool isLooping)
     {
-        var path = CustomSongs.Current?.Song.VideoPath;
+        var path = CustomSongs.Current?.Song?.VideoPath;
         if (path == null || __instance is null || HookGuard.IsDisabled(Hook)) return;
         try { Apply(__instance, isLooping, path); }
         catch (Exception e)
