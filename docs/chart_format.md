@@ -1,3 +1,5 @@
+[한국어](chart_format.md) · [English](chart_format.en.md) · [日本語](chart_format.ja.md) · [简体中文](chart_format.zh-CN.md)
+
 # PLATiNA LAB 차트(PPP) 형식 & 커스텀 차트 사용법
 
 초기 덤프 실측: 2026-10-30, `FourLines_Easy` (`Build 25981392`), 현재 검증 기준: `Build 26909943` (v1.6.19).

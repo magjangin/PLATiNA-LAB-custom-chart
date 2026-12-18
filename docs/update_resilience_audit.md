@@ -1,3 +1,5 @@
+[한국어](update_resilience_audit.md) · [English](update_resilience_audit.en.md) · [日本語](update_resilience_audit.ja.md) · [简体中文](update_resilience_audit.zh-CN.md)
+
 # 업데이트 내성 감사 (2026-11-08)
 
 기준: 게임 Build `25981392`, MelonLoader 0.7.3.
