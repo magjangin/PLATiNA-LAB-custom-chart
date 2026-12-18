@@ -1,6 +1,6 @@
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-> この文書は韓国語 README の翻訳です。リンク先のドキュメントは韓国語で書かれています。
+> この文書は韓国語 README の翻訳です。
 
 # PLATiNA LAB Custom Chart Mod
 
@@ -211,7 +211,7 @@ dotnet build mod\PLATiNALAB.Mod.csproj -c Release
 - `필수 패치 누락`（必須パッチ欠落）または `[HookGuard] ... 훅을 끕니다`（フックを無効化します）: その機能（またはカスタム楽曲の注入）が自動で無効になり、ゲーム本来の動作は維持されます。通常の楽曲のプレイには影響しないように設計しています。
 - `[Init] ... 실패`（失敗）: その初期化ステップだけがスキップされています。
 
-ゲームなしで先に確認するには、`tools/interop-harness` で `dotnet run -c Release` を実行してください（終了コード 0 = 合格。フック対象・引数バインディング・JIT バインディング・フィールドレイアウト・リフレクションのフォールバック名・HookGuard キー・`[ModHelpers]` の単体検証・オフライン専用パッチのゲートまで確認します）。詳しい確認手順は [`docs/update_resilience_audit.md`](docs/update_resilience_audit.md) にあります。
+ゲームなしで先に確認するには、`tools/interop-harness` で `dotnet run -c Release` を実行してください（終了コード 0 = 合格。フック対象・引数バインディング・JIT バインディング・フィールドレイアウト・リフレクションのフォールバック名・HookGuard キー・`[ModHelpers]` の単体検証・オフライン専用パッチのゲートまで確認します）。詳しい確認手順は [`docs/update_resilience_audit.ja.md`](docs/update_resilience_audit.ja.md) にあります。
 
 ## リポジトリ構成
 
@@ -219,8 +219,8 @@ dotnet build mod\PLATiNALAB.Mod.csproj -c Release
 | --- | --- |
 | `mod/` | MOD のソースコード |
 | `tools/interop-harness/` | ゲームなしでインターオプアセンブリ・フック対象を検証するオフラインツール |
-| `docs/update_resilience_audit.md` | アップデート耐性の監査記録と、ゲームアップデート後の確認手順 |
-| `docs/chart_format.md` | 譜面（PPP JSON）形式と BMS 変換ルールの詳細 |
-| `docs/hooks.md` | フック対象メソッドの仕様書 |
+| [`docs/update_resilience_audit.ja.md`](docs/update_resilience_audit.ja.md) | アップデート耐性の監査記録と、ゲームアップデート後の確認手順 |
+| [`docs/chart_format.ja.md`](docs/chart_format.ja.md) | 譜面（PPP JSON）形式と BMS 変換ルールの詳細 |
+| [`docs/hooks.ja.md`](docs/hooks.ja.md) | フック対象メソッドの仕様書 |
 | `docs/handover/` | アーキテクチャのルール（`architecture-and-conventions.md`）、失敗の記録（`dead-ends.md`）、実機確認リスト（`next-steps.md`） |
 | `AGENTS.md` | 開発引き継ぎのハブ（対象ビルド、パス、主要フック、配布ルール） |

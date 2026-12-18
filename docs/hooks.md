@@ -1,3 +1,5 @@
+[한국어](hooks.md) · [English](hooks.en.md) · [日本語](hooks.ja.md) · [简体中文](hooks.zh-CN.md)
+
 # PLATiNA LAB 후킹 명세서 (Hooks)
 
 Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, `Il2CppPlatinaLab.DataModel.dll`, `Il2CppHighendGames.HEAudio.dll`, `Il2CppR3.dll`, `Unity.Addressables.dll`)에서 현재 모드가 실제로 후킹하는 메서드 목록입니다.

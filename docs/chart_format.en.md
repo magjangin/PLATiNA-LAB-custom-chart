@@ -1,0 +1,79 @@
+[한국어](chart_format.md) · [English](chart_format.en.md) · [日本語](chart_format.ja.md) · [简体中文](chart_format.zh-CN.md)
+
+> This is a translation of the Korean document.
+
+# PLATiNA LAB Chart (PPP) Format & Custom Chart Guide
+
+Initial dump measurement: 2026-10-30, `FourLines_Easy` (`Build 25981392`); current verification baseline: `Build 26909943` (v1.6.19).
+
+## Usage
+1. Set `DumpCharts = true` under `[PLATiNALAB]` in `UserData\MelonPreferences.cfg` and play a song once -> creates `UserData\PLATiNALAB\ChartDump\{patternKey}.json` (MelonLoader logs `원본 차트: {patternKey}`).
+2. Copy and edit that file -> save as `UserData\PLATiNALAB\CustomCharts\{patternKey}.json`.
+3. Playing the same song/difficulty replaces the chart (log: `커스텀 차트 적용`). The file is re-read on every play, so no game restart is needed.
+   - To restore the original chart, delete or rename the file in `CustomCharts`.
+
+Pattern key = `{songID}__{FilePath filename}`. Example: `wits_biz__FourLines_Easy`. (Filenames alone collide across songs.)
+Custom songs (`hwa\<songFolder>\`) use `.bms/.bme/.bml/.pms` or `chart_<difficulty>.json` / `chart.json` inside the song folder; if neither exists, a template chart containing only the first note is generated automatically.
+
+## JSON Structure (`System.Text.Json`, camelCase)
+```json
+{
+  "initialBpm": 165,
+  "ignoreShifts": false,
+  "bars":   {},            // { "measure": {"numerator":3,"denominator":4} } time signature changes
+  "bpms":   {},            // { "position": bpm } BPM changes
+  "stops":  {},
+  "scrolls": {},
+  "bgms": [{"position":1, "sound":"lolikami_165bpm.fmod.ogg", "column":4}],
+  "bgaPosition": 0,
+  "notes": [
+    {"startPosition":2.5, "endPosition":null, "ticks":null, "keys":[1], "key":1, "sound":"", "type":0},
+    {"startPosition":4, "endPosition":4.25, "ticks":[4,4.0625,4.125,4.1875], "keys":[1], "key":1, "sound":"", "type":0}
+  ],
+  "sections": [{"name":"NOTES","startPosition":0}],
+  "endPosition": 81
+}
+```
+
+## Position Unit
+- `measureNumber + fractionWithinMeasure` (double). In 4/4 time, `2.25` = beat 2 of measure 2.
+- BGM starts at `position: 1` -> the start of measure 1 corresponds to 0 seconds in the audio.
+- Seconds conversion in 4/4 with constant BPM: `(position - 1) × 4 × 60 / bpm`.
+  (Matches BMS tick conversion: 1 measure = 4 beats = `240 / bpm` seconds.)
+
+## Notes
+- `key`: Lanes 1–4 (for FourLines). `keys` is an array of the same value (likely for simultaneous input) — set both to match.
+- Long notes: `endPosition` holds the end position, and `ticks` lists judgment tick positions. Measured original charts use 1/16-measure intervals from start up to just before end.
+- Short notes: both `endPosition` and `ticks` are `null`.
+- `type`: All measured original notes are `0`. Meaning of other values is unconfirmed.
+
+## Creating Charts with BMS (`hwa\` song folders)
+If `.bms` (or `.bme/.bml/.pms`) exists in the song folder, BMS is converted on every play instead of using a JSON chart (no game restart required).
+Per difficulty, a BMS whose filename contains the difficulty name (`hard.bms`, `song_hard.bms`, etc.) is used; otherwise the first BMS in alphabetical order is used.
+Search priority is exact name -> normalized name -> alias (`BmsConverter.DifficultyAliases`). English names and aliases must match a whole English word in the filename (split by digits, symbols, and spaces); Korean and Chinese aliases match as substrings. (Before 2026-11-18, substring matching caused `over`'s alias `ex` to match `next_hard.bms`. Regression check: harness `[BmsFind]`.)
+
+- Position: `PPP position = BMS measure + 1 + tick / ticksPerMeasure` -> `time = (position - 1) × 240 / bpm`. Start of BMS measure 000 = 0 seconds in audio.
+- Note type is determined by the `#WAV` filename.
+
+| WAV File | PPP Note |
+| --- | --- |
+| `ShortNote.wav` (and any other names) | Short note |
+| `LongNote 홀드 시작.wav` -> `LongNote 홀드 끝.wav` (same channel) | Long note (`endPosition` + 1/16-measure `ticks`) |
+| `PitchNote.wav` | Pitch note (`key: 255`, channel-independent) |
+
+- Standard long notes (`#LNTYPE 1` channels 51–59, 61–69, and `#LNOBJ`) are also supported. `#LNOBJ` extends only the **immediately preceding short note** on the same channel into a long note end — if a hold (WAV name or LNTYPE 1) is in between or no preceding note exists, it is counted as an unmatched end with only a warning logged (v1.7.1).
+- Lanes: Specify lane 1–4 channels in `info.txt`, e.g., `lanes = 16,11,12,13` (if 5 or more are listed, only the first 4 are used with a warning). If omitted, the first 4 used channels in BMSE screen order (`16, 11, 12, 13, 14, 15, 18, 19`) are selected. If no notes exist on 1P channels, it falls back to 2P channels (`26, 21, 22, 23, 24, 25, 28, 29`) with a warning (v1.5.19).
+- Level: When `#PLAYLEVEL` or `info.txt` level values include non-digits like `12+`, `Lv.7`, `★5`, the first digit group is used (clamped to 1–99, v1.5.19).
+- The position of the audio object pointing to the song's audio (`music.ogg`) becomes the BGM start position (excluding non-audio channels `03`/`04`/`06`/`07`/`08`/`09`). If absent, defaults to position 1.
+- Object IDs support both 2-digit and 3-digit keys (determined by `#WAV` key length, excluding reserved slots `00`/`000`). BPM change (`03`) and STOP (`09`) channels are fixed at 2 digits; extended BPM (`08`) channels automatically distinguish 3-digit vs 2-digit (including leading `000` slots) when 3-digit `#BPMxxx` entries are defined (v1.6.0).
+- `#RANDOM`/`#IF`/`#ELSEIF`/`#ELSE`/`#ENDIF`(`#IFEND`)/`#ENDRANDOM` handle nested blocks via a stack: `#RANDOM` converts only **branch 1**, and `#SETRANDOM N` converts only the specified branch `N` (falling back to branch 1 if invalid, with a warning log). `#RANDOM`/`#ENDRANDOM` inside a skipped `#IF` block are isolated from the outer branch stack. `#ELSE` is entered only when no prior branch in the same block was taken.
+- Overlapping notes at the same position and lane are merged into one (warning logged). If a short note and a long note start overlap, the long note (the longer one) is kept.
+- `#BPM` values `<= 0` are ignored and default to 130.
+- Song end (`endPosition`) is extended to audio/video duration + 1 second, applying BPM changes (`bpms`) per segment (STOP and time signature changes are not reflected).
+- Audio duration only supports Ogg Vorbis and WAV. If unreadable, a warning is logged and `endPosition` is not extended, so the song may end early.
+- BPM changes (channels `03`, `08`) are converted to `bpms` and excluded from note and BGM start detection. Time signature changes (`#mmm02`), STOP (`09`), keysounds, and BGA (`04`/`06`/`07`) are not supported (time signature changes and STOP log a warning).
+- Check the conversion result in MelonLoader logs: `[BMS] ... 노트 N (롱 N, 피치 N), 레인 [...]`.
+
+## PitchNote
+A short note with PPP `key` = 255. The game's `PatternParser.GetNotes` copies `key` directly into `NoteEntity.HorizontalIndex`, and `PatternPlayer.PopulateNotes` creates a `PitchNote` if `HorizontalIndex == 0xFF`, or `ShortNote(time, HorizontalIndex)` otherwise (confirmed by GameAssembly disassembly).
+Long notes (with `endPosition`) cannot be pitch notes.
