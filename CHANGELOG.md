@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-18
+
+126차 감사(풀코스) 패치 릴리스입니다. 게임 빌드는 그대로 `26909943` (`GameAssembly.dll` 107,589,120바이트)입니다.
+
+### 안정성 · 업데이트 내성 (126차 감사)
+- `BGAPlayer_SetClip_Patch.Postfix`의 `CustomSongs.Current?.Song.VideoPath` 조회를 `CustomSongs.Current?.Song?.VideoPath`로 통일해(120차 `MusicPath` 가드와 일관) `Song`이 null인 경우의 방어를 강화했습니다.
+- `src_dummy` 주요 타깃(`SongInfo`, `PatternInfo`, `InGameSurface`, `ErrorDialogCollection`, `PatternParser`, `LoginOutcome`, `UserProfile`, `GameEndResult`, `EndGameResponse`, `Mastery`, `BGAPlayer`, `RewardManager`, `Constants`, `LoginProcedure`) 전수 대조 결과, 모든 Harmony 패치 타깃·리플렉션 폴백·`[Guarded]`·`[OfflineOnly]` 게이트가 일치함을 확인했습니다. (`GameEndResult.Judge`는 값 형식 `JudgeSummary`이므로 null/GC 대상 아님을 확인.)
+
 ## [1.7.1] - 2026-12-17
 
 121~125차 감사(풀코스 5회 반복)를 묶은 패치 릴리스입니다. 게임 빌드는 그대로 `26909943`입니다.
