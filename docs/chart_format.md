@@ -1,4 +1,4 @@
-[한국어](chart_format.md) · [English](chart_format.en.md) · [日本語](chart_format.ja.md) · [简体中文](chart_format.zh-CN.md)
+[한국어](chart_format.md) · [English](../docs-en/chart_format.md) · [日本語](../docs-ja/chart_format.md) · [简体中文](../docs-zh-CN/chart_format.md)
 
 # PLATiNA LAB 차트(PPP) 형식 & 커스텀 차트 사용법
 

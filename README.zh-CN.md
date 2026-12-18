@@ -211,7 +211,7 @@ dotnet build mod\PLATiNALAB.Mod.csproj -c Release
 - `필수 패치 누락`（缺少必要补丁）或 `[HookGuard] ... 훅을 끕니다`（关闭 Hook）：相应功能（或自制曲目注入）会自动关闭，并保持游戏原有行为。设计上不会影响普通曲目的游玩。
 - `[Init] ... 실패`（失败）：只是跳过了该初始化步骤。
 
-如需在没有游戏的情况下先行检查，请在 `tools/interop-harness` 中运行 `dotnet run -c Release`（退出码 0 = 通过。会检查 Hook 目标、参数绑定、JIT 绑定、字段布局、反射回退名称、HookGuard 键、`[ModHelpers]` 单元验证，以及仅限离线的补丁开关）。详细的检查步骤见 [`docs/update_resilience_audit.zh-CN.md`](docs/update_resilience_audit.zh-CN.md)。
+如需在没有游戏的情况下先行检查，请在 `tools/interop-harness` 中运行 `dotnet run -c Release`（退出码 0 = 通过。会检查 Hook 目标、参数绑定、JIT 绑定、字段布局、反射回退名称、HookGuard 键、`[ModHelpers]` 单元验证，以及仅限离线的补丁开关）。详细的检查步骤见 [`docs-zh-CN/update_resilience_audit.md`](docs-zh-CN/update_resilience_audit.md)。
 
 ## 仓库结构
 
@@ -219,8 +219,8 @@ dotnet build mod\PLATiNALAB.Mod.csproj -c Release
 | --- | --- |
 | `mod/` | 模组源代码 |
 | `tools/interop-harness/` | 无需游戏即可验证互操作（interop）程序集和 Hook 目标的离线工具 |
-| [`docs/update_resilience_audit.zh-CN.md`](docs/update_resilience_audit.zh-CN.md) | 更新耐受性审计记录，以及游戏更新后的检查步骤 |
-| [`docs/chart_format.zh-CN.md`](docs/chart_format.zh-CN.md) | 谱面（PPP JSON）格式及 BMS 转换规则详解 |
-| [`docs/hooks.zh-CN.md`](docs/hooks.zh-CN.md) | Hook 目标方法规格说明 |
+| [`docs-zh-CN/update_resilience_audit.md`](docs-zh-CN/update_resilience_audit.md) | 更新耐受性审计记录，以及游戏更新后的检查步骤 |
+| [`docs-zh-CN/chart_format.md`](docs-zh-CN/chart_format.md) | 谱面（PPP JSON）格式及 BMS 转换规则详解 |
+| [`docs-zh-CN/hooks.md`](docs-zh-CN/hooks.md) | Hook 目标方法规格说明 |
 | `docs/handover/` | 架构规则（`architecture-and-conventions.md`）、失败记录（`dead-ends.md`）、实机确认清单（`next-steps.md`） |
 | `AGENTS.md` | 开发交接中心（目标构建、路径、核心 Hook、发布规则） |
