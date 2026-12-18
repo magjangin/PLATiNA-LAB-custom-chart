@@ -128,7 +128,7 @@ Running the game once creates `<game folder>\SaveCustomKey\config.txt`.
 It is read again every time a song starts, so changes take effect immediately without restarting the game.
 
 ```ini
-# Autoplay (1 = on, 0 = off, 开/关)
+# Autoplay (1 = on, 0 = off)
 AutoPlay=0
 
 # All Perfect judgment manipulation (1 = on, 0 = off)
