@@ -288,7 +288,7 @@ internal static class CustomCharts
                     if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
 
                     var music = song.Song.MusicPath != null ? Path.GetFileName(song.Song.MusicPath) : "music.ogg";
-                    var baseObj = bytes.Length > 0 ? JsonNode.Parse(bytes) as JsonObject : null;
+                    var baseObj = bytes.Length > 0 ? JsonNode.Parse(JsonMapFile.StripUtf8Bom(bytes)) as JsonObject : null;
                     var converted = BmsConverter.Convert(BmsConverter.Parse(bms), music, song.Song.Lanes, baseObj);
                     var chart = CustomSongs.PrepareChart(converted, baseObj, song.Song);
                     StoreCache(s_bmsCache, bmsKey, stamp, chart);

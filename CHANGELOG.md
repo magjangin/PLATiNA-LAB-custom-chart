@@ -5,6 +5,23 @@
 
 ## [Unreleased]
 
+## [1.7.3] - 2026-12-21
+
+127차 감사(풀코스 5회차) 패치 릴리스입니다. 게임 빌드는 그대로 `26909943` (`GameAssembly.dll` 107,589,120바이트)입니다.
+
+### 안정성 · 정확성 (1회차)
+- **UTF-8 BOM JSON 파싱 방어:** `JsonMapFile.StripUtf8Bom`(제로 할당 `ReadOnlySpan<byte>` 헬퍼)을 추가하고 `JsonMapFile.TryReadCore`(스트림 앞 3바이트 BOM 건너뛰기), `CustomSongs.MakeFirstNoteChart`, `CustomSongs.PrepareChart`, `CustomCharts.Process`(기반 차트 파싱)에 적용했습니다. 메모장 등으로 UTF-8 BOM(`EF BB BF`)이 붙어 저장된 `song_ids.json`/`song_ownership.json`/`chart.json`이 손상 파일로 오판되지 않습니다.
+- `CustomSongs.PrepareChart`에서 루트가 JSON 객체가 아닐 때(`[]`, `null` 등) 명확한 `JsonException`으로 기존 템플릿 폴백 경로를 타도록 정리했습니다.
+- `CustomSongs.Inject`의 기반 패턴 탐색 루프에 `p is null || p.WasCollected` 가드를 추가했습니다(123차 중복 주입 검사 루프와 일관).
+- `CustomMedia.CreateAudioClip` 및 `SongCategoryResourceCollection_GetDataSet_Patch.Create`/`CreateFallback`에서 `ScriptableObject.CreateInstance` 반환값을 `.Cast<T>()` 전에 null/`WasCollected` 검사합니다.
+- `OfflineSession.BuildLocalRecord`의 리플렉션 생성자 폴백에 `!record.WasCollected` 가드를 추가했습니다.
+
+### 성능 · 할당 최적화 (3회차)
+- `OfflineSession.SendGameEnd`가 `BuildLocalRecord`에서 이미 계산한 `finalScore`를 `out int`로 재사용해, 로그 출력을 위한 중복 `FinalScore(request)` IL2CPP 프로퍼티 조회를 제거했습니다.
+
+### 테스트 · 검증 (4회차)
+- 오프라인 하네스 `PureLogicTests`에 `JsonMapFile.StripUtf8Bom`, UTF-8 BOM `JsonMapFile.TryRead`, `JsonNode.Parse(StripUtf8Bom)` 회귀 테스트를 추가했습니다.
+
 ## [1.7.2] - 2026-12-18
 
 126차 감사(풀코스) 패치 릴리스입니다. 게임 빌드는 그대로 `26909943` (`GameAssembly.dll` 107,589,120바이트)입니다.

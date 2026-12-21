@@ -499,6 +499,23 @@ internal static partial class PureLogicTests
             Fail("SongOwnershipStore.MergeMissing(empty) 0 반환 실패");
         if (InteropNames.SafeGetTypes(null).Length != 0)
             Fail("InteropNames.SafeGetTypes(null) 빈 배열 반환 실패");
+        // 127차: UTF-8 BOM(EF BB BF)이 붙은 JSON 맵·차트 파싱 방어
+        var bomSample = new byte[] { 0xEF, 0xBB, 0xBF, (byte)'{', (byte)'}' };
+        if (JsonMapFile.StripUtf8Bom(bomSample).Length != 2 || JsonMapFile.StripUtf8Bom(new byte[] { (byte)'{', (byte)'}' }).Length != 2)
+            Fail("JsonMapFile.StripUtf8Bom 슬라이싱 실패");
+        var bomDir127 = Path.Combine(Path.GetTempPath(), "platinalab_127_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(bomDir127);
+        try
+        {
+            var bomMapPath = Path.Combine(bomDir127, "bom_map.json");
+            File.WriteAllBytes(bomMapPath, new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes("{\"song_a\":3}")).ToArray());
+            if (!JsonMapFile.TryRead(bomMapPath, out var bomMap, out var bomErr, minValue: 1) || bomErr != null || bomMap.GetValueOrDefault("song_a") != 3)
+                Fail($"UTF-8 BOM JSON 맵 읽기 실패: err={bomErr}, count={bomMap?.Count}");
+            var bomJson = JsonNode.Parse(JsonMapFile.StripUtf8Bom(File.ReadAllBytes(bomMapPath))) as JsonObject;
+            if (bomJson == null || bomJson["song_a"]?.GetValue<int>() != 3)
+                Fail("UTF-8 BOM JsonNode.Parse(StripUtf8Bom) 실패");
+        }
+        finally { try { Directory.Delete(bomDir127, true); } catch { } }
         return failed;
     }
 }

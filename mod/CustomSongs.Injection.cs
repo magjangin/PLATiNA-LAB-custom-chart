@@ -38,6 +38,7 @@ internal static partial class CustomSongs
         PatternInfo basePattern = null, fallback = null;
         foreach (var p in patterns)
         {
+            if (p is null || p.WasCollected) continue;
             var path = p.FilePath;
             if (path == null || path.IndexOf(BasePatternKey, StringComparison.Ordinal) < 0) continue;
             if (Path.GetFileNameWithoutExtension(path.Replace('\\', '/')) != BasePatternKey) continue;

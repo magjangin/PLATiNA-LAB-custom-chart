@@ -182,7 +182,9 @@ internal static class CustomMedia
     private static HEAudioClip CreateAudioClip(byte[] bytes)
     {
         if (bytes == null || bytes.Length == 0) return null;
-        var clip = ScriptableObject.CreateInstance(Il2CppType.Of<HEAudioClip>()).Cast<HEAudioClip>();
+        var raw = ScriptableObject.CreateInstance(Il2CppType.Of<HEAudioClip>());
+        if (raw is null || raw.WasCollected) return null;
+        var clip = raw.Cast<HEAudioClip>();
         if (clip is null || clip.WasCollected) return null;
         clip.hideFlags = HideFlags.DontUnloadUnusedAsset;
         // RIFF+WAVE 헤더면 wav, 아니면 ogg

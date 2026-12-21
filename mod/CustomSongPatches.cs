@@ -239,7 +239,9 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
         if ((donor is null || donor.WasCollected) && collection._categoryResourceDataSet is not null && !collection._categoryResourceDataSet.WasCollected && collection._categoryResourceDataSet.Length > 0)
             donor = collection._categoryResourceDataSet[0];
 
-        var ds = UnityEngine.ScriptableObject.CreateInstance(Il2CppType.Of<SongCategoryResourceDataSet>()).Cast<SongCategoryResourceDataSet>();
+        var rawDs = UnityEngine.ScriptableObject.CreateInstance(Il2CppType.Of<SongCategoryResourceDataSet>());
+        if (rawDs is null || rawDs.WasCollected) return null;
+        var ds = rawDs.Cast<SongCategoryResourceDataSet>();
         if (ds is null || ds.WasCollected) return null;
         ds.hideFlags = UnityEngine.HideFlags.DontUnloadUnusedAsset;
         ds._categoryKey = CustomSongs.CategoryTag;
@@ -265,8 +267,10 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
     private static SongCategoryResourceDataSet CreateFallback(SongCategoryResourceCollection collection)
     {
         var donor = collection.GetDataSet(DonorKey);
-        var ds = UnityEngine.ScriptableObject.CreateInstance(Il2CppType.Of<SongCategoryResourceDataSet>()).Cast<SongCategoryResourceDataSet>();
-        if (ds is null) return null;
+        var rawDs = UnityEngine.ScriptableObject.CreateInstance(Il2CppType.Of<SongCategoryResourceDataSet>());
+        if (rawDs is null || rawDs.WasCollected) return null;
+        var ds = rawDs.Cast<SongCategoryResourceDataSet>();
+        if (ds is null || ds.WasCollected) return null;
         ds.hideFlags = UnityEngine.HideFlags.DontUnloadUnusedAsset;
         UpdateResilience.SafeSetFieldOrProperty(ds, "categoryKey", CustomSongs.CategoryTag);
         UpdateResilience.SafeSetFieldOrProperty(ds, "displayedName", DisplayedName);

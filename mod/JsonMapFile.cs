@@ -29,6 +29,10 @@ internal static class JsonMapFile
     public static bool TryRead(string path, out Dictionary<string, int> map, out string error, int minValue = int.MinValue) =>
         TryReadCore(path, out map, out error, out _, minValue);
 
+    /// <summary>UTF-8 BOM(EF BB BF)이 있으면 건너뛴 슬라이스를 돌려준다 (할당 없음).</summary>
+    internal static ReadOnlySpan<byte> StripUtf8Bom(ReadOnlySpan<byte> bytes) =>
+        bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? bytes[3..] : bytes;
+
     private static bool TryReadCore(string path, out Dictionary<string, int> map, out string error, out bool isIoError, int minValue = int.MinValue)
     {
         map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -38,6 +42,13 @@ internal static class JsonMapFile
         {
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return true;
             using var fs = File.OpenRead(path);
+            if (fs.Length >= 3)
+            {
+                Span<byte> bom = stackalloc byte[3];
+                int read = fs.Read(bom);
+                if (!(read == 3 && bom[0] == 0xEF && bom[1] == 0xBB && bom[2] == 0xBF))
+                    fs.Position = 0;
+            }
             var parsed = JsonSerializer.Deserialize<Dictionary<string, int>>(fs);
             if (parsed == null)
             {

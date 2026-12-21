@@ -329,7 +329,7 @@ internal static partial class CustomSongs
     /// <summary>기반 차트에서 가장 앞의 노트 하나만 남긴 PPP JSON (곡 폴더에 chart.json이 없을 때 템플릿).</summary>
     public static byte[] MakeFirstNoteChart(byte[] original)
     {
-        if (original == null || original.Length == 0 || JsonNode.Parse(original) is not JsonObject root)
+        if (original == null || original.Length == 0 || JsonNode.Parse(JsonMapFile.StripUtf8Bom(original)) is not JsonObject root)
             return original ?? Array.Empty<byte>();
         var kept = new JsonArray();
         double firstPos = double.MaxValue;
@@ -365,11 +365,12 @@ internal static partial class CustomSongs
         if (custom == null || custom.Length == 0) return baseChart ?? Array.Empty<byte>();
         try
         {
-            var root = JsonNode.Parse(custom)!.AsObject();
+            var root = JsonNode.Parse(JsonMapFile.StripUtf8Bom(custom)) as JsonObject
+                ?? throw new System.Text.Json.JsonException("차트 JSON 루트가 객체가 아닙니다");
             JsonObject baseRoot = null;
             if (baseChart != null && baseChart.Length > 0)
             {
-                try { baseRoot = JsonNode.Parse(baseChart) as JsonObject; }
+                try { baseRoot = JsonNode.Parse(JsonMapFile.StripUtf8Bom(baseChart)) as JsonObject; }
                 catch (Exception e) { Core.Log.Warning($"[CustomSongs] 기반 차트 JSON 파싱 실패(무시하고 진행): {e.Message}"); }
             }
             return PrepareChart(root, baseRoot, song);

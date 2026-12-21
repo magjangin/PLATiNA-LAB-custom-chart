@@ -143,9 +143,10 @@ internal static class InGameSurface_SendGameEnd_Patch
         if (!custom && (!Offline.Enabled || HookGuard.IsDisabled(Hook))) return true;
 
         FreeModePlayRecordV2 localRecord = null;
+        int finalScore = 0;
         if (!HookGuard.IsDisabled(BuildLocalRecordHook))
         {
-            try { localRecord = BuildLocalRecord(request, patternInfo); }
+            try { localRecord = BuildLocalRecord(request, patternInfo, out finalScore); }
             catch (Exception e)
             {
                 if (!HookGuard.Fail(BuildLocalRecordHook, e))
@@ -158,7 +159,7 @@ internal static class InGameSurface_SendGameEnd_Patch
             try
             {
                 __result = Success(localRecord);
-                Core.Log.Msg($"[OfflineSession] SendGameEnd 서버 전송 생략, 로컬 결과 반환 (score={FinalScore(request)})");
+                Core.Log.Msg($"[OfflineSession] SendGameEnd 서버 전송 생략, 로컬 결과 반환 (score={finalScore})");
                 return false;
             }
             catch (Exception e)
@@ -209,12 +210,12 @@ internal static class InGameSurface_SendGameEnd_Patch
     /// 직접 생성자 호출은 CreateRecordDirect로 분리했다. 같은 메서드에 두면 시그니처가 바뀔 때 JIT 단계에서 메서드 전체가 실패해 Reflection 폴백에 도달하지 못한다.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(BuildLocalRecordHook)]
-    private static FreeModePlayRecordV2 BuildLocalRecord(GameEndResult request, PatternInfo patternInfo)
+    private static FreeModePlayRecordV2 BuildLocalRecord(GameEndResult request, PatternInfo patternInfo, out int finalScore)
     {
         // SectionDetailPanelController NRE 방지: SectionRecords가 null이면 빈 배열 할당 (내부에서 예외 격리)
         EnsureSectionRecords(request);
 
-        int finalScore = FinalScore(request);
+        finalScore = FinalScore(request);
         // 서버 응답에 들어 있던 정확도/P.A.T.C.H.를 게임의 계산식으로 직접 구한다 (없으면 결과 화면이 0%, 랭크 C로 나옴)
         int accuracy = 0, mastery = 0;
         if (!HookGuard.IsDisabled(ComputeAccuracyHook))
@@ -286,7 +287,7 @@ internal static class InGameSurface_SendGameEnd_Patch
                     else if (pType.IsAssignableFrom(typeof(Il2CppSystem.Collections.Generic.List<Il2CppPlatinaLab.Main.Common.FeatureId>))) args[i] = emptyFeatureList;
                     else args[i] = pType.IsValueType ? Activator.CreateInstance(pType) : null;
                 }
-                if (ctor.Invoke(args) is FreeModePlayRecordV2 record)
+                if (ctor.Invoke(args) is FreeModePlayRecordV2 record && !record.WasCollected)
                 {
                     Core.Log.Msg($"[OfflineSession] FreeModePlayRecordV2 동적 생성 성공 (파라미터 {parms.Length}개)");
                     return record;
