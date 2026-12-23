@@ -5,6 +5,17 @@
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-23
+
+풀코스 5회차(배치 B) 패치 릴리스입니다. 게임 빌드는 그대로 `27621406` (`GameAssembly.dll` 110,165,504바이트)입니다.
+
+### 수정
+- **`mod/SteamBypassPatches.cs` (`SetDbVoiceSetDirect`):** `db`·`UserCurrentCharacter`·`UserCharacterSelectedVoiceSetId`·`VoiceSetManager.Instance`에 `is null || WasCollected` 생존 가드를 추가해 일시적 null로 인해 `DbVoiceSetHook`이 영구 비활성화되는 것을 방지했습니다.
+- **`mod/UpdateResilience.cs` (`FindBackingUncached`):** 쓰기 대상 필드 필터에 `field.IsLiteral` 제외 가드를 추가했습니다(`IsInitOnly || IsLiteral`).
+
+### 테스트 · 검증
+- Release 빌드 경고 0 / 오류 0, 오프라인 하네스 실패 0건(`[Guarded]` 97개, `[HarmonyPatch]` 66개). **인게임 실행은 하지 않았습니다.**
+
 ## [1.8.0] - 2026-12-23
 
 2026-12-23에 배포된 게임 업데이트(Build `27621406`)에 맞춘 릴리스입니다. **이 버전부터 새 빌드 전용이며 옛 빌드(`26909943`)에서는 동작하지 않습니다.**

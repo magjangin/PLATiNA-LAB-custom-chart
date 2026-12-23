@@ -261,11 +261,17 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbVoiceSetHook)]
     private static void SetDbVoiceSetDirect(RuntimeDatabase db)
     {
-        int character = db.UserCurrentCharacter.Value.CharacterId;
+        if (db is null || db.WasCollected) return;
+        var charProp = db.UserCurrentCharacter;
+        if (charProp is null || charProp.WasCollected) return;
+        int character = charProp.Value.CharacterId;
         if (character == 0) return;
         var selected = db.UserCharacterSelectedVoiceSetId;
+        if (selected is null || selected.WasCollected) return;
         if (selected.TryGetValue(character, out int current) && current != 0) return;
-        int voiceSet = Il2CppPlatinaLab.Main.Character.Voice.VoiceSetManager.Instance.GetDefaultVoiceSetId(character);
+        var voiceManager = Il2CppPlatinaLab.Main.Character.Voice.VoiceSetManager.Instance;
+        if (voiceManager is null || voiceManager.WasCollected) return;
+        int voiceSet = voiceManager.GetDefaultVoiceSetId(character);
         if (voiceSet == 0)
         {
             Offline.LogOnce("Db.VoiceSet", $"[SteamBypass] 캐릭터 {character}의 기본 음성 세트를 찾지 못함 (결과 화면이 멈출 수 있음)");

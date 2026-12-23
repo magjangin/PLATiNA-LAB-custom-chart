@@ -253,7 +253,7 @@ internal static class UpdateResilience
             foreach (var candidate in candidates)
             {
                 var field = cur.GetField(candidate, DeclaredInstanceFlags);
-                if (field != null && !(key.Write && field.IsInitOnly)) return field;
+                if (field != null && !(key.Write && (field.IsInitOnly || field.IsLiteral))) return field;
                 var prop = FindDeclaredProperty(cur, candidate, key.Write);
                 if (prop != null) return prop;
             }
