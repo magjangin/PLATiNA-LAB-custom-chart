@@ -6,7 +6,7 @@
 
 以下列出当前模组在 Unity 6（`6000.3.28f1`）IL2CPP 互操作程序集（`Il2CppPlatinaLab.Main.dll`、`Il2CppPlatinaLab.DataModel.dll`、`Il2CppHighendGames.HEAudio.dll`、`Il2CppR3.dll`、`Unity.Addressables.dll`）中实际 Hook 的方法列表。
 
-> **验证基准：** Build `26909943`（`GameAssembly.dll` 107,589,120 字节），v1.7.1，72 个 `[HarmonyPatch]`（含 44 个仅限离线）+ 3 个动态 `Locate` + 5 个可选诊断补丁。
+> **验证基准：** Build `27621406`（`GameAssembly.dll` 110,165,504 字节），v1.8.0，66 个 `[HarmonyPatch]`（含 44 个仅限离线）+ 3 个动态 `Locate` + 4 个可选诊断补丁。
 > **必需补丁（`ModHealth.s_requiredPatches`）**以粗体（**必需**）标出。只要缺少任意一个必需补丁，自制曲目注入就会自动关闭。
 
 ---
@@ -25,16 +25,11 @@
 
 | 类 | 方法 | 补丁位置 / 文件 | 作用 |
 | :--- | :--- | :--- | :--- |
-| `SongListBuilder` | **`BuildNameBanners()`**（**必需**） | Prefix（`CustomSongPatches.cs`） | 触发向 `SongDataManager` 注入 `hwa\` 自制曲目与谱面 |
-| `CategoryCacheFactory` | `CreateAll()` | Postfix（`CustomSongPatches.cs`） | 在选曲界面添加 `custom` 分类标签页 |
+| `PatternRepository` | **`BuildPatterns()`**（**必需**） | Prefix（`CustomSongPatches.cs`） | 在游戏建立曲目索引之前，把 `hwa\` 自制曲目追加到原始目录（`SongCatalog`、`PatternCatalog`、`SongMetaDataCatalog`）的数组中 |
+| `SongService` | **`ApplyUserSongs(...)`**（**必需**） | Prefix（`SongAvailability.cs`） | 在服务器返回的已拥有曲目字典中，把自制曲目加为“可用且已拥有”。官方曲目在联机时把状态记录到 `SongOwnership`（`OfflineMode=1` 时通过 `ApplyOfflineDirect` 复现记录，没有记录则锁定） |
+| `SongListCategoryDataManager` | `CreateCaches(...)` | Prefix（`CustomSongPatches.cs`） | 在选曲界面添加 `custom` 分类标签页 |
+| `SectionCache` | **`Init()`**（**必需**） | Postfix (`CustomSections.cs`) | 游戏读取区间表（谱面编号 → 区间数组）后立即加入自制谱面的区间。没有对应条目时，结算画面会因异常停住 |
 | `SongCategoryResourceCollection` | `GetDataSet(string)` | Postfix（`CustomSongPatches.cs`） | 生成 `custom` 分类 UI 资源集（`CreateDirect` + 反射回退） |
-| `SongInfo` | **`IsHiddenFromDefaultList`**（Getter，**必需**） | Prefix（`CustomSongPatches.cs`） | 取消自制曲目隐藏（`false`） |
-| `SongInfo` | **`IsAvailable()`**（**必需**） | Prefix + Postfix（`CustomSongPatches.cs`） | 自制曲目返回 `true`。官方曲目：联机时将原始结果记录至 `SongOwnership`，`OfflineMode=1` 时复现记录值（无记录则为 `false`） |
-| `SongInfo` | **`IsNotOwned()`**（**必需**） | Prefix + Postfix（`CustomSongPatches.cs`） | 自制曲目返回 `false`。官方曲目：联机记录 / 离线复现（无记录则为 `true` = 未拥有） |
-| `SongInfo` | **`IsLock()`**（**必需**） | Prefix + Postfix（`CustomSongPatches.cs`） | 自制曲目返回 `EncryptedBool false`。官方曲目：联机记录 / 离线复现（无记录则锁定） |
-| `SongInfo` | **`IsNewSongMarkTarget()`**（**必需**） | Prefix（`CustomSongPatches.cs`） | 自制曲目及 `OfflineMode=1` 下的官方曲目返回 `EncryptedBool false`（无服务器 NEW 信息），联机官方曲目保持原版 |
-| `PatternInfo` | `GetPatternFileName()` | Postfix（`CustomSongPatches.cs`） | 将自制谱面的资源文件名返回为基准谱面文件名 |
-| `PatternPlayer` | `DetermineRunning()` | Prefix + Finalizer（`CustomSongPatches.cs`） | 自制曲目中将通关演出推迟至谱面结束（`DurationMicroSec - 3s`） |
 
 ---
 
@@ -43,6 +38,7 @@
 | 类 | 方法 | 补丁位置 / 文件 | 作用 |
 | :--- | :--- | :--- | :--- |
 | `CoverManager` | `GetCoverSprite(string)` | Postfix（`CustomMedia.Patches.cs`） | 替换自制曲目封面图（24 项 LRU 缓存，Unity 6 icall 双重包装） |
+| `CoverManager` | `Display(...)` | Prefix（`CustomMedia.Patches.cs`） | 在选曲与详情界面的封面上直接显示自制图片（取消异步加载并指定 Sprite） |
 | `PreviewSoundController` | `Play(string)` | Prefix（`CustomMedia.Patches.cs`） | 追踪正在试听的自制曲目并刷新媒体缓存 |
 | `PreviewSoundController` | `Stop()` | Prefix（`CustomMedia.Patches.cs`） | 试听停止时立即释放残留的 `PreviewSong` 引用（防止音频串音与阻塞缓存淘汰） |
 | `SoundData` | `FromHEAudioClip(HEAudioClip, bool, Action)` | Prefix（`CustomMedia.Patches.cs`，未绑定未使用的 `isLooping` 参数） | 将试听与局内 BGM 替换为基于 `music.ogg`/`music.wav` 的 `HEAudioClip`（8 项 LRU 缓存） |
@@ -56,7 +52,7 @@
 | :--- | :--- | :--- | :--- |
 | `InGameSurface` | **`RequestGameStart(int)`**（**必需**） | Prefix（`OfflineSession.cs`） | 自制谱面（以及 `OfflineMode=1` 下的所有谱面）开始时拦截服务器调用并签发本地会话 |
 | `InGameSurface` | **`RenewGameSession(string)`**（**必需**） | Prefix（`OfflineSession.cs`） | 将本地会话令牌（或 `OfflineMode=1`）的续期请求处理为本地成功响应 |
-| `InGameSurface` | **`SendGameEnd(GameEndResult, PatternInfo)`**（**必需**） | Prefix（`OfflineSession.cs`） | 拦截自制曲目（以及 `OfflineMode=1` 下所有曲目）的结果上传，并通过 `AccuracyV2Formula`/`MasteryV2Formula` 生成本地结果。即使 Hook 被关闭，只要 `LastStarted` 为自制曲目也不会发送至服务器 |
+| `InGameSurface` | **`SendGameEnd(GameEndResult, Pattern)`**（**必需**） | Prefix（`OfflineSession.cs`） | 拦截自制曲目（以及 `OfflineMode=1` 下所有曲目）的结果上传，并通过 `AccuracyV2Formula`/`MasteryV2Formula` 生成本地结果。即使 Hook 被关闭，只要 `LastStarted` 为自制曲目也不会发送至服务器 |
 | `PlayDirector` | `Exit(bool)` | Prefix + Postfix（`OfflineSession.cs`） | 退出曲目时清理悬浮窗、自动游玩及当前曲目状态 |
 
 ---
@@ -65,12 +61,13 @@
 
 | 类 | 方法 | 补丁位置 / 文件 | 作用 |
 | :--- | :--- | :--- | :--- |
-| `PlayDirector` | `Awake()` | Prefix（`PlayAssist.cs`） | 热重载 `config.txt`、初始化悬浮窗、应用自动游玩（含 `IsScorable` 安全保护） |
-| `PlayDirector` | `OnDestroy()` | Postfix（`PlayAssist.cs`） | 关闭悬浮窗、恢复自动游玩、调用 `ModHealth.ReportPlay()` |
-| `InGameSettingManager` | `Save()` | Prefix + Finalizer（`PlayAssist.cs`） | 在保存前后恢复/重新应用自动游玩，防止临时生效的值写入游戏配置文件（即便发生异常也通过 Finalizer 确保恢复） |
+| `PlayDirector` | `Awake()` | Prefix（`PlayAssist.cs`） | 热重载 `config.txt`、初始化悬浮窗、准备自动演奏（仅限自制曲目或 `OfflineMode=1`） |
+| `PlayDirector` | `OnDestroy()` | Postfix（`PlayAssist.cs`） | 关闭悬浮窗、停止自动演奏、调用 `ModHealth.ReportPlay()` |
 | `PatternPlayer` | `ProcessJudgeResult(JudgeResult)` | Prefix（`PlayAssist.cs`） | 收集判定条误差并应用仅限自制曲目的 All Perfect（`PerfectHigh`） |
 | `PatternPlayer` | `ProcessTickResult(JudgmentType)` | Prefix（`PlayAssist.cs`） | 应用仅限自制曲目的长条 Tick All Perfect（`PerfectHigh`） |
 | `PatternPlayer` | `ProcessInputEvent(InputEvent)` | Prefix（`PlayOverlay.KeyViewer.cs`） | 收集按键显示器所需的原始按键输入状态 |
+
+- **自动演奏：** 游戏的 Extra 设置在构建 `27621406` 中被删除，因此不再使用 Hook，而是由 `PlayAssist.Update`（每帧）直接调用 `PatternPlayer.EnqueueInput(按键, 按下, 音符时间)`。判定按传入的时间计算，与帧率无关。
 
 *附注（`JudgmentType` 枚举）*：`Undefined`(0)、`PerfectHigh`(1)、`Perfect`(2)、`Great`(3)、`Good`(4)、`Miss`(5)。
 
@@ -82,9 +79,8 @@
 
 - `PlayDirector.TrySaveScoreAndGameOver`（Prefix）
 - `ErrorDialogCollection.APIServerError`（Prefix）
-- `InGameSettingHelper.IsScorable`（Postfix）
 - `PatternPlayer.SetPatternDataToPlay`（Prefix）
-- `AbstractPreFilteredCache.UpdatePostProcessData`（Postfix）
+- `SongListQuery.Filter`（Postfix）
 
 ---
 
@@ -102,8 +98,7 @@
 | `HttpRequestInterceptor.IsCriticalError` / `HandleCriticalError`、`ErrorDialogCollection.FatalAPIServerError` / `APIServerError` / `ShowErrorForCode`(int·SurfaceResult) / `ShowNotLoggedInDialogAndRestart` / `ShowMaintenanceDialogAndQuit` | Prefix（`SteamBypassPatches.Endpoints.cs`） | 拦截服务器错误弹窗、重启与退出。每次拦截调用 `Offline.NoteBlockedError`，警告日志按键名每 10 秒节流一次（`Offline.WarnThrottled`） |
 | `Application.Quit()` / `Quit(int)` | Prefix（`SteamBypassPatches.GameFlow.cs`） | `Offline.ShouldBlockQuit`：仅在登录完成前（启动后最多 180 秒）或拦截错误后 15 秒内（其中 1.5 秒后再次触发退出则放行，第 51 次）拦截退出（允许用户从菜单退出）。`Quit(int)` 于第 20 次新增。拦截警告按分支提示可退出条件（第 124 次） |
 | `StoryManager.IsPrologueFirstHalfRead` / `IsPrologueSecondHalfRead` / `IsStoryRead`、`TitleDirector.LoadPrologueScene`、`TutorialLauncher.Enter`、`StorySequenceDirector.AskTutorialAndProceed` / `LoadTutorialScene` | Prefix（`SteamBypassPatches.GameFlow.cs`） | 跳过序章与新手教程 |
-| `AiringCurtainController.Leave`、`FadingCurtainController.Leave`、`SongSelectDirector.Awake` / `OnSceneVisible`、`DetailViewerManager.SetSong` | Postfix（`CurtainBypassPatches.cs`，未绑定 `SetSong` 参数） | 禁用一直关闭残留的 `ACCESSING..` 幕布。`SetSong` 路径每秒限流一次，且若上次清理未发现残留幕布，则在下次场景切换信号（`Awake`·`OnSceneVisible`·`Leave`）前不再全场景查找（第 20 次） |
-| `SectionController.Initialize` | Prefix（`CurtainBypassPatches.cs`，不限模式，仅绑定 `patternInfo`） | 跳过自制谱面（无分段缓存）的初始化 |
+| `AiringCurtainController.Leave`、`FadingCurtainController.Leave`、`SongSelectDirector.Awake` / `OnSceneVisible`、`SongSelectDirector.RefreshSongView` | Postfix（`CurtainBypassPatches.cs`，未绑定 `RefreshSongView` 参数） | 禁用一直关闭残留的 `ACCESSING..` 幕布。`RefreshSongView` 路径每秒限流一次，且若上次清理未发现残留幕布，则在下次场景切换信号（`Awake`·`OnSceneVisible`·`Leave`）前不再全场景查找（第 20 次） |
 
 ---
 
@@ -111,5 +106,5 @@
 
 - `PatternPlayer.SetMainTrackToPlay` / `PreviewSoundController` 加载器 / `SoundData..ctor`：补丁未触发或 IL2CPP 后端初始化失败 → 改用 `SoundData.FromHEAudioClip`。
 - `PlayDirector.LoadGame`：被内联到 `LoadTargetPattern` 中未触发 → 改用 `IResourceLocator.Locate` 键替换。
-- `InGameSettingHelper.IsAutoPlayMode` / `InputStateMachine.Interpret`：在调用处被内联 → 改用 `ExtraScheme.SetExtra` / `PatternPlayer.ProcessInputEvent`。
+- `InputStateMachine.Interpret`：在调用处被内联 → 改用 `PatternPlayer.ProcessInputEvent`。
 - `PatternPlayer.EvaluateVideo` / `UpdateFastSlow`：`BGAPlayer.SetClip` / `ProcessJudgeResult` 已足够，故未使用。

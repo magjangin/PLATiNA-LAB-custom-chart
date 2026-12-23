@@ -6,7 +6,7 @@
 
 Unity 6（`6000.3.28f1`）IL2CPP ベースのアセンブリ（`Il2CppPlatinaLab.Main.dll`, `Il2CppPlatinaLab.DataModel.dll`, `Il2CppHighendGames.HEAudio.dll`, `Il2CppR3.dll`, `Unity.Addressables.dll`）で現在 MOD が実際にフックしているメソッドの一覧です。
 
-> **検証基準:** Build `26909943`（`GameAssembly.dll` 107,589,120 バイト）、v1.7.1、`[HarmonyPatch]` 72件（オフライン専用 44件含む）+ 動的 `Locate` 3件 + 選択診断パッチ 5件。
+> **検証基準:** Build `27621406`（`GameAssembly.dll` 110,165,504 バイト）、v1.8.0、`[HarmonyPatch]` 66件（オフライン専用 44件含む）+ 動的 `Locate` 3件 + 選択診断パッチ 4件。
 > **必須パッチ（`ModHealth.s_requiredPatches`）**は太字（**必須**）で表記しています。必須パッチが 1つでも欠落するとカスタム楽曲の注入が自動で無効になります。
 
 ---
@@ -25,16 +25,11 @@ Unity 6（`6000.3.28f1`）IL2CPP ベースのアセンブリ（`Il2CppPlatinaLab
 
 | クラス | メソッド | パッチ位置 / ファイル | 役割 |
 | :--- | :--- | :--- | :--- |
-| `SongListBuilder` | **`BuildNameBanners()`**（**必須**） | Prefix（`CustomSongPatches.cs`） | `SongDataManager` への `hwa\` カスタム楽曲・譜面注入をトリガー |
-| `CategoryCacheFactory` | `CreateAll()` | Postfix（`CustomSongPatches.cs`） | 選曲画面に `custom` カテゴリタブを追加 |
+| `PatternRepository` | **`BuildPatterns()`**（**必須**） | Prefix（`CustomSongPatches.cs`） | ゲームが楽曲索引を作る直前に、元のカタログ（`SongCatalog`・`PatternCatalog`・`SongMetaDataCatalog`）の配列へ `hwa\` カスタム楽曲を追加する |
+| `SongService` | **`ApplyUserSongs(...)`**（**必須**） | Prefix（`SongAvailability.cs`） | サーバーから届いた所持楽曲の辞書に、カスタム楽曲を「利用可能・所持」として追加。公式楽曲はオンライン時に状態を `SongOwnership` へ記録（`OfflineMode=1` では記録を `ApplyOfflineDirect` で再現、なければロック） |
+| `SongListCategoryDataManager` | `CreateCaches(...)` | Prefix（`CustomSongPatches.cs`） | 選曲画面に `custom` カテゴリタブを追加 |
+| `SectionCache` | **`Init()`**（**必須**） | Postfix (`CustomSections.cs`) | ゲームが区間テーブル（パターン番号 → 区間配列）を読み込んだ直後に、カスタムパターンの区間を追加する。登録がないとリザルト画面が例外で止まる |
 | `SongCategoryResourceCollection` | `GetDataSet(string)` | Postfix（`CustomSongPatches.cs`） | `custom` カテゴリ UI リソースセットを生成（`CreateDirect` + リフレクションフォールバック） |
-| `SongInfo` | **`IsHiddenFromDefaultList`**（Getter、**必須**） | Prefix（`CustomSongPatches.cs`） | カスタム楽曲の非表示解除（`false`） |
-| `SongInfo` | **`IsAvailable()`**（**必須**） | Prefix + Postfix（`CustomSongPatches.cs`） | カスタム楽曲は `true`。公式楽曲: オンライン時は純正結果を `SongOwnership` に記録、`OfflineMode=1` 時は記録値を再現（なければ `false`） |
-| `SongInfo` | **`IsNotOwned()`**（**必須**） | Prefix + Postfix（`CustomSongPatches.cs`） | カスタム楽曲は `false`。公式楽曲: オンライン記録 / オフライン再現（なければ `true` = 未所持） |
-| `SongInfo` | **`IsLock()`**（**必須**） | Prefix + Postfix（`CustomSongPatches.cs`） | カスタム楽曲は `EncryptedBool false`。公式楽曲: オンライン記録 / オフライン再現（なければロック状態） |
-| `SongInfo` | **`IsNewSongMarkTarget()`**（**必須**） | Prefix（`CustomSongPatches.cs`） | カスタム楽曲および `OfflineMode=1` の公式楽曲は `EncryptedBool false`（サーバー NEW 情報なし）、オンライン公式楽曲は純正動作 |
-| `PatternInfo` | `GetPatternFileName()` | Postfix（`CustomSongPatches.cs`） | カスタム譜面のリソースファイル名をベース譜面ファイル名として返却 |
-| `PatternPlayer` | `DetermineRunning()` | Prefix + Finalizer（`CustomSongPatches.cs`） | カスタム楽曲で譜面終端（`DurationMicroSec - 3s`）までクリア演出を保留 |
 
 ---
 
@@ -43,6 +38,7 @@ Unity 6（`6000.3.28f1`）IL2CPP ベースのアセンブリ（`Il2CppPlatinaLab
 | クラス | メソッド | パッチ位置 / ファイル | 役割 |
 | :--- | :--- | :--- | :--- |
 | `CoverManager` | `GetCoverSprite(string)` | Postfix（`CustomMedia.Patches.cs`） | カスタム楽曲カバー画像置換（LRU 24件キャッシュ、Unity 6 icall 二重ラッパー） |
+| `CoverManager` | `Display(...)` | Prefix（`CustomMedia.Patches.cs`） | 選曲・詳細画面のカバーにカスタム画像を直接表示（非同期ロードを取り消してスプライトを指定） |
 | `PreviewSoundController` | `Play(string)` | Prefix（`CustomMedia.Patches.cs`） | プレビュー中のカスタム楽曲を追跡しメディアキャッシュを更新 |
 | `PreviewSoundController` | `Stop()` | Prefix（`CustomMedia.Patches.cs`） | プレビュー停止時に残留 `PreviewSong` 参照を即時解除（音源汚染・キャッシュ解放ブロック防止） |
 | `SoundData` | `FromHEAudioClip(HEAudioClip, bool, Action)` | Prefix（`CustomMedia.Patches.cs`、未使用 `isLooping` 引数未バインド） | プレビュー・インゲーム BGM を `music.ogg`/`music.wav` ベースの `HEAudioClip` に置換（LRU 8件キャッシュ） |
@@ -56,7 +52,7 @@ Unity 6（`6000.3.28f1`）IL2CPP ベースのアセンブリ（`Il2CppPlatinaLab
 | :--- | :--- | :--- | :--- |
 | `InGameSurface` | **`RequestGameStart(int)`**（**必須**） | Prefix（`OfflineSession.cs`） | カスタム譜面（および `OfflineMode=1` の全譜面）開始時にサーバー呼び出しを遮断しローカルセッションを発行 |
 | `InGameSurface` | **`RenewGameSession(string)`**（**必須**） | Prefix（`OfflineSession.cs`） | ローカルセッショントークン（または `OfflineMode=1`）の更新要求をローカル成功レスポンスで処理 |
-| `InGameSurface` | **`SendGameEnd(GameEndResult, PatternInfo)`**（**必須**） | Prefix（`OfflineSession.cs`） | カスタム楽曲（および `OfflineMode=1` の全楽曲）の結果サーバー送信を遮断し、`AccuracyV2Formula`/`MasteryV2Formula` でローカル結果を生成。フックが無効化されても `LastStarted` がカスタムならサーバーに送信しない |
+| `InGameSurface` | **`SendGameEnd(GameEndResult, Pattern)`**（**必須**） | Prefix（`OfflineSession.cs`） | カスタム楽曲（および `OfflineMode=1` の全楽曲）の結果サーバー送信を遮断し、`AccuracyV2Formula`/`MasteryV2Formula` でローカル結果を生成。フックが無効化されても `LastStarted` がカスタムならサーバーに送信しない |
 | `PlayDirector` | `Exit(bool)` | Prefix + Postfix（`OfflineSession.cs`） | 楽曲退出時にオーバーレイ・オートプレイ・現在楽曲状態を整理 |
 
 ---
@@ -65,12 +61,13 @@ Unity 6（`6000.3.28f1`）IL2CPP ベースのアセンブリ（`Il2CppPlatinaLab
 
 | クラス | メソッド | パッチ位置 / ファイル | 役割 |
 | :--- | :--- | :--- | :--- |
-| `PlayDirector` | `Awake()` | Prefix（`PlayAssist.cs`） | `config.txt` ホットリロード、オーバーレイ初期化、オートプレイ適用（`IsScorable` 安全装置含む） |
-| `PlayDirector` | `OnDestroy()` | Postfix（`PlayAssist.cs`） | オーバーレイ無効化、オートプレイ復元、`ModHealth.ReportPlay()` 呼び出し |
-| `InGameSettingManager` | `Save()` | Prefix + Finalizer（`PlayAssist.cs`） | オートプレイの一時適用値がゲーム設定ファイルに保存されないよう保存前後で復元／再適用（例外発生時も Finalizer で復旧保証） |
+| `PlayDirector` | `Awake()` | Prefix（`PlayAssist.cs`） | `config.txt` ホットリロード、オーバーレイ初期化、オートプレイ準備（カスタム楽曲・`OfflineMode=1` のみ） |
+| `PlayDirector` | `OnDestroy()` | Postfix（`PlayAssist.cs`） | オーバーレイ無効化、オートプレイ停止、`ModHealth.ReportPlay()` 呼び出し |
 | `PatternPlayer` | `ProcessJudgeResult(JudgeResult)` | Prefix（`PlayAssist.cs`） | 判定バー誤差収集およびカスタム楽曲専用オールパーフェクト（`PerfectHigh`）適用 |
 | `PatternPlayer` | `ProcessTickResult(JudgmentType)` | Prefix（`PlayAssist.cs`） | カスタム楽曲専用ロングノートティック・オールパーフェクト（`PerfectHigh`）適用 |
 | `PatternPlayer` | `ProcessInputEvent(InputEvent)` | Prefix（`PlayOverlay.KeyViewer.cs`） | キービューア用生キーコード入力状態を収集 |
+
+- **オートプレイ:** ゲームの Extra 設定がビルド `27621406` で削除されたため、フックではなく `PlayAssist.Update`（毎フレーム）が `PatternPlayer.EnqueueInput(キー, 押下, ノーツ時刻)` を直接呼ぶ。判定は渡した時刻で計算されるのでフレームレートに左右されない。
 
 *参考（`JudgmentType` 列挙型）*: `Undefined`(0), `PerfectHigh`(1), `Perfect`(2), `Great`(3), `Good`(4), `Miss`(5)。
 
@@ -82,9 +79,8 @@ Unity 6（`6000.3.28f1`）IL2CPP ベースのアセンブリ（`Il2CppPlatinaLab
 
 - `PlayDirector.TrySaveScoreAndGameOver`（Prefix）
 - `ErrorDialogCollection.APIServerError`（Prefix）
-- `InGameSettingHelper.IsScorable`（Postfix）
 - `PatternPlayer.SetPatternDataToPlay`（Prefix）
-- `AbstractPreFilteredCache.UpdatePostProcessData`（Postfix）
+- `SongListQuery.Filter`（Postfix）
 
 ---
 
@@ -102,8 +98,7 @@ Unity 6（`6000.3.28f1`）IL2CPP ベースのアセンブリ（`Il2CppPlatinaLab
 | `HttpRequestInterceptor.IsCriticalError` / `HandleCriticalError`, `ErrorDialogCollection.FatalAPIServerError` / `APIServerError` / `ShowErrorForCode`(int・SurfaceResult) / `ShowNotLoggedInDialogAndRestart` / `ShowMaintenanceDialogAndQuit` | Prefix（`SteamBypassPatches.Endpoints.cs`） | サーバーエラーポップアップ・再起動・終了を遮断。遮断のたびに `Offline.NoteBlockedError`、警告ログはキーごとに 10秒に 1回（`Offline.WarnThrottled`） |
 | `Application.Quit()` / `Quit(int)` | Prefix（`SteamBypassPatches.GameFlow.cs`） | `Offline.ShouldBlockQuit`: ログイン完了前（起動後最大 180秒）またはエラー遮断後 15秒以内（そのうち 1.5秒後に再終了した場合は許可、第51次）のときのみ遮断（ユーザーのメニュー終了は許可）。`Quit(int)` は第20次追加。遮断警告は分岐別に終了可能条件を案内（第124次） |
 | `StoryManager.IsPrologueFirstHalfRead` / `IsPrologueSecondHalfRead` / `IsStoryRead`, `TitleDirector.LoadPrologueScene`, `TutorialLauncher.Enter`, `StorySequenceDirector.AskTutorialAndProceed` / `LoadTutorialScene` | Prefix（`SteamBypassPatches.GameFlow.cs`） | プロローグ・チュートリアルをスキップ |
-| `AiringCurtainController.Leave`, `FadingCurtainController.Leave`, `SongSelectDirector.Awake` / `OnSceneVisible`, `DetailViewerManager.SetSong` | Postfix（`CurtainBypassPatches.cs`、`SetSong` 引数未バインド） | 閉じたまま残った `ACCESSING..` カーテンを無効化。`SetSong` 経路は 1秒に 1回に制限し、直前の整理で残留カーテンがなければ次のシーン遷移信号（`Awake`・`OnSceneVisible`・`Leave`）までシーン全体探索をスキップ（第20次） |
-| `SectionController.Initialize` | Prefix（`CurtainBypassPatches.cs`、モード不問、`patternInfo` のみバインド） | カスタム譜面（セクションキャッシュなし）は初期化をスキップ |
+| `AiringCurtainController.Leave`, `FadingCurtainController.Leave`, `SongSelectDirector.Awake` / `OnSceneVisible`, `SongSelectDirector.RefreshSongView` | Postfix（`CurtainBypassPatches.cs`、`RefreshSongView` 引数未バインド） | 閉じたまま残った `ACCESSING..` カーテンを無効化。`RefreshSongView` 経路は 1秒に 1回に制限し、直前の整理で残留カーテンがなければ次のシーン遷移信号（`Awake`・`OnSceneVisible`・`Leave`）までシーン全体探索をスキップ（第20次） |
 
 ---
 
@@ -111,5 +106,5 @@ Unity 6（`6000.3.28f1`）IL2CPP ベースのアセンブリ（`Il2CppPlatinaLab
 
 - `PatternPlayer.SetMainTrackToPlay` / `PreviewSoundController` ローダー / `SoundData..ctor`: パッチ未発火または IL2CPP バックエンド初期化失敗 → `SoundData.FromHEAudioClip` で代替。
 - `PlayDirector.LoadGame`: `LoadTargetPattern` にインライン化され未発火 → `IResourceLocator.Locate` キー置換で代替。
-- `InGameSettingHelper.IsAutoPlayMode` / `InputStateMachine.Interpret`: 呼び出し側へインライン化 → `ExtraScheme.SetExtra` / `PatternPlayer.ProcessInputEvent` で代替。
+- `InputStateMachine.Interpret`: 呼び出し側へインライン化 → `PatternPlayer.ProcessInputEvent` で代替。
 - `PatternPlayer.EvaluateVideo` / `UpdateFastSlow`: `BGAPlayer.SetClip` / `ProcessJudgeResult` で十分なため未使用。

@@ -4,7 +4,7 @@
 
 # PLATiNA LAB 譜面（PPP）形式 & カスタム譜面ガイド
 
-初期ダンプ実測: 2026-10-30、`FourLines_Easy`（`Build 25981392`）、現在の検証基準: `Build 26909943`（v1.6.19）。
+初期ダンプ実測: 2026-10-30、`FourLines_Easy`（`Build 25981392`）、現在の検証基準: `Build 27621406`（v1.8.0）。
 
 ## 使い方
 1. `UserData\MelonPreferences.cfg` の `[PLATiNALAB]` セクションで `DumpCharts = true` を設定してから任意の曲を一度プレイ → `UserData\PLATiNALAB\ChartDump\{パターンキー}.json` が生成される（MelonLoader ログに `원본 차트: {パターンキー}` を出力）
@@ -40,6 +40,11 @@
 - BGM は `position: 1` から開始 → 1番小節の先頭が音源 0秒。
 - 4/4・固定 BPM 時の秒換算: `(position - 1) × 4 × 60 / bpm`。
   （BMS の tick 換算と同じ: 1小節 = 4拍 = `240 / bpm` 秒）
+
+## 区間（sections）
+- 選曲画面の区間バーと、リザルト画面の区間別成績に使われる。判定・タイミングには影響しない。
+- `name` はゲームの区間種別名（`NOTES`、`DRILL`、`JACKS`、`BASS`、`STREAM`、`LONG`、`CHAOS`、`DOUBLE`、`STAIR`、`POLY`、`MIX`、`TRICK`、`SWING`）、`startPosition` は開始位置（小節）。
+- ビルド `27621406` の公式楽曲は区間が 5 個ある。カスタム譜面の区間がそれより少ない場合、MOD が最も長い区間から半分に分けて数を合わせる（v1.8.0）。BMS には区間がないため `NOTES` 5 個になる。
 
 ## ノート
 - `key`: レーン 1〜4（FourLines 基準）。`keys` は同じ値の配列（同時押し用とみられる） — 両方揃えて記述する。

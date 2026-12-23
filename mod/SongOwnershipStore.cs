@@ -75,6 +75,33 @@ internal sealed class SongOwnershipStore
     }
 
     /// <summary>
+    /// 게임의 곡 상태(ESD 사용 가능·사용자 보유)를 판정 3종으로 풀어 기록한다. 하나라도 바뀌었으면 true.
+    /// 대응(선곡 화면 실측): 사용 가능 = 둘 다 참, 미보유 = ESD 사용 불가, 잠김 = 보유하지 않음.
+    /// </summary>
+    public bool RecordState(string songId, bool esdAvailable, bool userOwned)
+    {
+        bool changed = Record(songId, Available, esdAvailable && userOwned);
+        changed |= Record(songId, NotOwned, !esdAvailable);
+        changed |= Record(songId, Lock, !userOwned);
+        return changed;
+    }
+
+    /// <summary>
+    /// 기록을 게임의 곡 상태로 되돌린다. 기록이 하나도 없으면 false와 함께 둘 다 거짓(잠김).
+    /// 예전 빌드가 남긴 일부 판정만 있는 기록도 받으며, 서로 어긋나면 잠긴 쪽을 고른다.
+    /// </summary>
+    public bool ResolveState(string songId, out bool esdAvailable, out bool userOwned)
+    {
+        bool availableKnown = TryGet(songId, Available, out bool available);
+        bool notOwnedKnown = TryGet(songId, NotOwned, out bool notOwned);
+        bool lockKnown = TryGet(songId, Lock, out bool locked);
+        esdAvailable = notOwnedKnown ? !notOwned : available;
+        userOwned = lockKnown ? !locked : available;
+        if (availableKnown && !available && esdAvailable) userOwned = false;
+        return availableKnown || notOwnedKnown || lockKnown;
+    }
+
+    /// <summary>
     /// 62차: 시작 때 읽지 못한(잠긴) 기록 파일을 나중에 읽었을 때 합친다. 이번 실행에서 이미 기록한 판정은 그대로 두고,
     /// 기록이 없는 판정만 파일 값으로 채운다. 합친 판정 수를 돌려준다.
     /// </summary>

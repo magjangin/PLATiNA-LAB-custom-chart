@@ -34,14 +34,14 @@ static class ReflectCheck
             return 1;
         }
 
-        // 자기 검증: CanResolve가 항상 true/false가 되는 퇴행을 막는다. SongInfo.Id는 getter만 있어
+        // 자기 검증: CanResolve가 항상 true/false가 되는 퇴행을 막는다. SongCatalog.Entry.Id는 getter만 있어
         // 인터롭 백킹 프로퍼티(_Id_k__BackingField)로만 쓸 수 있다 — 10차까지의 필드 전용 탐색은 여기서 false였다.
-        var songInfo = Type.GetType("Il2CppPlatinaLab.Main.Catalog.Scheme.Song.SongInfo, Il2CppPlatinaLab.Main", throwOnError: false);
-        if (songInfo == null
-            || !(bool)canResolve.Invoke(null, new object[] { songInfo, "Id", true })
-            || (bool)canResolve.Invoke(null, new object[] { songInfo, "__no_such_member__", false }))
+        var songEntry = Type.GetType("Il2CppPlatinaLab.DataModel.Catalog.SongCatalog+Entry, Il2CppPlatinaLab.DataModel", throwOnError: false);
+        if (songEntry == null
+            || !(bool)canResolve.Invoke(null, new object[] { songEntry, "Id", true })
+            || (bool)canResolve.Invoke(null, new object[] { songEntry, "__no_such_member__", false }))
         {
-            Console.WriteLine("   [FAIL Reflect] CanResolve 자기 검증 실패 (SongInfo.Id 쓰기 = true, 없는 이름 = false 기대)");
+            Console.WriteLine("   [FAIL Reflect] CanResolve 자기 검증 실패 (SongCatalog.Entry.Id 쓰기 = true, 없는 이름 = false 기대)");
             return 1;
         }
 

@@ -1,17 +1,16 @@
 using System.Text.Json.Nodes;
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppPlatinaLab.Main.Catalog;
-using Il2CppPlatinaLab.Main.Catalog.Scheme.Song;
 using MelonLoader.Utils;
 
 namespace PLATiNALAB.Mod;
 
 /// <summary>
 /// 선곡 화면에 "custom" 카테고리를 추가하고, hwa\ 폴더의 곡들을 기존 곡을 복제해 넣는다.
-/// - 곡 데이터(SongInfo/PatternInfo/SongMetaDataInfo)는 기반 패턴(BasePatternKey)의 것을 복제.
-/// - 패턴 FilePath는 기반 곡 그대로 둬서 Addressables 차트 로드가 성공하게 하고,
+/// - 게임이 곡·패턴 색인을 만들기 직전(PatternRepository.BuildPatterns)에 원본 카탈로그(SongCatalog·PatternCatalog·SongMetaDataCatalog)에
+///   기반 패턴(BasePatternKey)의 항목을 복제해 추가한다 → 그 뒤의 조회·정렬·검색·기록은 전부 게임 자체 경로로 동작한다 (빌드 27621406부터).
+/// - 패턴 Filepath는 기반 곡 그대로 둬서 Addressables 차트 로드가 성공하게 하고,
 ///   실제 차트는 CustomCharts의 Parse 후킹에서 곡 폴더의 chart.json으로 교체된다.
-/// - PatternIndex는 존재하지 않는 값(990001~)을 써서 서버 기록/랭킹에 원곡 이름으로 점수가 올라가지 않게 한다.
+/// - 패턴 번호는 존재하지 않는 값(990001~)을 써서 서버 기록/랭킹에 원곡 이름으로 점수가 올라가지 않게 한다.
 /// </summary>
 internal static partial class CustomSongs
 {
@@ -32,21 +31,18 @@ internal static partial class CustomSongs
     /// </summary>
     public static volatile CustomChart LastStarted;
 
-    /// <summary>기반 패턴의 리소스 파일명. 커스텀 패턴도 이 리소스를 로드해야 Parse 후킹까지 도달한다.</summary>
-    internal static volatile string s_baseFileName;
     /// <summary>
-    /// 기반 곡 SongInfo. PlayDirector.LoadGame은 차트 등 리소스 주소를 SongInfo.Id로 만든다
-    /// (실측: Concat(prefix, SongInfo.Id, sep, GetPatternFileName()) → Addressables.LoadAssetAsync).
+    /// 기반 곡 ID. 게임은 차트·음원·BGA 주소를 곡 ID로 만든다 (Pattern.AssetAddress = "Data/Patterns/" + GroupId + "/" + Filepath + ".ppp").
     /// 그래서 Addressables 키의 커스텀 ID를 이 곡 ID로 치환한다 (AddressableKeyRedirect).
     /// </summary>
-    internal static SongInfo s_baseSong;
-    /// <summary>s_baseSong.Id를 관리 문자열로 한 번만 받아 둔다 (Locate·음원 훅에서 매번 IL2CPP 문자열을 변환하지 않도록).</summary>
     internal static volatile string s_baseSongId;
+    /// <summary>기반 패턴 번호 (공식 곡의 구간 수를 읽는 데 쓴다).</summary>
+    internal static int BasePatternId;
 
-    /// <summary>커스텀 곡이 게임 데이터에 들어갔는지. 그 전에는 커스텀 SongInfo가 없으므로 SongInfo 훅이 Id를 읽지 않고 넘어간다.</summary>
+    /// <summary>커스텀 곡이 게임 카탈로그에 들어갔는지.</summary>
     public static volatile bool Injected;
 
-    // 곡 ID·패턴 번호·차트 키 → 곡/차트 사전. 선곡·판정 훅이 일반 곡마다 조회하므로 목록 순회 대신 사전을 쓴다.
+    // 곡 ID·패턴 번호·차트 키 → 곡/차트 사전. 선곡·리소스 훅이 일반 곡마다 조회하므로 목록 순회 대신 사전을 쓴다.
     // Scan에서 새 사전을 만들어 통째로 바꿔 끼운다 (다른 스레드는 읽기만 함).
     private static Dictionary<string, CustomSong> s_byId = new();
     private static Dictionary<int, CustomChart> s_byPatternIndex = new();
@@ -82,17 +78,16 @@ internal static partial class CustomSongs
 
     public static CustomChart ByKey(string key) => key != null && s_byKey.TryGetValue(key, out var c) ? c : null;
 
-    // 인터롭 게터(PatternIndex, Id)는 il2cpp_runtime_invoke를 거치고 Id는 관리 문자열까지 만든다.
-    // 모든 곡·패턴에서 도는 판정 훅은 백킹 필드를 직접 읽고, 처음 32건은 게터 결과와 맞춰 본다 (NativeField 설명 참고).
-    internal const string PatternIndexHook = "PatternInfo.PatternIndex";
-    private static readonly NativeField s_patternIndexField = new("PatternInfo.PatternIndex", "<PatternIndex>k__BackingField");
-    private static readonly NativeField s_songIdField = new("SongInfo.Id", "<Id>k__BackingField");
+    internal const string PatternIndexHook = "Pattern.PatternId";
 
-    /// <summary>PatternInfo.PatternIndex를 직접 읽는 격리 래퍼 (사전 점검 실패 시 즉시 단락해 매 호출 예외 반복 차단).</summary>
-    public static CustomChart Of(PatternInfo info)
+    /// <summary>
+    /// 게임 패턴 → 커스텀 차트 (일반 곡이면 null). Pattern은 int 하나짜리 값 타입이라 번호를 IL2CPP 호출 없이 읽는다.
+    /// 필드 접근은 격리한다 (사전 점검 실패 시 즉시 단락해 매 호출 예외 반복 차단).
+    /// </summary>
+    public static CustomChart Of(Pattern pattern)
     {
-        if (info is null || s_byPatternIndex.Count == 0 || HookGuard.IsDisabled(PatternIndexHook)) return null;
-        try { return OfDirect(info); }
+        if (s_byPatternIndex.Count == 0 || HookGuard.IsDisabled(PatternIndexHook)) return null;
+        try { return ByPatternIndex(ReadPatternId(pattern)); }
         catch (Exception e)
         {
             HookGuard.Fail(PatternIndexHook, e, required: true);
@@ -101,110 +96,9 @@ internal static partial class CustomSongs
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(PatternIndexHook, required: true)]
-    private static CustomChart OfDirect(PatternInfo info)
-    {
-        if (info is null || info.WasCollected) return null;
-        // SongInfo·PatternInfo는 게임 record라 `== null`이 인터롭에서 op_Equality(il2cpp_runtime_invoke)가 된다 → `is null` (하네스 [Body] 검사)
-        if (s_patternIndexField.TryReadInt32(info.Pointer, out int native))
-        {
-            if (!s_patternIndexField.NeedsSelfCheck) return ByPatternIndex(native);
-            int managed = info.PatternIndex;
-            s_patternIndexField.ReportCheck(native == managed, $"{native} != {managed}");
-            return ByPatternIndex(managed);
-        }
-        return ByPatternIndex(info.PatternIndex);
-    }
+    private static int ReadPatternId(Pattern pattern) => pattern._PatternId_k__BackingField;
 
-    public static bool IsCustom(PatternInfo info) => Of(info) != null;
-
-    private const string SongIdHook = "SongInfo.Id";
-
-    /// <summary>
-    /// SongInfo 판정 훅(IsHiddenFromDefaultList/IsNewSongMarkTarget)용.
-    /// 주입 전에는 Id를 읽지 않고, 주입 후에는 Id 백킹 필드의 IL2CPP 문자열에서 접두사(hwa_)를 직접 확인한다.
-    /// </summary>
-    public static bool IsCustomSong(SongInfo song) =>
-        Injected && s_byId.Count > 0 && TryReadCustomOrId(song, resolveIfNotCustom: false, out _);
-
-    /// <summary>
-    /// 커스텀 곡 여부 판정과 공식 곡 ID 읽기를 네이티브 필드 1회 조회로 함께 처리한다 (선곡 스크롤 핫패스).
-    /// 커스텀 곡이면 true, 공식 곡이면 false와 함께 캐시된 songId를 돌려준다.
-    /// </summary>
-    public static bool TryCheckCustomOrReadId(SongInfo song, out string songId) =>
-        TryReadCustomOrId(song, resolveIfNotCustom: true, out songId);
-
-    private static bool TryReadCustomOrId(SongInfo song, bool resolveIfNotCustom, out string songId)
-    {
-        songId = null;
-        if (song is null || song.WasCollected || HookGuard.IsDisabled(SongIdHook)) return false;
-        bool checkCustom = Injected && s_byId.Count > 0;
-        try
-        {
-            if (s_songIdField.TryReadPointer(song.Pointer, out var idPtr))
-            {
-                if (!s_songIdField.NeedsSelfCheck)
-                {
-                    if (checkCustom && NativeStrings.StartsWith(idPtr, IdPrefix))
-                    {
-                        var id = ResolveSongIdFromPtr(idPtr);
-                        if (IsCustomId(id)) return true;
-                        songId = id;
-                        return false;
-                    }
-                    if (resolveIfNotCustom) songId = ResolveSongIdFromPtr(idPtr);
-                    return false;
-                }
-                // 접두사 판정만 비교하면 일반 곡(모두 false)으로는 잘못된 오프셋을 못 잡는다 → 문자열 전체를 비교
-                var managed = ReadSongId(song);
-                s_songIdField.ReportCheck(NativeStrings.EqualsManaged(idPtr, managed), $"'{managed}'");
-                if (checkCustom && IsCustomId(managed)) return true;
-                songId = managed;
-                return false;
-            }
-            var fallback = ReadSongId(song);
-            if (checkCustom && IsCustomId(fallback)) return true;
-            songId = fallback;
-            return false;
-        }
-        catch (Exception e)
-        {
-            HookGuard.Fail(SongIdHook, e, required: true);
-            return false;
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("SongInfo.Id", required: true)]
-    private static string ReadSongId(SongInfo song) => song.Id;
-
-    /// <summary>EncryptedBool 암시 변환을 훅 본문 밖으로 뺀다 (변환 연산자가 바뀌어도 훅 본문 JIT가 실패하지 않게).</summary>
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("EncryptedBool")]
-    internal static Il2CppPlatinaLab.Common.EncryptedPrimitives.EncryptedBool EncryptedFalse() => false;
-
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("EncryptedBool")]
-    internal static Il2CppPlatinaLab.Common.EncryptedPrimitives.EncryptedBool EncryptedOf(bool value) => value;
-
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("EncryptedBool")]
-    internal static bool DecodeEncrypted(Il2CppPlatinaLab.Common.EncryptedPrimitives.EncryptedBool value) => value;
-
-    // 판정 게터는 곡마다 여러 번(로딩 스레드 포함) 불린다 → lock 없이 읽는 ConcurrentDictionary (21차, 예전엔 조회마다 lock 2회)
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<IntPtr, string> s_idByNativeString = new();
-    private static int s_idByNativeStringCount;
-
-    private static string ResolveSongIdFromPtr(IntPtr idPtr)
-    {
-        if (idPtr == IntPtr.Zero) return null;
-        if (s_idByNativeString.TryGetValue(idPtr, out var cached) && NativeStrings.EqualsManaged(idPtr, cached)) return cached;
-        var id = Il2CppInterop.Runtime.IL2CPP.Il2CppStringToManaged(idPtr);
-        if (id == null) return null;
-        if (Volatile.Read(ref s_idByNativeStringCount) >= 8192)
-        {
-            s_idByNativeString.Clear(); // 카탈로그 재생성이 반복돼도 무한히 자라지 않게
-            Volatile.Write(ref s_idByNativeStringCount, 0);
-        }
-        if (s_idByNativeString.TryAdd(idPtr, id)) Interlocked.Increment(ref s_idByNativeStringCount);
-        else s_idByNativeString[idPtr] = id;
-        return id;
-    }
+    public static bool IsCustom(Pattern pattern) => Of(pattern) != null;
 
     public static void Scan()
     {
@@ -360,7 +254,7 @@ internal static partial class CustomSongs
     /// 게임은 Data/Patterns/{기반곡}/{sound}를 Addressables로 로드하므로 존재하는 이름이어야 로딩이 통과한다.
     /// 실제 재생 음원은 SoundData.FromHEAudioClip 패치에서 music.ogg로 교체된다.
     /// </summary>
-    public static byte[] PrepareChart(byte[] custom, byte[] baseChart, CustomSong song)
+    public static byte[] PrepareChart(byte[] custom, byte[] baseChart, CustomChart chart)
     {
         if (custom == null || custom.Length == 0) return baseChart ?? Array.Empty<byte>();
         try
@@ -373,12 +267,12 @@ internal static partial class CustomSongs
                 try { baseRoot = JsonNode.Parse(JsonMapFile.StripUtf8Bom(baseChart)) as JsonObject; }
                 catch (Exception e) { Core.Log.Warning($"[CustomSongs] 기반 차트 JSON 파싱 실패(무시하고 진행): {e.Message}"); }
             }
-            return PrepareChart(root, baseRoot, song);
+            return PrepareChart(root, baseRoot, chart);
         }
         catch (Exception e)
         {
             // 47차: 예전에는 깨진 custom JSON을 그대로 돌려줘 게임 파서가 로딩 중 실패했다 → 기반 차트의 첫 노트 템플릿으로 진행
-            Core.Log.Error($"[CustomSongs] {song?.Id} 차트 JSON이 깨져 첫 노트 템플릿으로 대체합니다 (차트 파일을 확인하세요): {e.Message}");
+            Core.Log.Error($"[CustomSongs] {chart?.Song?.Id} 차트 JSON이 깨져 첫 노트 템플릿으로 대체합니다 (차트 파일을 확인하세요): {e.Message}");
             if (baseChart != null && baseChart.Length > 0)
             {
                 try { return MakeFirstNoteChart(baseChart); }
@@ -390,8 +284,9 @@ internal static partial class CustomSongs
     }
 
     /// <summary>이미 파싱된 JsonObject를 재직렬화/재파싱 없이 마무리하고 UTF-8 바이트로 1회 직렬화한다.</summary>
-    public static byte[] PrepareChart(JsonObject root, JsonObject baseRoot, CustomSong song)
+    public static byte[] PrepareChart(JsonObject root, JsonObject baseRoot, CustomChart chart)
     {
+        var song = chart.Song;
         try
         {
             string baseSound = null;
@@ -419,6 +314,7 @@ internal static partial class CustomSongs
             ExtendToMediaLength(root, song);
             if (BmsConverter.ReadDouble(root["endPosition"], 0) <= 0)
                 root["endPosition"] = 10;
+            chart.Sections = SectionLayout.Normalize(root, CustomSections.RequiredCount);
             return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(root);
         }
         catch (Exception e)

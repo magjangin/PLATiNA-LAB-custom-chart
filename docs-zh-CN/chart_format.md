@@ -4,7 +4,7 @@
 
 # PLATiNA LAB 谱面（PPP）格式 & 自制谱面指南
 
-初期转储实测：2026-10-30，`FourLines_Easy`（`Build 25981392`）；当前验证基准：`Build 26909943`（v1.6.19）。
+初期转储实测：2026-10-30，`FourLines_Easy`（`Build 25981392`）；当前验证基准：`Build 27621406`（v1.8.0）。
 
 ## 用法
 1. 在 `UserData\MelonPreferences.cfg` 的 `[PLATiNALAB]` 节中将 `DumpCharts = true` 后游玩一次任意曲目 → 生成 `UserData\PLATiNALAB\ChartDump\{谱面键}.json`（MelonLoader 日志输出 `원본 차트: {谱面键}`）
@@ -40,6 +40,11 @@
 - BGM 从 `position: 1` 开始 → 第 1 小节开头对应音频 0 秒。
 - 4/4 拍、固定 BPM 时的秒数换算：`(position - 1) × 4 × 60 / bpm`。
   （与 BMS tick 换算一致：1 小节 = 4 拍 = `240 / bpm` 秒）
+
+## 区间（sections）
+- 用于选曲画面的区间条和结算画面的分段成绩，不影响判定与节拍。
+- `name` 是游戏的区间类型名（`NOTES`、`DRILL`、`JACKS`、`BASS`、`STREAM`、`LONG`、`CHAOS`、`DOUBLE`、`STAIR`、`POLY`、`MIX`、`TRICK`、`SWING`），`startPosition` 是起始位置（小节）。
+- 版本 `27621406` 的官方曲目有 5 个区间。自制谱面的区间较少时，模组会从最长的区间开始对半拆分，直到数量一致（v1.8.0）。BMS 没有区间，因此会得到 5 个 `NOTES` 区间。
 
 ## 音符
 - `key`：轨道 1~4（以 FourLines 为准）。`keys` 为相同值的数组（似乎用于同时输入）——两者需保持一致。

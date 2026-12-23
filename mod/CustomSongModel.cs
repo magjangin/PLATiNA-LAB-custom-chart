@@ -1,7 +1,5 @@
 using System.Text.Json.Nodes;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
-using Il2CppPlatinaLab.Main.Catalog;
-using Il2CppPlatinaLab.Main.Catalog.Scheme.Song;
 using MelonLoader.Utils;
 
 namespace PLATiNALAB.Mod;
@@ -261,11 +259,12 @@ internal sealed class CustomChart
     public CustomSong Song;
     /// <summary>info.txt에 적힌 난이도 이름 (차트 파일명에 사용)</summary>
     public string Difficulty;
-    /// <summary>게임 _difficultyTypeInfos에 실제로 있는 난이도 키 (Inject에서 결정)</summary>
+    /// <summary>게임 난이도 카탈로그(DifficultyType)에 실제로 있는 난이도 키 (Inject에서 결정)</summary>
     public string GameDifficulty;
     public int Level;
     public int PatternIndex;
-    public PatternInfo Pattern;
+    /// <summary>마지막으로 읽은 차트의 구간 (초). 차트를 읽기 전에는 null. 게임 입출력 스레드가 쓰고 메인 스레드가 읽는다.</summary>
+    public volatile List<ChartSection> Sections;
     private MediaSlot _bms;
 
     /// <summary>곡 폴더에 BMS가 있으면 이걸 변환해서 쓴다 (JSON보다 우선). 파일명에 난이도가 들어간 BMS → 없으면 첫 BMS. 5초 캐시 + RefreshMedia로 갱신.</summary>

@@ -1,9 +1,7 @@
 using HarmonyLib;
-using Il2CppPlatinaLab.Main.Catalog.Scheme.Song;
 using Il2CppPlatinaLab.Main.Director;
 using Il2CppPlatinaLab.Main.Result;
 using Il2CppPlatinaLab.Main.SceneLoader.Curtain;
-using Il2CppPlatinaLab.Main.Select.DetailViewer;
 
 namespace PLATiNALAB.Mod;
 
@@ -11,14 +9,13 @@ namespace PLATiNALAB.Mod;
 /// 오프라인 환경에서 씬 전환 시 닫힌 ACCESSING.. 아이캐치 커튼이 열리지 않고 멈추는 현상을 해소하고,
 /// 선곡 화면(SongSelect) 노출 시 잔류 커튼을 즉시 비활성화한다.
 /// 커튼 정리는 OfflineMode=1(<see cref="Offline.Enabled"/>)일 때만 한다 — 온라인에서는 게임 원본 연출 그대로 (19차 감사).
-/// SectionController.Initialize 방어는 커스텀 곡 전용이라 모드와 무관하게 동작한다.
 /// </summary>
 internal static class CurtainBypassManager
 {
     private const string Hook = "CurtainBypassManager.Dismiss";
 
     /// <summary>
-    /// 곡을 넘길 때마다(DetailViewerManager.SetSong) 씬 전체 FindObjectsOfType을 두 번 돌던 것을 줄인다.
+    /// 곡을 넘길 때마다(SongSelectDirector.RefreshSongView) 씬 전체 FindObjectsOfType을 두 번 돌던 것을 줄인다.
     /// 잔류 커튼은 씬 전환 직후에만 생기므로, 곡 변경으로 인한 정리는 마지막 정리 후 1초 안이면 건너뛴다.
     /// </summary>
     private const long ThrottleMs = 1_000;
@@ -205,17 +202,17 @@ internal static class SongSelectDirector_OnSceneVisible_Patch
 }
 
 [OfflineOnly]
-[HarmonyPatch(typeof(DetailViewerManager), nameof(DetailViewerManager.SetSong))]
-internal static class DetailViewerManager_SetSong_Patch
+[HarmonyPatch(typeof(SongSelectDirector), nameof(SongSelectDirector.RefreshSongView))]
+internal static class SongSelectDirector_RefreshSongView_Patch
 {
-    private const string Hook = "DetailViewerManager.SetSong";
+    private const string Hook = "SongSelectDirector.RefreshSongView";
 
     private static void Postfix()
     {
         if (!Offline.Enabled || HookGuard.IsDisabled(Hook)) return;
         try
         {
-            HandleSetSong();
+            HandleSongChanged();
         }
         catch (Exception e)
         {
@@ -223,39 +220,9 @@ internal static class DetailViewerManager_SetSong_Patch
         }
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("DetailViewerManager.SetSong")]
-    private static void HandleSetSong()
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded("SongSelectDirector.RefreshSongView")]
+    private static void HandleSongChanged()
     {
         CurtainBypassManager.DismissAllCurtains(throttled: true);
-    }
-}
-
-[HarmonyPatch(typeof(SectionController), nameof(SectionController.Initialize))]
-internal static class SectionController_Initialize_Patch
-{
-    private const string Hook = "SectionController.Initialize";
-
-    private static bool Prefix(PatternInfo patternInfo)
-    {
-        if (HookGuard.IsDisabled(Hook)) return true;
-        try
-        {
-            return CheckPattern(patternInfo);
-        }
-        catch (Exception e)
-        {
-            HookGuard.Fail(Hook, e);
-            return true;
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("SectionController.Initialize")]
-    private static bool CheckPattern(PatternInfo patternInfo)
-    {
-        // 커스텀 곡은 오프라인 섹션 캐시가 없으므로 불필요한 오류 로그 없이 안전하게 건너뜀
-        // CustomSongs.IsCustom은 NativeField로 PatternIndex를 직접 읽어 일반 곡에서 GroupId 문자열 할당을 없앤다 (26차)
-        if (patternInfo is not null && !patternInfo.WasCollected && CustomSongs.IsCustom(patternInfo))
-            return false;
-        return true;
     }
 }

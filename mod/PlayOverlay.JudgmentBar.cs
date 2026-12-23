@@ -1,7 +1,8 @@
 using System.Text;
 using Il2CppInterop.Runtime;
 using Il2CppPlatinaLab.Main;
-using Il2CppPlatinaLab.Main.InGame.Pattern.Note;
+using Il2CppPlatinaLab.Main.InGame.Note;
+using Il2CppPlatinaLab.Main.Record;
 using Il2CppTMPro;
 using UnityEngine;
 using UnityEngine.UI;

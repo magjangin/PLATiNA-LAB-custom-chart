@@ -2,15 +2,14 @@
 
 > `AGENTS.md`에서 2026-12-01에 분리한 원문입니다 (내용 무손실, 상대 링크만 `../../` 기준으로 보정). 허브: [AGENTS.md](../../AGENTS.md)
 
-## 0. 새 빌드 `27621406` 이식 (2026-12-23 조사만 함, 미착수)
+## 0. 새 빌드 `27621406` 이식 (2026-12-23 완료, v1.8.0)
 
-새 빌드의 인터롭을 게임을 켜지 않고 만들어 모드를 빌드해 본 결과다. 컴파일 오류 약 100개, 하네스는 패치 클래스의 특성에 적힌 타입을 못 찾아 중단된다. **게임에서 켜 본 것은 아니다.**
+실제 게임에서 확인한 것은 [CHANGELOG.md](../../CHANGELOG.md) 1.8.0 항목에 있다. 남은 것:
 
-- **없어진 타입(다시 분석해야 함):** `Main.Catalog`의 `SongDataManager`·`SongListBuilder`, `Main.Catalog.Scheme.Song`의 `SongInfo`·`PatternInfo`·`SongMetaDataInfo`, `Main.Select.Category.CategoryCacheFactory`와 `Cache.*` 전부, `Main.Select.V2.SongSelectDataContext`, `Main.Select.DetailViewer.DetailViewerManager`, `Main.Result.SectionController`, `Main.InGame.Score.ScoreRecorder`. 곡 정보는 `Main.Catalog.Song`·`Main.Catalog.Pattern`(예전 `DataModel.Catalog.*`)으로 옮겨 간 것으로 보이지만 대응 관계는 확인하지 않았다.
-- **이름공간만 옮겨진 타입(찾아 바꾸기 수준):** `Main.InGame.Pattern.{PatternParser, PatternData, NoteEntity, BarEntity, ShiftEntity, …}` → `Main.PatternData.*`, `Main.InGame.Pattern.Note.{AbstractNote, JudgeResult, LongNote, …}` → `Main.InGame.Note.*`, `JudgmentType`·`ClearType` → `Main.Record.*`, `Main.InGame.Score.GameEndResultSnapShot` → `Main.Record.Score.*`, `Main.InGame.Score.Schema.GameEndResult` → `Main.Record.Score.Schema.*`, `Main.InGame.Modifier.*` → `Main.PatternData.Modifier.*`.
-- **영향 받는 파일:** `CustomSongPatches.cs`, `CustomSongs*.cs`, `CustomSongModel.cs`, `CustomCharts.cs`, `OfflineSession.cs`, `CurtainBypassPatches.cs`, `DiagnosticPatches.cs`, `PlayAssist.cs`, `PlayOverlay*.cs`. 차트 읽기·판정바·키뷰어 쪽은 이름공간만 바꾸면 될 가능성이 크고, 곡 목록 주입과 선곡 화면이 큰일이다.
-- **게임을 켜지 않고 새 인터롭 만드는 법:** 게임의 `Cpp2IL.exe --game-path <게임> --exe-name "PLATiNA LAB" --output-as dummydll --use-processor attributeanalyzer,attributeinjector,callanalyzer --output-to <임시>` → `OneMoreMix-unity-il2cpp`의 `tools/InteropGen`(커밋 `3172467` 시점 소스, MelonLoader 0.7.3용. 이후 고친 것은 0.7.5용이라 빌드되지 않는다)으로 생성. 두 단계 합쳐 1분 남짓이다. 결과 폴더를 `-p:GameRoot=`와 `PLATINALAB_GAME`으로 넘기면 빌드와 하네스를 돌릴 수 있다.
-- 옛 빌드로 계속 쓰려면 DepotDownloader로 `26909943`을 따로 받아야 한다.
+- **아직 확인 안 함:** 온라인 공식 곡을 끝까지 쳐서 결과가 서버로 정상 전송되는지(시작·원본 차트 진행까지만 확인), 사람이 직접 친 판정, `UserData\PLATiNALAB\CustomCharts` 덮어쓰기와 `DumpCharts`(암호화 스트림 처리는 같은 경로라 될 것으로 보임).
+- **알려진 흠 (멈추지는 않음):** `OfflineMode=1` 선곡 화면에서 `CampaignManager.get_MainCampaignState`의 `NullReferenceException`이 `Player.log`에 한 번 남는다(서버에서 받는 행사 정보가 없어서다). 오른쪽 위 알림판의 행사 칸만 비고, 알림판이 고른 탭이 PlayerPrefs `PersonalAgendaToastBoard`에 저장돼 온라인으로 돌아가도 그 탭이 먼저 보인다.
+- **게임을 켜지 않고 새 인터롭 만드는 법 (다음 업데이트 때 재사용):** 게임의 `Cpp2IL.exe --game-path <게임> --exe-name "PLATiNA LAB" --output-as dummydll --use-processor attributeanalyzer,attributeinjector,callanalyzer --output-to <임시>` → `OneMoreMix-unity-il2cpp`의 `tools/InteropGen`(커밋 `3172467` 시점 소스, MelonLoader 0.7.3용. 이후 고친 것은 0.7.5용이라 빌드되지 않는다)으로 생성. 두 단계 합쳐 1분 남짓이다. 결과 폴더를 `-p:GameRoot=`와 `PLATINALAB_GAME`으로 넘기면 빌드와 하네스를 돌릴 수 있다. 메서드 본문은 `--output-as isil`로 본다.
+- **실기 점검 순서 (업데이트 뒤):** 부팅 → 선곡 화면 → 커스텀 곡 1곡 결과 화면까지 → 같은 곡 다시 플레이 → `OfflineMode=1`로 공식 곡 1곡. 이번 이식에서 컴파일·하네스는 통과하고 실기에서만 드러난 멈춤이 셋 있었다(구간 표, 암호화 스트림, 오프라인 장착 항목).
 
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
 - 127차(v1.7.3) 인게임 확인: UTF-8 BOM(`EF BB BF`)으로 저장한 `chart.json`·`song_ids.json`·`song_ownership.json`이 정상 로드되는지, 커스텀 곡 결과 화면 로그(`SendGameEnd 서버 전송 생략, 로컬 결과 반환 (score=...)`)에 점수가 이전과 동일하게 찍히는지. 보류 확인: `UserData\PLATiNALAB\CustomCharts\*.json` 오버라이드 파일의 UTF-8 BOM을 게임 `PatternParser.Parse`가 자체 허용하는지 실측 후 필요 시 처리.

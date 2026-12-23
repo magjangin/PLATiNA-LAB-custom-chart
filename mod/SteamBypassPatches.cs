@@ -5,6 +5,8 @@ using Il2CppPlatinaLab.Main;
 using Il2CppPlatinaLab.Main.Director;
 using Il2CppPlatinaLab.Main.Repository;
 using Il2CppSteamworks;
+using Il2CppPlatinaLab.Main.InGame.Skin;
+using Il2CppPlatinaLab.Main.User.Profile;
 
 namespace PLATiNALAB.Mod;
 
@@ -176,6 +178,12 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
     private const string DbNicknameValidHook = "LoginProcedure.Db.IsUserNicknameValid";
     private const string DbSessionTokenHook = "LoginProcedure.Db.UserSessionToken";
     private const string DbProfileLoadedHook = "LoginProcedure.Db.IsUserProfileLoaded";
+    private const string DbPlayItemsHook = "LoginProcedure.Db.PlayItems";
+    private const string DbVoiceSetHook = "LoginProcedure.Db.VoiceSet";
+    private const string DbProfileItemsHook = "LoginProcedure.Db.ProfileItems";
+
+    /// <summary>게임이 처음부터 주는 기본 꾸미기 항목의 번호 (캐릭터 1 = "airing", 기기 스킨 1 = "default", 노트 스킨 1 = "default_bar" — 2026-12-23 빌드 27621406 실측).</summary>
+    private const int DefaultItemId = 1;
 
     private static bool Prefix(ref UniTask<LoginResultType> __result)
     {
@@ -207,7 +215,73 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
         TrySetDbNickname(db);
         TrySetDbNicknameValid(db);
         TrySetDbSessionToken(db);
+        TrySetDbItems(db);
         TrySetDbProfileLoaded(db);
+    }
+
+    /// <summary>
+    /// 장착 항목을 기본값으로 채운다. 빌드 27621406부터 장착 항목이 카탈로그 번호(값 형식)라, 비워 두면 0번을 찾다가
+    /// KeyNotFoundException으로 플레이 로딩이 멈춘다 (실측: DeviceSkinConfigDirector.Initialize). 해금 상태는 건드리지 않는다.
+    /// </summary>
+    private static void TrySetDbItems(RuntimeDatabase db)
+    {
+        if (!HookGuard.IsDisabled(DbPlayItemsHook))
+        {
+            try { SetDbPlayItemsDirect(db); }
+            catch (Exception e) { HookGuard.Fail(DbPlayItemsHook, e); }
+        }
+        if (!HookGuard.IsDisabled(DbVoiceSetHook))
+        {
+            try { SetDbVoiceSetDirect(db); }
+            catch (Exception e) { HookGuard.Fail(DbVoiceSetHook, e); }
+        }
+        if (!HookGuard.IsDisabled(DbProfileItemsHook))
+        {
+            try { SetDbProfileItemsDirect(db); }
+            catch (Exception e) { HookGuard.Fail(DbProfileItemsHook, e); }
+        }
+    }
+
+    /// <summary>플레이에 꼭 필요한 항목 (캐릭터, 기기·노트 스킨, 타격음). 하나라도 0번이면 곡 소개 화면에서 멈춘다.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbPlayItemsHook)]
+    private static void SetDbPlayItemsDirect(RuntimeDatabase db)
+    {
+        if (db.UserCurrentCharacter.Value.CharacterId == 0)
+            db.UserCurrentCharacter.Value = (Il2CppPlatinaLab.Main.Character.Character)DefaultItemId;
+        if (db.UserCurrentDeviceSkin.Value.Id == 0) db.UserCurrentDeviceSkin.Value = (InGameDeviceSkin)DefaultItemId;
+        if (db.UserCurrentNoteSkin.Value.Id == 0) db.UserCurrentNoteSkin.Value = (InGameNoteSkin)DefaultItemId;
+        if (db.UserCurrentHitSound.Value.Id == 0) db.UserCurrentHitSound.Value = (HitSound)DefaultItemId;
+    }
+
+    /// <summary>
+    /// 장착 캐릭터의 음성 세트. 비어 있으면 CharacterSpeechHandler.Initialize의 KeyNotFoundException이
+    /// ResultDirector.Prepare까지 올라가 결과 화면이 검게 멈춘다 (2026-12-23 실측).
+    /// 인터롭으로 부르는 멤버는 게임이 직접 쓰는 TryGetValue·set_Item만 쓴다 (다른 제네릭 멤버는 네이티브 본문이 없을 수 있다).
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbVoiceSetHook)]
+    private static void SetDbVoiceSetDirect(RuntimeDatabase db)
+    {
+        int character = db.UserCurrentCharacter.Value.CharacterId;
+        if (character == 0) return;
+        var selected = db.UserCharacterSelectedVoiceSetId;
+        if (selected.TryGetValue(character, out int current) && current != 0) return;
+        int voiceSet = Il2CppPlatinaLab.Main.Character.Voice.VoiceSetManager.Instance.GetDefaultVoiceSetId(character);
+        if (voiceSet == 0)
+        {
+            Offline.LogOnce("Db.VoiceSet", $"[SteamBypass] 캐릭터 {character}의 기본 음성 세트를 찾지 못함 (결과 화면이 멈출 수 있음)");
+            return;
+        }
+        selected[character] = voiceSet;
+    }
+
+    /// <summary>화면 표시용 항목 (프로필 아이콘·배경판·칭호, 메인 메뉴 배경). 비어도 멈추지는 않지만 화면이 비고 예외 로그가 쌓인다.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbProfileItemsHook)]
+    private static void SetDbProfileItemsDirect(RuntimeDatabase db)
+    {
+        if (db.UserMainMenuBackgroundId.Value == 0) db.UserMainMenuBackgroundId.Value = DefaultItemId;
+        if (db.UserCurrentProfileIcon.Value.Id == 0) db.UserCurrentProfileIcon.Value = (ProfileIcon)DefaultItemId;
+        if (db.UserCurrentProfilePlate.Value.Id == 0) db.UserCurrentProfilePlate.Value = (ProfilePlate)DefaultItemId;
+        if (db.UserCurrentProfileSubtitle.Value.Id == 0) db.UserCurrentProfileSubtitle.Value = (ProfileSubtitle)DefaultItemId;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(SetupHook)]

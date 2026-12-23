@@ -385,7 +385,6 @@ static partial class P
         int layoutFailed = VerifyFieldLayout(modAsm);
         int bodyFailed = VerifyMethodBodies(modAsm);
         int diagFailed = VerifyDiagnosticTargets(modAsm, interopAsms);
-        int nativeFailed = VerifyNativeFields(modAsm, interopAsms);
         int bmsFailed = VerifyBmsFindFor(modAsm);
         int reflectFailed = ReflectCheck.Run(modAsm, Interop);
         int guardKeyFailed = ReflectCheck.RunGuardKeys(modAsm);
@@ -409,7 +408,7 @@ static partial class P
         Console.WriteLine($"[SafePatch] 자동 PatchAll 꺼짐·SafePatcher 존재 검사, 실패 {safePatchFailed}개");
         int offlineFailed = OfflineCheck.Run(modAsm);
         return offlineFailed == 0 && safePatchFailed == 0 && guardedCount > 0 && patchCount > 0 && guardedFailed == 0 && patchFailed == 0 && patchArgFailed == 0 && requiredFailed == 0
-            && layoutFailed == 0 && bodyFailed == 0 && diagFailed == 0 && nativeFailed == 0 && bmsFailed == 0 && reflectFailed == 0 && guardKeyFailed == 0
+            && layoutFailed == 0 && bodyFailed == 0 && diagFailed == 0 && bmsFailed == 0 && reflectFailed == 0 && guardKeyFailed == 0
             && markFailed == 0 && helperFailed == 0 && fingerprintFailed == 0 && catalogFailed == 0 && sceneFailed == 0;
     }
 }

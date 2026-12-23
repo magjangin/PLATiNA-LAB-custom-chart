@@ -6,7 +6,7 @@
 
 List of methods currently hooked by the mod across Unity 6 (`6000.3.28f1`) IL2CPP interop assemblies (`Il2CppPlatinaLab.Main.dll`, `Il2CppPlatinaLab.DataModel.dll`, `Il2CppHighendGames.HEAudio.dll`, `Il2CppR3.dll`, `Unity.Addressables.dll`).
 
-> **Verification Baseline:** Build `26909943` (`GameAssembly.dll` 107,589,120 bytes), v1.7.1, 72 `[HarmonyPatch]` (including 44 offline-only) + 3 dynamic `Locate` patches + 5 optional diagnostic patches.
+> **Verification Baseline:** Build `27621406` (`GameAssembly.dll` 110,165,504 bytes), v1.8.0, 66 `[HarmonyPatch]` (including 44 offline-only) + 3 dynamic `Locate` patches + 4 optional diagnostic patches.
 > **Required patches (`ModHealth.s_requiredPatches`)** are marked in bold (**Required**). If any required patch is missing, custom song injection is automatically disabled.
 
 ---
@@ -25,16 +25,11 @@ List of methods currently hooked by the mod across Unity 6 (`6000.3.28f1`) IL2CP
 
 | Class | Method | Patch Location / File | Role |
 | :--- | :--- | :--- | :--- |
-| `SongListBuilder` | **`BuildNameBanners()`** (**Required**) | Prefix (`CustomSongPatches.cs`) | Triggers `hwa\` custom song/pattern injection into `SongDataManager` |
-| `CategoryCacheFactory` | `CreateAll()` | Postfix (`CustomSongPatches.cs`) | Adds the `custom` category tab to the song select screen |
+| `PatternRepository` | **`BuildPatterns()`** (**Required**) | Prefix (`CustomSongPatches.cs`) | Appends the `hwa\` custom songs to the arrays of the original catalogs (`SongCatalog`, `PatternCatalog`, `SongMetaDataCatalog`) right before the game builds its song index |
+| `SongService` | **`ApplyUserSongs(...)`** (**Required**) | Prefix (`SongAvailability.cs`) | Adds custom songs to the owned-song dictionary from the server as "available and owned". For official songs it records the state to `SongOwnership` when online (`OfflineMode=1` replays the record through `ApplyOfflineDirect`; locked if absent) |
+| `SongListCategoryDataManager` | `CreateCaches(...)` | Prefix (`CustomSongPatches.cs`) | Adds the `custom` category tab to the song select screen |
+| `SectionCache` | **`Init()`** (**required**) | Postfix (`CustomSections.cs`) | Adds sections for custom patterns right after the game loads its section table (pattern number → section array). Without an entry the result screen stops with an exception |
 | `SongCategoryResourceCollection` | `GetDataSet(string)` | Postfix (`CustomSongPatches.cs`) | Creates UI resource set for the `custom` category (`CreateDirect` + reflection fallback) |
-| `SongInfo` | **`IsHiddenFromDefaultList`** (Getter, **Required**) | Prefix (`CustomSongPatches.cs`) | Unhides custom songs (`false`) |
-| `SongInfo` | **`IsAvailable()`** (**Required**) | Prefix + Postfix (`CustomSongPatches.cs`) | `true` for custom songs. Official songs: records original result to `SongOwnership` when online; replays recorded value when `OfflineMode=1` (`false` if absent) |
-| `SongInfo` | **`IsNotOwned()`** (**Required**) | Prefix + Postfix (`CustomSongPatches.cs`) | `false` for custom songs. Official songs: online record / offline replay (`true` = not owned if absent) |
-| `SongInfo` | **`IsLock()`** (**Required**) | Prefix + Postfix (`CustomSongPatches.cs`) | `EncryptedBool false` for custom songs. Official songs: online record / offline replay (locked if absent) |
-| `SongInfo` | **`IsNewSongMarkTarget()`** (**Required**) | Prefix (`CustomSongPatches.cs`) | `EncryptedBool false` for custom songs and official songs under `OfflineMode=1` (no server NEW info); original for online official songs |
-| `PatternInfo` | `GetPatternFileName()` | Postfix (`CustomSongPatches.cs`) | Returns base pattern filename for custom pattern resource filenames |
-| `PatternPlayer` | `DetermineRunning()` | Prefix + Finalizer (`CustomSongPatches.cs`) | Holds clear presentation until chart end (`DurationMicroSec - 3s`) on custom songs |
 
 ---
 
@@ -43,6 +38,7 @@ List of methods currently hooked by the mod across Unity 6 (`6000.3.28f1`) IL2CP
 | Class | Method | Patch Location / File | Role |
 | :--- | :--- | :--- | :--- |
 | `CoverManager` | `GetCoverSprite(string)` | Postfix (`CustomMedia.Patches.cs`) | Replaces custom song cover image (LRU cache of 24, Unity 6 icall dual wrapper) |
+| `CoverManager` | `Display(...)` | Prefix (`CustomMedia.Patches.cs`) | Shows the custom image directly on the song select and detail covers (cancels the async load and sets the sprite) |
 | `PreviewSoundController` | `Play(string)` | Prefix (`CustomMedia.Patches.cs`) | Tracks currently previewed custom song and refreshes media cache |
 | `PreviewSoundController` | `Stop()` | Prefix (`CustomMedia.Patches.cs`) | Immediately clears lingering `PreviewSong` reference on preview stop (prevents audio contamination and cache eviction blocking) |
 | `SoundData` | `FromHEAudioClip(HEAudioClip, bool, Action)` | Prefix (`CustomMedia.Patches.cs`, unused `isLooping` arg unbound) | Replaces preview/in-game BGM with `HEAudioClip` built from `music.ogg`/`music.wav` (LRU cache of 8) |
@@ -56,7 +52,7 @@ List of methods currently hooked by the mod across Unity 6 (`6000.3.28f1`) IL2CP
 | :--- | :--- | :--- | :--- |
 | `InGameSurface` | **`RequestGameStart(int)`** (**Required**) | Prefix (`OfflineSession.cs`) | Blocks server call and issues local session when starting custom patterns (and all patterns under `OfflineMode=1`) |
 | `InGameSurface` | **`RenewGameSession(string)`** (**Required**) | Prefix (`OfflineSession.cs`) | Handles renewal requests for local session tokens (or under `OfflineMode=1`) with a local success response |
-| `InGameSurface` | **`SendGameEnd(GameEndResult, PatternInfo)`** (**Required**) | Prefix (`OfflineSession.cs`) | Blocks server submission for custom songs (and all songs under `OfflineMode=1`), builds local result via `AccuracyV2Formula`/`MasteryV2Formula`. Even if hook is disabled, never sends to server if `LastStarted` is custom |
+| `InGameSurface` | **`SendGameEnd(GameEndResult, Pattern)`** (**Required**) | Prefix (`OfflineSession.cs`) | Blocks server submission for custom songs (and all songs under `OfflineMode=1`), builds local result via `AccuracyV2Formula`/`MasteryV2Formula`. Even if hook is disabled, never sends to server if `LastStarted` is custom |
 | `PlayDirector` | `Exit(bool)` | Prefix + Postfix (`OfflineSession.cs`) | Cleans up overlay, autoplay, and current song state on exiting a song |
 
 ---
@@ -65,12 +61,13 @@ List of methods currently hooked by the mod across Unity 6 (`6000.3.28f1`) IL2CP
 
 | Class | Method | Patch Location / File | Role |
 | :--- | :--- | :--- | :--- |
-| `PlayDirector` | `Awake()` | Prefix (`PlayAssist.cs`) | Hot-reloads `config.txt`, initializes overlay, applies autoplay (with `IsScorable` safeguard) |
-| `PlayDirector` | `OnDestroy()` | Postfix (`PlayAssist.cs`) | Disables overlay, restores autoplay, calls `ModHealth.ReportPlay()` |
-| `InGameSettingManager` | `Save()` | Prefix + Finalizer (`PlayAssist.cs`) | Restores/reapplies autoplay before/after saving so temporary autoplay values are not saved to the game config (Finalizer guarantees restore even on exception) |
+| `PlayDirector` | `Awake()` | Prefix (`PlayAssist.cs`) | Hot-reloads `config.txt`, initializes overlay, prepares autoplay (custom songs or `OfflineMode=1` only) |
+| `PlayDirector` | `OnDestroy()` | Postfix (`PlayAssist.cs`) | Disables overlay, stops autoplay, calls `ModHealth.ReportPlay()` |
 | `PatternPlayer` | `ProcessJudgeResult(JudgeResult)` | Prefix (`PlayAssist.cs`) | Collects judgment bar offsets and applies custom-song-only All Perfect (`PerfectHigh`) |
 | `PatternPlayer` | `ProcessTickResult(JudgmentType)` | Prefix (`PlayAssist.cs`) | Applies custom-song-only long-note tick All Perfect (`PerfectHigh`) |
 | `PatternPlayer` | `ProcessInputEvent(InputEvent)` | Prefix (`PlayOverlay.KeyViewer.cs`) | Collects raw keycode input state for the key viewer |
+
+- **Autoplay:** the game's Extra setting was removed in build `27621406`, so instead of a hook, `PlayAssist.Update` (every frame) calls `PatternPlayer.EnqueueInput(key, pressed, noteTime)`. Judgment uses the time passed in, so it does not depend on the frame rate.
 
 *Note (`JudgmentType` enum)*: `Undefined`(0), `PerfectHigh`(1), `Perfect`(2), `Great`(3), `Good`(4), `Miss`(5).
 
@@ -82,9 +79,8 @@ Not hooked normally; applied individually via `AccessTools.TypeByName` only when
 
 - `PlayDirector.TrySaveScoreAndGameOver` (Prefix)
 - `ErrorDialogCollection.APIServerError` (Prefix)
-- `InGameSettingHelper.IsScorable` (Postfix)
 - `PatternPlayer.SetPatternDataToPlay` (Prefix)
-- `AbstractPreFilteredCache.UpdatePostProcessData` (Postfix)
+- `SongListQuery.Filter` (Postfix)
 
 ---
 
@@ -102,8 +98,7 @@ If any offline required patch (`ModHealth.s_offlineRequiredPatches`, **8 entries
 | `HttpRequestInterceptor.IsCriticalError` / `HandleCriticalError`, `ErrorDialogCollection.FatalAPIServerError` / `APIServerError` / `ShowErrorForCode`(int, SurfaceResult) / `ShowNotLoggedInDialogAndRestart` / `ShowMaintenanceDialogAndQuit` | Prefix (`SteamBypassPatches.Endpoints.cs`) | Blocks server error popups, restarts, and quits. Calls `Offline.NoteBlockedError` each time; warning throttled per key every 10s (`Offline.WarnThrottled`) |
 | `Application.Quit()` / `Quit(int)` | Prefix (`SteamBypassPatches.GameFlow.cs`) | `Offline.ShouldBlockQuit`: blocks only before login completes (up to 180s after startup) or within 15s after blocking an error — unless retried after 1.5s (audit 51) — allowing user menu quits. `Quit(int)` added in audit 20. Block warnings explain quit conditions per branch (audit 124) |
 | `StoryManager.IsPrologueFirstHalfRead` / `IsPrologueSecondHalfRead` / `IsStoryRead`, `TitleDirector.LoadPrologueScene`, `TutorialLauncher.Enter`, `StorySequenceDirector.AskTutorialAndProceed` / `LoadTutorialScene` | Prefix (`SteamBypassPatches.GameFlow.cs`) | Skips prologue and tutorial |
-| `AiringCurtainController.Leave`, `FadingCurtainController.Leave`, `SongSelectDirector.Awake` / `OnSceneVisible`, `DetailViewerManager.SetSong` | Postfix (`CurtainBypassPatches.cs`, `SetSong` args unbound) | Disables stuck closed `ACCESSING..` curtains. `SetSong` path is throttled to 1s, and if the prior cleanup found no curtains, skips full-scene searches until the next scene transition signal (`Awake` / `OnSceneVisible` / `Leave`) (audit 20) |
-| `SectionController.Initialize` | Prefix (`CurtainBypassPatches.cs`, regardless of mode, binds only `patternInfo`) | Skips initialization for custom patterns (no section cache) |
+| `AiringCurtainController.Leave`, `FadingCurtainController.Leave`, `SongSelectDirector.Awake` / `OnSceneVisible`, `SongSelectDirector.RefreshSongView` | Postfix (`CurtainBypassPatches.cs`, `RefreshSongView` args unbound) | Disables stuck closed `ACCESSING..` curtains. `RefreshSongView` path is throttled to 1s, and if the prior cleanup found no curtains, skips full-scene searches until the next scene transition signal (`Awake` / `OnSceneVisible` / `Leave`) (audit 20) |
 
 ---
 
@@ -111,5 +106,5 @@ If any offline required patch (`ModHealth.s_offlineRequiredPatches`, **8 entries
 
 - `PatternPlayer.SetMainTrackToPlay` / `PreviewSoundController` loader / `SoundData..ctor`: patch did not fire or IL2CPP backend init failed -> replaced with `SoundData.FromHEAudioClip`.
 - `PlayDirector.LoadGame`: inlined into `LoadTargetPattern` so patch did not fire -> replaced with `IResourceLocator.Locate` key redirect.
-- `InGameSettingHelper.IsAutoPlayMode` / `InputStateMachine.Interpret`: inlined at call sites -> replaced with `ExtraScheme.SetExtra` / `PatternPlayer.ProcessInputEvent`.
+- `InputStateMachine.Interpret`: inlined at call sites -> replaced with `PatternPlayer.ProcessInputEvent`.
 - `PatternPlayer.EvaluateVideo` / `UpdateFastSlow`: unused because `BGAPlayer.SetClip` / `ProcessJudgeResult` suffice.

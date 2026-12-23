@@ -4,7 +4,7 @@
 
 Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, `Il2CppPlatinaLab.DataModel.dll`, `Il2CppHighendGames.HEAudio.dll`, `Il2CppR3.dll`, `Unity.Addressables.dll`)에서 현재 모드가 실제로 후킹하는 메서드 목록입니다.
 
-> **검증 기준:** Build `26909943` (`GameAssembly.dll` 107,589,120바이트), v1.7.4, `[HarmonyPatch]` 72개(오프라인 전용 44개 포함) + 동적 `Locate` 3건 + 선택 진단 패치 5건.
+> **검증 기준:** Build `27621406` (`GameAssembly.dll` 110,165,504바이트), v1.8.0, `[HarmonyPatch]` 66개(오프라인 전용 44개 포함) + 동적 `Locate` 3건 + 선택 진단 패치 4건.
 > **필수 패치(`ModHealth.s_requiredPatches`)**는 굵게(**필수**) 표기했습니다. 필수 패치가 하나라도 누락되면 커스텀 곡 주입이 자동으로 꺼집니다.
 
 ---
@@ -23,16 +23,11 @@ Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 
 | 클래스 | 메서드 | 패치 위치 / 파일 | 역할 |
 | :--- | :--- | :--- | :--- |
-| `SongListBuilder` | **`BuildNameBanners()`** (**필수**) | Prefix (`CustomSongPatches.cs`) | `SongDataManager`에 `hwa\` 커스텀 곡·패턴 주입 트리거 |
-| `CategoryCacheFactory` | `CreateAll()` | Postfix (`CustomSongPatches.cs`) | 선곡 화면에 `custom` 카테고리 탭 추가 |
+| `PatternRepository` | **`BuildPatterns()`** (**필수**) | Prefix (`CustomSongPatches.cs`) | 게임이 곡 색인을 만들기 직전에 원본 카탈로그(`SongCatalog`·`PatternCatalog`·`SongMetaDataCatalog`)의 배열에 `hwa\` 커스텀 곡을 이어 붙인다 |
+| `SongService` | **`ApplyUserSongs(...)`** (**필수**) | Prefix (`SongAvailability.cs`) | 서버가 준 보유 곡 사전에 커스텀 곡을 "사용 가능·보유"로 추가. 공식 곡은 온라인이면 상태를 `SongOwnership`에 기록 (`OfflineMode=1`에서는 기록을 `ApplyOfflineDirect`로 재현, 없으면 잠김) |
+| `SongListCategoryDataManager` | `CreateCaches(...)` | Prefix (`CustomSongPatches.cs`) | 선곡 화면에 `custom` 카테고리 탭 추가 |
+| `SectionCache` | **`Init()`** (**필수**) | Postfix (`CustomSections.cs`) | 게임이 구간 표(패턴 번호 → 구간 배열)를 읽은 직후 커스텀 패턴의 구간을 넣는다. 표에 없으면 결과 화면이 예외로 멈춘다 |
 | `SongCategoryResourceCollection` | `GetDataSet(string)` | Postfix (`CustomSongPatches.cs`) | `custom` 카테고리 UI 리소스 세트 생성 (`CreateDirect` + 리플렉션 폴백) |
-| `SongInfo` | **`IsHiddenFromDefaultList`** (Getter, **필수**) | Prefix (`CustomSongPatches.cs`) | 커스텀 곡 숨김 해제 (`false`) |
-| `SongInfo` | **`IsAvailable()`** (**필수**) | Prefix + Postfix (`CustomSongPatches.cs`) | 커스텀 곡 `true`. 공식 곡: 온라인이면 원본 결과를 `SongOwnership`에 기록, `OfflineMode=1`이면 기록값 재현(없으면 `false`) |
-| `SongInfo` | **`IsNotOwned()`** (**필수**) | Prefix + Postfix (`CustomSongPatches.cs`) | 커스텀 곡 `false`. 공식 곡: 온라인 기록 / 오프라인 재현(없으면 `true` = 미보유) |
-| `SongInfo` | **`IsLock()`** (**필수**) | Prefix + Postfix (`CustomSongPatches.cs`) | 커스텀 곡 `EncryptedBool false`. 공식 곡: 온라인 기록 / 오프라인 재현(없으면 잠김) |
-| `SongInfo` | **`IsNewSongMarkTarget()`** (**필수**) | Prefix (`CustomSongPatches.cs`) | 커스텀 곡과 `OfflineMode=1`의 공식 곡은 `EncryptedBool false` (서버 NEW 정보 없음), 온라인 공식 곡은 원본 |
-| `PatternInfo` | `GetPatternFileName()` | Postfix (`CustomSongPatches.cs`) | 커스텀 패턴의 리소스 파일명을 기반 패턴 파일명으로 반환 |
-| `PatternPlayer` | `DetermineRunning()` | Prefix + Finalizer (`CustomSongPatches.cs`) | 커스텀 곡에서 차트 끝(`DurationMicroSec - 3s`)까지 클리어 연출 보류 |
 
 ---
 
@@ -41,6 +36,7 @@ Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 | 클래스 | 메서드 | 패치 위치 / 파일 | 역할 |
 | :--- | :--- | :--- | :--- |
 | `CoverManager` | `GetCoverSprite(string)` | Postfix (`CustomMedia.Patches.cs`) | 커스텀 곡 커버 이미지 교체 (LRU 24개 캐시, Unity 6 icall 이중 래퍼) |
+| `CoverManager` | `Display(...)` | Prefix (`CustomMedia.Patches.cs`) | 선곡·상세 화면의 커버를 커스텀 이미지로 바로 표시 (비동기 로드를 취소하고 스프라이트 지정) |
 | `PreviewSoundController` | `Play(string)` | Prefix (`CustomMedia.Patches.cs`) | 미리듣기 중인 커스텀 곡 추적 및 미디어 캐시 갱신 |
 | `PreviewSoundController` | `Stop()` | Prefix (`CustomMedia.Patches.cs`) | 미리듣기 중단 시 잔류 `PreviewSong` 참조 즉시 해제 (음원 오염·캐시 방출 차단 방지) |
 | `SoundData` | `FromHEAudioClip(HEAudioClip, bool, Action)` | Prefix (`CustomMedia.Patches.cs`, 미사용 `isLooping` 인자 미바인딩) | 미리듣기·인게임 BGM을 `music.ogg`/`music.wav` 기반 `HEAudioClip`으로 교체 (LRU 8개 캐시) |
@@ -54,7 +50,7 @@ Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 | :--- | :--- | :--- | :--- |
 | `InGameSurface` | **`RequestGameStart(int)`** (**필수**) | Prefix (`OfflineSession.cs`) | 커스텀 패턴(및 `OfflineMode=1`의 모든 패턴) 시작 시 서버 호출 차단 및 로컬 세션 발급 |
 | `InGameSurface` | **`RenewGameSession(string)`** (**필수**) | Prefix (`OfflineSession.cs`) | 로컬 세션 토큰(또는 `OfflineMode=1`)의 갱신 요청을 로컬 성공 응답으로 처리 |
-| `InGameSurface` | **`SendGameEnd(GameEndResult, PatternInfo)`** (**필수**) | Prefix (`OfflineSession.cs`) | 커스텀 곡(및 `OfflineMode=1`의 모든 곡) 결과 서버 전송 차단, `AccuracyV2Formula`/`MasteryV2Formula`로 로컬 결과 생성. 훅이 꺼져도 `LastStarted`가 커스텀이면 서버로 보내지 않음 |
+| `InGameSurface` | **`SendGameEnd(GameEndResult, Pattern)`** (**필수**) | Prefix (`OfflineSession.cs`) | 커스텀 곡(및 `OfflineMode=1`의 모든 곡) 결과 서버 전송 차단, `AccuracyV2Formula`/`MasteryV2Formula`로 로컬 결과 생성. 훅이 꺼져도 `LastStarted`가 커스텀이면 서버로 보내지 않음 |
 | `PlayDirector` | `Exit(bool)` | Prefix + Postfix (`OfflineSession.cs`) | 곡 나가기 시 오버레이·오토 플레이·현재 곡 상태 정리 |
 
 ---
@@ -63,12 +59,13 @@ Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 
 | 클래스 | 메서드 | 패치 위치 / 파일 | 역할 |
 | :--- | :--- | :--- | :--- |
-| `PlayDirector` | `Awake()` | Prefix (`PlayAssist.cs`) | `config.txt` 핫리로드, 오버레이 초기화, 오토 플레이 적용 (`IsScorable` 안전장치 포함) |
-| `PlayDirector` | `OnDestroy()` | Postfix (`PlayAssist.cs`) | 오버레이 비활성화, 오토 플레이 복원, `ModHealth.ReportPlay()` 호출 |
-| `InGameSettingManager` | `Save()` | Prefix + Finalizer (`PlayAssist.cs`) | 오토 플레이 임시 적용 값이 게임 설정 파일에 저장되지 않도록 저장 전후 복원/재적용 (예외 발생 시에도 Finalizer로 복구 보장) |
+| `PlayDirector` | `Awake()` | Prefix (`PlayAssist.cs`) | `config.txt` 핫리로드, 오버레이 초기화, 오토 플레이 준비 (커스텀 곡·`OfflineMode=1`에서만) |
+| `PlayDirector` | `OnDestroy()` | Postfix (`PlayAssist.cs`) | 오버레이 비활성화, 오토 플레이 정지, `ModHealth.ReportPlay()` 호출 |
 | `PatternPlayer` | `ProcessJudgeResult(JudgeResult)` | Prefix (`PlayAssist.cs`) | 판정바 오차 수집 및 커스텀 곡 전용 올 퍼펙트(`PerfectHigh`) 적용 |
 | `PatternPlayer` | `ProcessTickResult(JudgmentType)` | Prefix (`PlayAssist.cs`) | 커스텀 곡 전용 롱노트 틱 올 퍼펙트(`PerfectHigh`) 적용 |
 | `PatternPlayer` | `ProcessInputEvent(InputEvent)` | Prefix (`PlayOverlay.KeyViewer.cs`) | 키뷰어 원시 키코드 입력 상태 수집 |
+
+- **오토 플레이:** 게임의 Extra 설정이 빌드 `27621406`에서 없어져 훅이 아니라 `PlayAssist.Update`(매 프레임)가 `PatternPlayer.EnqueueInput(키, 누름, 노트 시각)`을 직접 부른다. 판정은 넘긴 시각으로 계산되므로 프레임 속도와 무관하다.
 
 *참고 (`JudgmentType` 열거형)*: `Undefined`(0), `PerfectHigh`(1), `Perfect`(2), `Great`(3), `Good`(4), `Miss`(5).
 
@@ -80,9 +77,8 @@ Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 
 - `PlayDirector.TrySaveScoreAndGameOver` (Prefix)
 - `ErrorDialogCollection.APIServerError` (Prefix)
-- `InGameSettingHelper.IsScorable` (Postfix)
 - `PatternPlayer.SetPatternDataToPlay` (Prefix)
-- `AbstractPreFilteredCache.UpdatePostProcessData` (Postfix)
+- `SongListQuery.Filter` (Postfix)
 
 ---
 
@@ -100,8 +96,7 @@ Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 | `HttpRequestInterceptor.IsCriticalError` / `HandleCriticalError`, `ErrorDialogCollection.FatalAPIServerError` / `APIServerError` / `ShowErrorForCode`(int·SurfaceResult) / `ShowNotLoggedInDialogAndRestart` / `ShowMaintenanceDialogAndQuit` | Prefix (`SteamBypassPatches.Endpoints.cs`) | 서버 오류 팝업·재시작·종료 차단. 막을 때마다 `Offline.NoteBlockedError`, 경고 로그는 키마다 10초에 한 번(`Offline.WarnThrottled`) |
 | `Application.Quit()` / `Quit(int)` | Prefix (`SteamBypassPatches.GameFlow.cs`) | `Offline.ShouldBlockQuit`: 로그인 완료 전(시작 후 최대 180초)이거나 오류 차단 후 15초 — 그 안에서 1.5초 뒤 다시 종료하면 허용(51차) 안일 때만 막는다 (사용자의 메뉴 종료는 허용). `Quit(int)`는 20차 추가. 차단 경고는 분기별로 종료 가능 조건을 안내(124차) |
 | `StoryManager.IsPrologueFirstHalfRead` / `IsPrologueSecondHalfRead` / `IsStoryRead`, `TitleDirector.LoadPrologueScene`, `TutorialLauncher.Enter`, `StorySequenceDirector.AskTutorialAndProceed` / `LoadTutorialScene` | Prefix (`SteamBypassPatches.GameFlow.cs`) | 프롤로그·튜토리얼 건너뛰기 |
-| `AiringCurtainController.Leave`, `FadingCurtainController.Leave`, `SongSelectDirector.Awake` / `OnSceneVisible`, `DetailViewerManager.SetSong` | Postfix (`CurtainBypassPatches.cs`, `SetSong` 인자 미바인딩) | 닫힌 채 남은 `ACCESSING..` 커튼 비활성화. `SetSong` 경로는 1초에 한 번, 그리고 직전 정리에서 잔류 커튼이 없었으면 다음 씬 전환 신호(`Awake`·`OnSceneVisible`·`Leave`)까지 씬 전체를 찾지 않는다 (20차) |
-| `SectionController.Initialize` | Prefix (`CurtainBypassPatches.cs`, 모드 무관, `patternInfo`만 바인딩) | 커스텀 패턴(섹션 캐시 없음)은 초기화를 건너뛴다 |
+| `AiringCurtainController.Leave`, `FadingCurtainController.Leave`, `SongSelectDirector.Awake` / `OnSceneVisible`, `SongSelectDirector.RefreshSongView` | Postfix (`CurtainBypassPatches.cs`, `RefreshSongView` 인자 미바인딩) | 닫힌 채 남은 `ACCESSING..` 커튼 비활성화. `RefreshSongView` 경로는 1초에 한 번, 그리고 직전 정리에서 잔류 커튼이 없었으면 다음 씬 전환 신호(`Awake`·`OnSceneVisible`·`Leave`)까지 씬 전체를 찾지 않는다 (20차) |
 
 ---
 
@@ -109,5 +104,5 @@ Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 
 - `PatternPlayer.SetMainTrackToPlay` / `PreviewSoundController` 로더 / `SoundData..ctor`: 패치 미발동 또는 IL2CPP 백엔드 초기화 실패 → `SoundData.FromHEAudioClip`으로 대체.
 - `PlayDirector.LoadGame`: `LoadTargetPattern`에 인라인되어 미발동 → `IResourceLocator.Locate` 키 치환으로 대체.
-- `InGameSettingHelper.IsAutoPlayMode` / `InputStateMachine.Interpret`: 호출부 인라인 → `ExtraScheme.SetExtra` / `PatternPlayer.ProcessInputEvent`로 대체.
+- `InputStateMachine.Interpret`: 호출부 인라인 → `PatternPlayer.ProcessInputEvent`로 대체.
 - `PatternPlayer.EvaluateVideo` / `UpdateFastSlow`: `BGAPlayer.SetClip` / `ProcessJudgeResult`로 충분해 미사용.

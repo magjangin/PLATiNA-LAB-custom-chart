@@ -1,4 +1,6 @@
 using System.Globalization;
+using Il2CppPlatinaLab.Main.Catalog;
+using Il2CppPlatinaLab.Main.Endpoint.Model;
 using MelonLoader.Utils;
 
 namespace PLATiNALAB.Mod;
@@ -216,34 +218,71 @@ internal static class SongOwnership
         }
     }
 
-    /// <summary>
-    /// 판정 훅 Prefix에서 부른다. 오프라인이면 기록값(없으면 잠김)을 <paramref name="result"/>에 넣고 false(원본 생략).
-    /// 온라인이면 원본을 그대로 실행하고, Postfix가 기록하도록 곡 ID를 <paramref name="songId"/>로 넘긴다.
-    /// </summary>
-    public static bool Prefix(string id, int kind, ref bool result, out string songId)
-    {
-        songId = null;
-        if (!Offline.Enabled)
-        {
-            songId = id;
-            return true;
-        }
-        result = s_store.Resolve(id, kind, out bool known);
-        if (!known && !string.IsNullOrEmpty(id) && Interlocked.CompareExchange(ref s_missingLogged, 1, 0) == 0)
-            Core.Log.Warning($"[Ownership] 소유 기록이 없는 공식 곡('{id}' 등)은 잠긴 상태로 표시합니다. " +
-                             "OfflineMode=0으로 스팀 온라인 실행 후 선곡 화면을 한 번 열면 보유한 곡이 기록됩니다.");
-        return false;
-    }
-
-    /// <summary>판정 훅 Postfix (온라인). 원본이 돌려준 값을 기록한다.</summary>
-    public static void Record(string songId, int kind, bool value)
+    /// <summary>온라인에서 게임이 서버로부터 받은 곡 상태를 기록한다 (판정 3종으로 풀어 예전 기록 파일과 같은 형식으로 저장).</summary>
+    public static void Record(string songId, bool esdAvailable, bool userOwned)
     {
         if (string.IsNullOrEmpty(songId) || Offline.Enabled) return;
-        if (s_store.Record(songId, kind, value))
+        if (s_store.RecordState(songId, esdAvailable, userOwned))
         {
             Interlocked.Exchange(ref s_dirtySince, Environment.TickCount64);
             Interlocked.Exchange(ref s_dirty, 1);
         }
+    }
+
+    private const string ApplyOfflineHook = "SongOwnership.ApplyOffline";
+    private static volatile string[] s_officialSongs = Array.Empty<string>();
+    private static int s_appliedSongs = -1;
+
+    /// <summary>게임 카탈로그의 공식 곡 ID 목록 (오프라인에서 기록이 없는 곡도 "잠김"으로 목록에 올리기 위해).</summary>
+    public static void SetOfficialSongs(IReadOnlyCollection<string> songIds) => s_officialSongs = songIds.ToArray();
+
+    /// <summary>
+    /// 오프라인 모드에서만: 서버 응답 대신 기록으로 만든 보유 곡 사전을 게임에 넣는다. 기록이 없는 곡은 잠긴 상태로 올린다.
+    /// 카탈로그 로드와 해금 조회 중 어느 쪽이 먼저 와도 되도록 두 곳에서 부르고, 곡 목록이 그대로면 다시 하지 않는다.
+    /// </summary>
+    public static void ApplyOffline()
+    {
+        if (!Offline.Enabled || HookGuard.IsDisabled(ApplyOfflineHook)) return;
+        var songs = s_officialSongs;
+        if (s_appliedSongs == songs.Length) return;
+        try
+        {
+            ApplyOfflineDirect(songs);
+            s_appliedSongs = songs.Length;
+        }
+        catch (Exception e)
+        {
+            if (!HookGuard.Fail(ApplyOfflineHook, e)) Core.Log.Error($"[Ownership] 오프라인 보유 상태 적용 실패: {e}");
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(ApplyOfflineHook)]
+    private static void ApplyOfflineDirect(string[] songs)
+    {
+        var service = SongService.Instance;
+        if (service is null || service.WasCollected) return;
+        var map = new Il2CppSystem.Collections.Generic.Dictionary<string, UserSongCatalogItem>();
+        int missing = 0;
+        string sample = null;
+        foreach (var id in songs)
+        {
+            if (!s_store.ResolveState(id, out bool esdAvailable, out bool userOwned)) { missing++; sample ??= id; }
+            map.Add(id, CreateItem(esdAvailable, userOwned));
+        }
+        service.ApplyUserSongs(map.Cast<Il2CppSystem.Collections.Generic.IReadOnlyDictionary<string, UserSongCatalogItem>>());
+        Core.Log.Msg($"[Ownership] 오프라인 보유 상태 적용: 공식 곡 {songs.Length}개 (기록 없음 {missing}개)");
+        if (missing > 0 && Interlocked.Exchange(ref s_missingLogged, 1) == 0)
+            Core.Log.Warning($"[Ownership] 소유 기록이 없는 공식 곡('{sample}' 등 {missing}개)은 잠긴 상태로 표시합니다. " +
+                             "OfflineMode=0으로 스팀 온라인 실행 후 로비까지 한 번 들어가면 보유한 곡이 기록됩니다.");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded("SongService.ApplyUserSongs", required: true)]
+    internal static UserSongCatalogItem CreateItem(bool esdAvailable, bool userOwned)
+    {
+        var item = new UserSongCatalogItem();
+        item._IsESDAvailable_k__BackingField = esdAvailable;
+        item._IsUserOwned_k__BackingField = userOwned;
+        return item;
     }
 
     /// <summary>메인 스레드 매 프레임. 평소에는 volatile 읽기 하나로 끝난다.</summary>

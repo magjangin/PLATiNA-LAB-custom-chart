@@ -5,7 +5,7 @@ using Il2CppInterop.Runtime;
 namespace PLATiNALAB.Mod;
 
 /// <summary>
-/// 커스텀 곡의 리소스(차트 .ppp 등) 주소는 게임이 SongInfo.Id로 만들기 때문에 "hwa_001" 등이 들어간 키가 된다.
+/// 커스텀 곡의 리소스(차트 .ppp 등) 주소는 게임이 Song.Id로 만들기 때문에 "hwa_001" 등이 들어간 키가 된다.
 /// Addressables의 IResourceLocator.Locate(object key, ...) 구현체들에 Prefix를 걸어
 /// 문자열 키 속 커스텀 곡 ID를 기반 곡 ID로 바꿔 원본 리소스를 찾게 한다.
 /// PlayDirector.LoadGame은 LoadTargetPattern 안에 인라인돼 Harmony로 잡히지 않으므로(실측) 이 지점을 쓴다.

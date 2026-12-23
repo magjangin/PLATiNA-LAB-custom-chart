@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppPlatinaLab.Main.InGame;
-using Il2CppPlatinaLab.Main.InGame.Pattern;
+using Il2CppPlatinaLab.Main.PatternData;
 using MelonLoader.Utils;
 
 namespace PLATiNALAB.Mod;
@@ -141,15 +141,16 @@ internal static class CustomCharts
     private static string ReadVanillaKey(PatternPlayer player)
     {
         if (player is null || player.WasCollected) return null;
-        var info = player.PlayPattern;
-        if (info is null || info.WasCollected) return null;
-        var raw = info.FilePath;
-        if (string.IsNullOrEmpty(raw)) raw = info.GetPatternFileName();
+        var pattern = player.PlayPattern;
+        if (!pattern.IsValid) return null;
+        var entry = pattern.Entry;
+        if (entry is null || entry.WasCollected) return null;
+        var raw = entry.Filepath;
         if (string.IsNullOrEmpty(raw)) return null;
         // 패턴 파일명은 곡마다 고유하지 않다 (실측: 서로 다른 곡이 모두 FourLines_Easy.ppp) → 곡 ID를 붙인다.
         // 리소스 주소도 Data/Patterns/{songId}/{file} 구조.
         var file = Path.GetFileNameWithoutExtension(raw.Replace('\\', '/'));
-        return Sanitize($"{info.GroupId}__{file}");
+        return Sanitize($"{entry.GroupId}__{file}");
     }
 
     public static Il2CppSystem.IO.Stream ProcessPlayer(PatternPlayer player, Il2CppSystem.IO.Stream original)
@@ -260,19 +261,29 @@ internal static class CustomCharts
         return true;
     }
 
-    /// <summary>원본 스트림을 덤프하고, 커스텀 파일이 있으면 교체된 스트림을 돌려준다.</summary>
+    /// <summary>
+    /// 원본 스트림을 덤프하고, 커스텀 파일이 있으면 교체된 스트림을 돌려준다.
+    /// 교체할 때는 원본을 반드시 끝까지 읽는다: 빌드 27621406부터 원본이 복호화 스트림(CryptoStream)이라, 안 읽은 채 게임이 닫으면
+    /// "Bad PKCS7 padding" 예외로 로딩이 끝나지 않는다 (2026-12-23 실측: 캐시를 쓰는 두 번째 플레이부터 곡 소개 화면에서 멈춤).
+    /// </summary>
     public static Il2CppSystem.IO.Stream Process(string key, Il2CppSystem.IO.Stream original)
     {
         if (original is null || original.WasCollected) return original;
+        byte[] bytes = null;
+        bool attempted = false;
+        var result = ProcessCore(key, original, ref bytes, ref attempted);
+        if (!attempted && !ReferenceEquals(result, original)) ReadAll(original);
+        return result;
+    }
+
+    private static Il2CppSystem.IO.Stream ProcessCore(string key, Il2CppSystem.IO.Stream original, ref byte[] bytes, ref bool attempted)
+    {
         var song = CustomSongs.ByKey(key);
         var customPath = key != null ? Path.Combine(CustomDir, key + ".json") : null;
 
         // 일반 곡: 덤프도 꺼져 있고 교체할 커스텀 차트도 없으면 원본 스트림을 그대로 돌려준다.
         if (song == null && !DumpEnabled && (customPath == null || !File.Exists(customPath)))
             return original;
-
-        byte[] bytes = null;
-        bool attempted = false;
 
         if (song != null)
         {
@@ -290,7 +301,7 @@ internal static class CustomCharts
                     var music = song.Song.MusicPath != null ? Path.GetFileName(song.Song.MusicPath) : "music.ogg";
                     var baseObj = bytes.Length > 0 ? JsonNode.Parse(JsonMapFile.StripUtf8Bom(bytes)) as JsonObject : null;
                     var converted = BmsConverter.Convert(BmsConverter.Parse(bms), music, song.Song.Lanes, baseObj);
-                    var chart = CustomSongs.PrepareChart(converted, baseObj, song.Song);
+                    var chart = CustomSongs.PrepareChart(converted, baseObj, song);
                     StoreCache(s_bmsCache, bmsKey, stamp, chart);
                     Core.Log.Msg($"[CustomCharts] 커스텀 곡 BMS 적용: {song.Key} '{song.Song.Title}' ← {Path.GetFileName(bms)} ({chart.Length} bytes)");
                     return ToStream(chart);
@@ -325,7 +336,7 @@ internal static class CustomCharts
                 if (TryGetCache(s_jsonCache, jsonKey, stamp, out var cachedData)) return ToStream(cachedData);
                 if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
 
-                var chart = CustomSongs.PrepareChart(File.ReadAllBytes(chartPath), bytes, song.Song);
+                var chart = CustomSongs.PrepareChart(File.ReadAllBytes(chartPath), bytes, song);
                 StoreCache(s_jsonCache, jsonKey, stamp, chart);
                 Core.Log.Msg($"[CustomCharts] 커스텀 곡 차트 적용: {song.Key} '{song.Song.Title}' ({chart.Length} bytes)");
                 return ToStream(chart);

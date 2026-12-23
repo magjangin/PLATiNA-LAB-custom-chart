@@ -20,7 +20,7 @@ Put song folders into the `hwa\` folder in the game folder, and a **CUSTOM** cat
 - **Offline standalone mode (optional, off by default)** — With `OfflineMode=1`, the game runs without the Steam client, login or game server. Ownership and unlock states of official songs use the values recorded when you last ran the game online through Steam (songs you do not own stay locked). See [Offline standalone mode](#offline-standalone-mode) below.
 - **Overwriting charts of existing songs** — Dumps original charts to JSON and lets you replace them with edited JSON (hot reload).
 - **Real-time judgment bar & key viewer overlay** — Provides an in-game overlay with a vertical/horizontal judgment bar, FAST/SLOW ms error display, and a key viewer that reacts to key input.
-- **Autoplay & All Perfect support** — Toggles the game's built-in autoplay mode and supports All Perfect (PERFECT HIGH) manipulation for custom songs only.
+- **Autoplay & All Perfect support** — Autoplay and All Perfect (PERFECT HIGH) for custom songs only. Autoplay also works on official songs in offline mode.
 - **Full multilingual and Chinese support** — Automatically detects UTF-8, Chinese GBK (CP936)/Big5, Japanese Shift-JIS and Korean CP949, and fully supports Chinese keywords (歌名/曲师/谱师/难度, etc.) and file names (封面/曲绘/音乐, etc.).
 - **Automatic normalization of English spacing** — Automatically fixes abnormal spaces in English contractions (`you'  re` → `you're`, `don ' t` → `don't`).
 - **Stability and memory management** — Prevents VRAM/RAM leaks at the source with an LRU cache for cover textures and explicit release of IL2CPP memory streams.
@@ -29,7 +29,7 @@ Put song folders into the `hwa\` folder in the game folder, and a **CUSTOM** cat
 
 | Item | Version |
 | --- | --- |
-| Game | PLATiNA LAB (Steam App ID `3430470`, Build ID `26909943`) |
+| Game | PLATiNA LAB (Steam App ID `3430470`, Build ID `27621406`) |
 | Engine | Unity `6000.3.28f1`, IL2CPP |
 | Mod loader | MelonLoader `0.7.3` (net6) |
 
@@ -39,7 +39,7 @@ Put song folders into the `hwa\` folder in the game folder, and a **CUSTOM** cat
 2. Download the latest `PLATiNALAB.Mod.dll` from [Releases](https://github.com/magjangin/PLATiNA-LAB-custom-chart/releases) and put it into `<game folder>\Mods\`. (To build it yourself, see [Build](#build) below.)
 3. When you launch the game, the `<game folder>\hwa\` folder and a sample song are created.
 
-> **Notice (2026-12-23):** v1.7.4 does not work with the game update released the same day (Build ID `27621406`). The new build is not supported yet.
+> **Notice (2026-12-23):** The game update released the same day (Build ID `27621406`) requires **v1.8.0 or later**. v1.7.4 and earlier do not work on the new build, and v1.8.0 does not work on the old one (`26909943`).
 
 The changelog is in [CHANGELOG.md](CHANGELOG.md). The mod has been verified on a specific game build, so if the game has been updated, read [When the game is updated](#when-the-game-is-updated) first.
 
@@ -131,6 +131,7 @@ It is read again every time a song starts, so changes take effect immediately wi
 
 ```ini
 # Autoplay (1 = on, 0 = off)
+# Works only on custom songs and in offline mode (OfflineMode=1).
 AutoPlay=0
 
 # All Perfect judgment manipulation (1 = on, 0 = off)
@@ -207,7 +208,7 @@ The only release asset is the mod DLL (`PLATiNALAB.Mod.dll`); no game files or d
 
 ## When the game is updated
 
-The mod has been verified on a specific game build (Build ID `26909943`, `GameAssembly.dll` 107,589,120 bytes). After an update, the `[Health]` line in `MelonLoader\Latest.log` reports the status at startup.
+The mod has been verified on a specific game build (Build ID `27621406`, `GameAssembly.dll` 110,165,504 bytes). After an update, the `[Health]` line in `MelonLoader\Latest.log` reports the status at startup.
 
 - `게임 빌드 ...와 다릅니다` (differs from game build ...) / `GameAssembly.dll ...바이트와 다릅니다` (differs from ... bytes): The game has changed. Rebuild the mod (most name and signature changes show up as compile errors).
 - `필수 패치 누락` (missing required patch) or `[HookGuard] ... 훅을 끕니다` (turning off hook): That feature (or custom song injection) is turned off automatically, and the original game behavior is kept. It is designed so that playing normal songs is not affected.

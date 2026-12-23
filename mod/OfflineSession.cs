@@ -1,12 +1,11 @@
 using HarmonyLib;
 using Il2CppCysharp.Threading.Tasks;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
-using Il2CppPlatinaLab.Main.Catalog.Scheme.Song;
+using Il2CppPlatinaLab.Main.Catalog;
 using Il2CppPlatinaLab.Main.Endpoint;
 using Il2CppPlatinaLab.Main.Endpoint.Model;
-using Il2CppPlatinaLab.Main.InGame.Score;
-using Il2CppPlatinaLab.Main.InGame.Score.Schema;
-using Il2CppPlatinaLab.Main.InGame.Section;
+using Il2CppPlatinaLab.Main.Record.Score;
+using Il2CppPlatinaLab.Main.Record.Score.Schema;
 using Il2CppPlatinaLab.Main.SceneLoader;
 
 namespace PLATiNALAB.Mod;
@@ -36,7 +35,6 @@ internal static class InGameSurface_RequestGameStart_Patch
         var chart = CustomSongs.ByPatternIndex(patternId);
         CustomSongs.Current = chart;
         CustomSongs.LastStarted = chart; // 로컬 세션을 못 만들어도 커스텀 곡 결과는 서버로 보내지 않도록 기록
-        PatternPlayer_DetermineRunning_HoldEnd_Patch.ResetCache(); // 같은 PatternPlayer를 다시 써도(재도전 등) 새 곡 기준으로 다시 정한다
         if (chart == null)
         {
             // 공식 곡: 온라인이면 원본(서버). 오프라인이면 아래 로컬 세션.
@@ -116,12 +114,12 @@ internal static class InGameSurface_SendGameEnd_Patch
     /// 모든 곡의 결과 전송에서 불린다. 결과·UniTask 생성은 별도 메서드로 격리해서, 업데이트로 그 타입이 바뀌어도
     /// 일반 곡의 서버 기록 전송은 원본대로 진행된다. 커스텀 곡은 어떤 경우에도 서버로 보내지 않는다.
     /// </summary>
-    private static bool Prefix(GameEndResult request, PatternInfo patternInfo, ref UniTask<SurfaceResult<FreeModePlayRecordV2>> __result)
+    private static bool Prefix(GameEndResult request, Pattern pattern, ref UniTask<SurfaceResult<FreeModePlayRecordV2>> __result)
     {
         // 패턴 번호를 못 읽으면 커스텀인지 모른다 → 방금 시작한 곡이 커스텀이었다면 서버로 보내지 않는다.
         // Current는 PlayDirector.Exit 등 정리에서 먼저 지워질 수 있어(호출 순서 미실측) 지우지 않는 LastStarted로 판정한다.
         // 한 번 꺼진 뒤에는 IsCustom을 다시 시도하지 않아 일반 곡 결과 전송마다 예외가 반복되지 않는다.
-        // PatternInfo.PatternIndex가 사전 점검에서 꺼진 경우에도 LastStarted로 커스텀 여부를 판별해 서버 전송을 막는다.
+        // Pattern.PatternId가 사전 점검에서 꺼진 경우에도 LastStarted로 커스텀 여부를 판별해 서버 전송을 막는다.
         bool custom;
         if (HookGuard.IsDisabled(Hook) || HookGuard.IsDisabled(CustomSongs.PatternIndexHook))
             custom = CustomSongs.LastStarted != null;
@@ -129,8 +127,8 @@ internal static class InGameSurface_SendGameEnd_Patch
         {
             try
             {
-                custom = CustomSongs.IsCustom(patternInfo);
-                if (!custom && (patternInfo is null || patternInfo.WasCollected || HookGuard.IsDisabled(CustomSongs.PatternIndexHook)))
+                custom = CustomSongs.IsCustom(pattern);
+                if (!custom && HookGuard.IsDisabled(CustomSongs.PatternIndexHook))
                     custom = CustomSongs.LastStarted != null;
             }
             catch (Exception e)
@@ -142,11 +140,13 @@ internal static class InGameSurface_SendGameEnd_Patch
         // 온라인 공식 곡은 원본(서버 전송). 오프라인 모드면 공식 곡도 로컬 결과.
         if (!custom && (!Offline.Enabled || HookGuard.IsDisabled(Hook))) return true;
 
+        if (custom) CustomSections.RegisterPlayed(CustomSongs.LastStarted);
+
         FreeModePlayRecordV2 localRecord = null;
         int finalScore = 0;
         if (!HookGuard.IsDisabled(BuildLocalRecordHook))
         {
-            try { localRecord = BuildLocalRecord(request, patternInfo, out finalScore); }
+            try { localRecord = BuildLocalRecord(request, pattern, out finalScore); }
             catch (Exception e)
             {
                 if (!HookGuard.Fail(BuildLocalRecordHook, e))
@@ -210,7 +210,7 @@ internal static class InGameSurface_SendGameEnd_Patch
     /// 직접 생성자 호출은 CreateRecordDirect로 분리했다. 같은 메서드에 두면 시그니처가 바뀔 때 JIT 단계에서 메서드 전체가 실패해 Reflection 폴백에 도달하지 못한다.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(BuildLocalRecordHook)]
-    private static FreeModePlayRecordV2 BuildLocalRecord(GameEndResult request, PatternInfo patternInfo, out int finalScore)
+    private static FreeModePlayRecordV2 BuildLocalRecord(GameEndResult request, Pattern pattern, out int finalScore)
     {
         // SectionDetailPanelController NRE 방지: SectionRecords가 null이면 빈 배열 할당 (내부에서 예외 격리)
         EnsureSectionRecords(request);
@@ -230,7 +230,7 @@ internal static class InGameSurface_SendGameEnd_Patch
 
         if (!HookGuard.IsDisabled(ComputeMasteryHook))
         {
-            try { mastery = ComputeMastery(patternInfo, accuracy); }
+            try { mastery = ComputeMastery(pattern, accuracy); }
             catch (Exception e)
             {
                 if (!HookGuard.Fail(ComputeMasteryHook, e))
@@ -402,10 +402,10 @@ internal static class InGameSurface_SendGameEnd_Patch
     private const string CreateRecordDirectHook = "OfflineSession.CreateRecordDirect";
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(ComputeMasteryHook)]
-    private static int ComputeMastery(PatternInfo patternInfo, int accuracy)
+    private static int ComputeMastery(Pattern pattern, int accuracy)
     {
-        if (patternInfo is null || patternInfo.WasCollected) return 0; // 46차: null이면 게임 계산식이 NRE → 매 결과마다 경고만 남기던 것을 조용히 0
-        var m = Il2CppPlatinaLab.Main.Mastery.Utility.MasteryV2Formula.CalcFromPatternInfo(patternInfo, accuracy);
+        if (!pattern.IsValid) return 0; // 46차: 빈 패턴이면 게임 계산식이 예외 → 매 결과마다 경고만 남기던 것을 조용히 0
+        var m = Il2CppPlatinaLab.Main.Mastery.Utility.MasteryV2Formula.CalcFromPattern(pattern, accuracy);
         if (!HookGuard.IsDisabled(ReadMasteryRawDirectHook))
         {
             try { return ReadMasteryRawDirect(m); }
@@ -441,7 +441,7 @@ internal static class PlayDirector_Exit_Patch
         try
         {
             PlayOverlay.InPlay = false;
-            PlayAssist.RestoreAutoPlay();
+            PlayAssist.StopAutoPlay();
             CustomSongs.Current = null;
         }
         catch (Exception e)

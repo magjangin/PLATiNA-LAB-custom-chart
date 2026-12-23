@@ -342,6 +342,29 @@ internal static partial class BmsConverter
         return double.IsFinite(result) ? result : startPos;
     }
 
+    /// <summary>두 위치(마디) 사이의 시간(초). PositionAfterSeconds의 반대 방향이며 같은 규칙(4/4, bpms 변속)을 쓴다.</summary>
+    internal static double SecondsBetween(double from, double to, double initialBpm, JsonObject bpms)
+    {
+        if (!double.IsFinite(from) || !double.IsFinite(to) || to <= from) return 0;
+        double bpm = double.IsFinite(initialBpm) && initialBpm >= 0.1 && initialBpm <= 100000 ? initialBpm : 120;
+        var changes = new List<(double pos, int order, double bpm)>();
+        if (bpms != null)
+            foreach (var kv in bpms)
+            {
+                double b = ReadDouble(kv.Value, 0);
+                if (TryDouble(kv.Key, out var p) && p >= 0 && b >= 0.1 && b <= 100000) changes.Add((p, changes.Count, b));
+            }
+        changes.Sort((a, c) => a.pos != c.pos ? a.pos.CompareTo(c.pos) : a.order.CompareTo(c.order));
+        double pos = from, seconds = 0;
+        foreach (var change in changes)
+        {
+            if (change.pos >= to) break;
+            if (change.pos > pos) { seconds += (change.pos - pos) * 240.0 / bpm; pos = change.pos; }
+            bpm = change.bpm;
+        }
+        return seconds + (to - pos) * 240.0 / bpm;
+    }
+
     private const int MaxTicksPerNote = 65536;
 
     /// <summary>롱노트 판정 틱: 시작부터 끝 직전까지 1/16마디 간격 (실측 원본과 동일).</summary>

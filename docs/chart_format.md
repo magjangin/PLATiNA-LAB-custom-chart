@@ -2,7 +2,7 @@
 
 # PLATiNA LAB 차트(PPP) 형식 & 커스텀 차트 사용법
 
-초기 덤프 실측: 2026-10-30, `FourLines_Easy` (`Build 25981392`), 현재 검증 기준: `Build 26909943` (v1.6.19).
+초기 덤프 실측: 2026-10-30, `FourLines_Easy` (`Build 25981392`), 현재 검증 기준: `Build 27621406` (v1.8.0).
 
 ## 사용법
 1. `UserData\MelonPreferences.cfg`의 `[PLATiNALAB]` 섹션에서 `DumpCharts = true`로 설정한 뒤 원하는 곡을 한 번 플레이 → `UserData\PLATiNALAB\ChartDump\{패턴키}.json` 생성 (MelonLoader 로그에 `원본 차트: {패턴키}` 출력)
@@ -38,6 +38,11 @@
 - BGM은 `position: 1`에서 시작 → 1번 마디 시작이 음원 0초.
 - 4/4, BPM 고정일 때 초 환산: `(position - 1) × 4 × 60 / bpm`.
   (BMS tick 환산과 같음: 1마디 = 4박 = 240/bpm 초)
+
+## 구간(sections)
+- 선곡 화면의 구간 막대와 결과 화면의 구간별 성적에 쓰인다. 판정·박자에는 영향이 없다.
+- `name`은 게임의 구간 종류 이름(`NOTES`, `DRILL`, `JACKS`, `BASS`, `STREAM`, `LONG`, `CHAOS`, `DOUBLE`, `STAIR`, `POLY`, `MIX`, `TRICK`, `SWING`), `startPosition`은 시작 위치(마디).
+- 빌드 `27621406`의 공식 곡은 구간이 5개다. 커스텀 차트의 구간이 그보다 적으면 모드가 가장 긴 구간부터 반으로 나눠 수를 맞춘다(v1.8.0). BMS는 구간이 없으므로 `NOTES` 5개가 된다.
 
 ## 노트
 - `key`: 레인 1~4 (FourLines 기준). `keys`는 같은 값의 배열(동시 입력용으로 보임) — 둘 다 맞춰 적는다.

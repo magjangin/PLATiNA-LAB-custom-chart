@@ -33,6 +33,44 @@ internal static class CoverManager_GetCoverSprite_Patch
     }
 }
 
+/// <summary>
+/// 선곡 화면(목록·상세)은 커버를 비동기로 불러와 Image에 직접 그린다 (빌드 27621406부터). 커스텀 곡은 원본을 건너뛰고 바로 그린다.
+/// 먼저 Clear로 그 Image에 걸린 이전 곡의 로딩을 취소해야 늦게 끝난 공식 곡 커버가 커스텀 커버를 덮지 않는다.
+/// 커버 파일이 없는 곡은 원본대로 (AddressableKeyRedirect를 거쳐 기반 곡 커버가 나온다).
+/// </summary>
+[HarmonyPatch(typeof(CoverManager), nameof(CoverManager.Display))]
+internal static class CoverManager_Display_Patch
+{
+    private const string Hook = "CoverManager.Display";
+
+    private static bool Prefix(CoverManager __instance, UnityEngine.UI.Image image, string songId)
+    {
+        if (HookGuard.IsDisabled(Hook) || songId == null || !songId.StartsWith(CustomSongs.IdPrefix, StringComparison.Ordinal)) return true;
+        var path = CustomSongs.ById(songId)?.ThumbnailPath;
+        if (path == null || __instance is null || image is null) return true;
+        try { return !TryDisplay(__instance, image, path); }
+        catch (Exception e)
+        {
+            if (!HookGuard.Fail(Hook, e)) Core.Log.Error($"[CustomMedia] 선곡 화면 커버 처리 실패: {e}");
+            return true;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(Hook)]
+    private static bool TryDisplay(CoverManager manager, UnityEngine.UI.Image image, string path)
+    {
+        if (manager.WasCollected || image.WasCollected) return false;
+        var sprite = CustomMedia.GetCover(path);
+        if (sprite is null) return false;
+        manager.Clear(image);
+        image.sprite = sprite;
+        var color = image.color;
+        color.a = 1f;
+        image.color = color;
+        return true;
+    }
+}
+
 [HarmonyPatch(typeof(PreviewSoundController), nameof(PreviewSoundController.Play))]
 internal static class PreviewSoundController_Play_Patch
 {

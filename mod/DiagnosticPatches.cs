@@ -1,5 +1,6 @@
 using HarmonyLib;
-using Il2CppPlatinaLab.Main.Select.Category.Cache;
+using Il2CppPlatinaLab.Main.Catalog;
+using Il2CppPlatinaLab.Main.Select.Category;
 
 namespace PLATiNALAB.Mod;
 
@@ -17,9 +18,8 @@ internal static class DiagnosticPatches
     {
         ("Il2CppPlatinaLab.Main.Director.PlayDirector", "TrySaveScoreAndGameOver", nameof(LogTrySave), null),
         ("Il2CppPlatinaLab.Main.Common.Dialog.ErrorDialogCollection", "APIServerError", nameof(LogApiServerError), null),
-        ("Il2CppPlatinaLab.Main.InGameSetting.Utilities.InGameSettingHelper", "IsScorable", null, nameof(LogIsScorable)),
         ("Il2CppPlatinaLab.Main.InGame.PatternPlayer", "SetPatternDataToPlay", nameof(LogSetPatternData), null),
-        ("Il2CppPlatinaLab.Main.Select.Category.Cache.AbstractPreFilteredCache", "UpdatePostProcessData", null, nameof(LogUpdatePostProcess)),
+        ("Il2CppPlatinaLab.Main.Select.Query.SongListQuery", "Filter", null, nameof(LogSongListFilter)),
     };
 
     public static void Apply(HarmonyLib.Harmony harmony)
@@ -60,7 +60,6 @@ internal static class DiagnosticPatches
 
     private static void LogTrySave() => Core.Log.Msg("[Diag] PlayDirector.TrySaveScoreAndGameOver");
     private static void LogApiServerError() => Core.Log.Warning("[Diag] ErrorDialogCollection.APIServerError");
-    private static void LogIsScorable(bool __result) => Core.Log.Msg($"[Diag] IsScorable={__result}");
 
     private static void LogSetPatternData()
     {
@@ -68,20 +67,19 @@ internal static class DiagnosticPatches
         Core.Log.Msg($"[PatternPlayer] SetPatternDataToPlay ({(current != null ? $"커스텀 {current.Key}" : "일반 곡")})");
     }
 
-    private static void LogUpdatePostProcess(AbstractPreFilteredCache __instance)
+    private static void LogSongListFilter(SongCategory category, Il2CppSystem.Collections.Generic.IReadOnlyList<Song> __result)
     {
-        const string Hook = "AbstractPreFilteredCache.UpdatePostProcessData";
-        if (__instance is null || __instance.WasCollected || !CustomSongs.Injected || HookGuard.IsDisabled(Hook)) return;
-        try { LogCustomCategory(__instance); }
+        const string Hook = "SongListQuery.Filter";
+        if (category is null || __result is null || !CustomSongs.Injected || HookGuard.IsDisabled(Hook)) return;
+        try { LogCustomCategory(category, __result); }
         catch (Exception e) { HookGuard.Fail(Hook, e); }
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded("AbstractPreFilteredCache.UpdatePostProcessData")]
-    private static void LogCustomCategory(AbstractPreFilteredCache cache)
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded("SongListQuery.Filter")]
+    private static void LogCustomCategory(SongCategory category, Il2CppSystem.Collections.Generic.IReadOnlyList<Song> songs)
     {
-        if (cache is null || cache.WasCollected || cache.Key != CustomSongs.CategoryTag) return;
-        var raw = cache.RawData;
-        var post = cache.PostProcessData;
-        Core.Log.Msg($"[CustomSongs] custom 카테고리 raw={(raw is null || raw.WasCollected ? null : raw.Count)} post={(post is null || post.WasCollected ? null : post.Count)}");
+        if (category.WasCollected || category.Key != CustomSongs.CategoryTag) return;
+        var collection = songs.TryCast<Il2CppSystem.Collections.Generic.IReadOnlyCollection<Song>>();
+        Core.Log.Msg($"[CustomSongs] custom 카테고리 곡 {(collection is null ? "?" : collection.Count)}개");
     }
 }

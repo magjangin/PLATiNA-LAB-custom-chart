@@ -24,7 +24,7 @@ internal static class UpdateResilience
     /// 프로퍼티 또는 백킹 멤버를 찾아 안전하게 값을 설정한다.
     /// 1. 상속 계층을 포함한 public/non-public 프로퍼티 setter 시도
     /// 2. 백킹 멤버 이름 후보(_X_k__BackingField, &lt;X&gt;k__BackingField, _x, _X, m_X, X)를 필드 → 프로퍼티 순으로 검색.
-    ///    Il2CppInterop은 IL2CPP 필드를 관리 필드가 아니라 같은 이름의 <b>프로퍼티</b>로 노출하므로(예: SongInfo._Id_k__BackingField),
+    ///    Il2CppInterop은 IL2CPP 필드를 관리 필드가 아니라 같은 이름의 <b>프로퍼티</b>로 노출하므로(예: Song._Id_k__BackingField),
     ///    필드만 찾으면 인터롭 타입에서는 백킹 폴백이 한 번도 성공하지 못한다 (11차 감사에서 발견).
     /// </summary>
     public static bool SafeSetFieldOrProperty(object target, string memberName, object value)

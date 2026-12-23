@@ -94,6 +94,7 @@ internal static class RewardManager_FetchAllUnlockStates_Patch
         if (HookGuard.IsDisabled(Hook)) return true;
         try
         {
+            SongOwnership.ApplyOffline(); // 이 메서드가 하던 보유 곡 조회(GetUserSongsV3 → SongService.ApplyUserSongs)를 기록으로 대신한다
             __result = CompletedTask();
             Offline.LogOnce("RewardManager.FetchAllUnlockStates", "[SteamBypass] RewardManager.FetchAllUnlockStates -> 성공 완료 (오프라인)");
             return false;

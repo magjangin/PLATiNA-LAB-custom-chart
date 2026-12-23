@@ -1,138 +1,148 @@
 using HarmonyLib;
 using Il2CppPlatinaLab.Main.Director;
 using Il2CppPlatinaLab.Main.InGame;
-using Il2CppPlatinaLab.Main.InGame.Pattern.Note;
-using Il2CppPlatinaLab.Main.InGameSetting;
-using Il2CppPlatinaLab.Main.InGameSetting.Type;
+using Il2CppPlatinaLab.Main.InGame.Note;
+using Il2CppPlatinaLab.Main.Record;
 
 namespace PLATiNALAB.Mod;
 
 /// <summary>
 /// 오토 플레이 / 올 퍼펙트 (sxtg2 AutoPlayHook / AllPerfectJudgeHook 포팅).
 ///
-/// 오토 플레이: 게임에 오토 플레이 모드가 이미 있다(인게임 설정 Extra = AutoPlay). InGameSettingHelper.IsAutoPlayMode()는
-///   Instance.Extra(+0x20).Extra(+0x10) == 1 비교인데 호출부에 인라인돼서 패치가 안 먹는다(직접 호출 없음, 디스어셈블 확인).
-///   → 플레이 씬 동안만 ExtraScheme.SetExtra(AutoPlay)로 값을 바꾸고, 씬을 나가면 원래 값으로 돌린다.
-///   IsScorable()은 Extra가 AutoPlay/NoDeath/PartyTime이면 false라서 게임이 스스로 기록을 남기지 않는다.
-///   InGameSettingManager.Save()가 그 사이에 불리면 원래 값으로 저장되게 Save 앞뒤로 되돌렸다가 다시 건다.
+/// 오토 플레이: 예전 빌드에는 게임 자체의 오토 플레이 설정(Extra = AutoPlay)이 있어 그것을 켰지만, 빌드 27621406에서 설정이 통째로 사라졌다.
+///   → 노트 목록으로 누름·뗌 시각표를 만들고 제때 PatternPlayer.EnqueueInput(키, 누름, 시각)에 넣는다. 판정은 프레임이 아니라 함께 넘긴
+///   시각으로 계산되므로(ShortNote.JudgeForInput 실측) 노트 시각을 그대로 넘기면 프레임 속도와 무관하게 오차가 0이다.
+///   게임이 "기록 안 남김"으로 막아 주던 장치도 함께 사라졌으므로, 결과를 서버로 보내지 않는 곡(커스텀 곡, 오프라인 모드)에서만 동작한다.
 ///
 /// 올 퍼펙트: PatternPlayer.ProcessJudgeResult(JudgeResult)에서 Judgment를 PerfectHigh로, ProcessTickResult(롱노트 틱)도 PerfectHigh로.
 ///   서버 랭킹이 있는 게임이라 커스텀 곡(서버에 기록을 보내지 않음, OfflineSession)에서만 동작한다.
 /// </summary>
 internal static class PlayAssist
 {
-    private static int s_overriding;
-    private static bool IsOverriding => Volatile.Read(ref s_overriding) != 0;
-    // Extra 값은 int로 저장한다. 게임 enum을 정적 필드로 두면 그 타입이 바뀌거나 사라질 때 PlayAssist 클래스가 로드되지 않아
-    // (TypeLoadException, 순수 .NET 6 실측) AllPerfectActive를 읽는 판정 훅이 모든 곡에서 예외를 낸다. 변환은 [Guarded] 메서드 안에서만 한다.
-    private static int s_savedExtra;
-    private static int s_autoPlayValue;
-    private const string AutoPlayName = "AutoPlay";
     private const string AutoPlayHook = "PlayAssist.AutoPlay";
-    private const string IsScorableHook = "InGameSettingHelper.IsScorable";
 
     public static bool AllPerfectActive => ModConfig.AllPerfect && CustomSongs.Current != null;
 
+    private struct KeyEvent
+    {
+        public double TimeMs;
+        public ushort Key;
+        public bool Pressed;
+    }
+
+    /// <summary>같은 프레임에 넣는 입력 수 상한 (게임의 입력 버퍼를 넘치게 하지 않는다. 남은 것은 다음 프레임에 같은 시각으로 들어간다).</summary>
+    private const int MaxEventsPerFrame = 24;
+    /// <summary>다음 프레임이 오기 전에 지나갈 노트를 미리 넣는 여유.</summary>
+    private const double LookAheadMs = 8;
+    /// <summary>짧은 노트를 누르고 있는 시간 (같은 키의 다음 노트가 더 가까우면 그 중간에서 뗀다).</summary>
+    private const double TapMs = 60;
+
+    private static bool s_autoPlaying;
+    private static KeyEvent[] s_events;
+    private static IntPtr s_eventsPlayer;
+    private static int s_nextEvent;
+    private static double s_lastTimeMs;
+
     public static void ApplyAutoPlay()
     {
-        if (!ModConfig.AutoPlay) { RestoreAutoPlay(); return; }
-        // IsScorable 안전장치가 사전 점검에서 깨졌으면 Extra.AutoPlay를 아예 켜지 않는다 (기록 보호 우선)
-        if (HookGuard.IsDisabled(AutoPlayHook) || HookGuard.IsDisabled(IsScorableHook)) return;
-
-        bool scorable;
-        string savedName;
-        try
+        StopAutoPlay();
+        if (!ModConfig.AutoPlay || HookGuard.IsDisabled(AutoPlayHook)) return;
+        if (CustomSongs.Current == null && !Offline.Enabled)
         {
-            if (!TryEnableAutoPlayDirect(out savedName)) return;
+            Core.Log.Warning("[AutoPlay] 공식 곡은 결과가 서버 기록으로 전송되므로 오토 플레이를 켜지 않습니다 (커스텀 곡·오프라인 모드 전용)");
+            return;
         }
+        s_autoPlaying = true;
+        Core.Log.Msg("[AutoPlay] 켬");
+    }
+
+    public static void StopAutoPlay()
+    {
+        s_autoPlaying = false;
+        s_events = null;
+        s_eventsPlayer = IntPtr.Zero;
+    }
+
+    /// <summary>메인 스레드 매 프레임 (Core.OnUpdate). 오토 플레이가 아니면 불리언 하나만 읽는다.</summary>
+    public static void Update()
+    {
+        if (!s_autoPlaying || HookGuard.IsDisabled(AutoPlayHook)) return;
+        try { FeedInputs(); }
         catch (Exception e)
         {
-            if (!HookGuard.Fail(AutoPlayHook, e))
-                Core.Log.Error($"[AutoPlay] 적용 실패로 끕니다: {e.Message}");
-            RestoreAutoPlay();
-            return;
+            if (!HookGuard.Fail(AutoPlayHook, e)) Core.Log.Error($"[AutoPlay] 입력 처리 실패로 끕니다: {e}");
+            StopAutoPlay();
         }
-
-        try
-        {
-            scorable = ReadIsScorable();
-        }
-        catch (Exception e)
-        {
-            if (!HookGuard.Fail(IsScorableHook, e))
-                Core.Log.Error($"[AutoPlay] IsScorable 확인 실패로 끕니다: {e.Message}");
-            RestoreAutoPlay();
-            return;
-        }
-
-        if (scorable)
-        {
-            Core.Log.Error("[AutoPlay] 오토 플레이 상태인데 기록이 남는 설정으로 확인되어 끕니다");
-            RestoreAutoPlay();
-            return;
-        }
-        Core.Log.Msg($"[AutoPlay] 켬 (원래 Extra={savedName})");
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(AutoPlayHook)]
-    private static bool TryEnableAutoPlayDirect(out string savedName)
+    private static void FeedInputs()
     {
-        savedName = null;
-        // enum 상수는 컴파일 시 숫자로 박히므로, 게임이 값을 재배치해도 맞도록 런타임에 이름으로 찾는다
-        if (!Enum.TryParse(AutoPlayName, out InGameSettingType.Extra autoPlay))
+        var director = PlayDirector.Instance;
+        if (director is null || director.WasCollected) return;
+        var player = director._patternPlayer;
+        if (player is null || player.WasCollected || !player.IsRunning) return;
+        double now = player.CurrentTimeMilliseconds;
+        if (s_events == null || s_eventsPlayer != player.Pointer)
         {
-            Core.Log.Error($"[AutoPlay] Extra.{AutoPlayName} 값을 찾지 못해 끕니다");
-            RestoreAutoPlay();
-            return false;
+            s_events = BuildEvents(player);
+            s_eventsPlayer = player.Pointer;
+            s_nextEvent = 0;
+            s_lastTimeMs = now;
         }
-
-        var mgr = InGameSettingManager.Instance;
-        var extra = (mgr is null || mgr.WasCollected) ? null : mgr.Extra;
-        if (extra is null || extra.WasCollected)
+        // 재도전으로 같은 플레이어의 시각이 처음으로 돌아가면 시각표도 되감는다
+        if (now < s_lastTimeMs - 500) s_nextEvent = 0;
+        s_lastTimeMs = now;
+        for (int sent = 0; sent < MaxEventsPerFrame && s_nextEvent < s_events.Length; sent++)
         {
-            Core.Log.Warning("[AutoPlay] InGameSettingManager 없음");
-            return false;
+            var e = s_events[s_nextEvent];
+            if (e.TimeMs > now + LookAheadMs) break;
+            player.EnqueueInput(e.Key, e.Pressed, e.TimeMs);
+            s_nextEvent++;
         }
-
-        var currentExtra = extra.Extra;
-        int savedBefore = IsOverriding ? s_savedExtra : (int)currentExtra;
-        s_autoPlayValue = (int)autoPlay;
-        extra.SetExtra(autoPlay);
-        s_savedExtra = savedBefore;
-        Volatile.Write(ref s_overriding, 1);
-        savedName = ((InGameSettingType.Extra)s_savedExtra).ToString();
-        return true;
     }
 
-    /// <summary>RestoreAutoPlay(나가기·씬 종료 경로)가 게임 enum을 직접 참조하지 않도록 변환까지 여기서 한다.</summary>
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(AutoPlayHook)]
-    private static bool TrySetExtraRaw(int raw, out string name)
+    private static KeyEvent[] BuildEvents(PatternPlayer player)
     {
-        var value = (InGameSettingType.Extra)raw;
-        name = value.ToString();
-        var mgr = InGameSettingManager.Instance;
-        var extra = (mgr is null || mgr.WasCollected) ? null : mgr.Extra;
-        if (extra is null || extra.WasCollected) return false;
-        extra.SetExtra(value);
-        return true;
-    }
+        var mode = player.LineMode;
+        var keys = InputStateMachine.GetKeyBindingArray(mode);
+        int keyCount = keys is null || keys.WasCollected ? 0 : keys.Length;
+        ushort pitchKey = InputStateMachine.GetPitchKey(mode);
 
-    [MethodImpl(MethodImplOptions.NoInlining), Guarded(IsScorableHook)]
-    private static bool ReadIsScorable() => Il2CppPlatinaLab.Main.InGameSetting.Utilities.InGameSettingHelper.IsScorable();
+        // 키마다 (시작, 끝) 목록. 끝 < 0 = 짧은 노트. 라인 번호는 랜덤·미러 적용 뒤의 HorizontalIndex(1부터)를 쓴다
+        var byKey = new Dictionary<ushort, List<(double Start, double End)>>();
+        int skipped = 0, total = 0;
+        foreach (var pair in player.NoteList)
+        {
+            var note = pair.Value;
+            if (note is null || note.WasCollected) continue;
+            total++;
+            int line = note.HorizontalIndex;
+            ushort key = line == PitchNote.PitchKey ? pitchKey : line >= 1 && line <= keyCount ? keys[line - 1] : (ushort)0;
+            if (key == 0) { skipped++; continue; }
+            if (!byKey.TryGetValue(key, out var list)) byKey[key] = list = new List<(double, double)>();
+            bool isLong = note.TryCast<LongNote>() is not null;
+            list.Add((note.TimeMicrosecond / 1000.0, isLong ? note.EndTimeMicrosecond / 1000.0 : -1));
+        }
 
-    public static void RestoreAutoPlay()
-    {
-        if (Interlocked.Exchange(ref s_overriding, 0) == 0) return;
-        if (HookGuard.IsDisabled(AutoPlayHook)) return;
-        try
+        var events = new List<KeyEvent>(total * 2);
+        foreach (var (key, notes) in byKey)
         {
-            if (TrySetExtraRaw(s_savedExtra, out var name))
-                Core.Log.Msg($"[AutoPlay] 끔 → Extra={name}");
+            notes.Sort(static (a, b) => a.Start.CompareTo(b.Start));
+            for (int i = 0; i < notes.Count; i++)
+            {
+                var (start, end) = notes[i];
+                double release = end >= 0 ? end : start + TapMs;
+                if (i + 1 < notes.Count && release >= notes[i + 1].Start) release = (start + notes[i + 1].Start) / 2;
+                events.Add(new KeyEvent { TimeMs = start, Key = key, Pressed = true });
+                events.Add(new KeyEvent { TimeMs = release, Key = key, Pressed = false });
+            }
         }
-        catch (Exception e)
-        {
-            HookGuard.Fail(AutoPlayHook, e);
-        }
+        // 같은 시각이면 뗌을 먼저 (바로 이어지는 노트의 누름이 "이미 눌린 키"로 무시되지 않게)
+        events.Sort(static (a, b) => a.TimeMs != b.TimeMs ? a.TimeMs.CompareTo(b.TimeMs) : a.Pressed.CompareTo(b.Pressed));
+        Core.Log.Msg($"[AutoPlay] {mode} 노트 {total}개 → 입력 {events.Count}개{(skipped > 0 ? $" (키를 찾지 못한 노트 {skipped}개)" : "")}");
+        return events.ToArray();
     }
 
     [HarmonyPatch(typeof(PlayDirector), "Awake")]
@@ -143,8 +153,7 @@ internal static class PlayAssist
             ModConfig.Load("곡 시작");
             PlayOverlay.Reset();
             PlayOverlay.InPlay = true;
-            try { ApplyAutoPlay(); }
-            catch (Exception e) { Core.Log.Error($"[AutoPlay] 적용 실패: {e}"); }
+            ApplyAutoPlay();
         }
     }
 
@@ -154,36 +163,8 @@ internal static class PlayAssist
         private static void Postfix()
         {
             PlayOverlay.InPlay = false;
-            try { RestoreAutoPlay(); }
-            catch (Exception e) { Core.Log.Error($"[AutoPlay] 복원 실패: {e}"); }
+            StopAutoPlay();
             ModHealth.ReportPlay();
-        }
-    }
-
-    [HarmonyPatch(typeof(InGameSettingManager), nameof(InGameSettingManager.Save))]
-    private static class InGameSettingManager_Save_Patch
-    {
-        private const string Hook = "InGameSettingManager.Save";
-
-        // 설정 저장은 오토 플레이와 무관하게 늘 불린다 → 게임 멤버 접근은 별도 메서드로 격리 (HookGuard 설명 참고)
-        private static void Prefix(InGameSettingManager __instance) => Set(__instance, s_savedExtra);
-
-        // Postfix는 원본 Save가 예외를 던지면 실행되지 않아 오토 플레이 값이 꺼진 채로 남는다 → 예외와 무관하게 도는 Finalizer (예외는 그대로 다시 던져진다)
-        private static void Finalizer(InGameSettingManager __instance) => Set(__instance, s_autoPlayValue);
-
-        private static void Set(InGameSettingManager manager, int value)
-        {
-            if (!IsOverriding || manager is null || manager.WasCollected || HookGuard.IsDisabled(Hook)) return;
-            try { SetExtraDirect(manager, value); }
-            catch (Exception e) { HookGuard.Fail(Hook, e); }
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining), Guarded("InGameSettingManager.Save")]
-        private static void SetExtraDirect(InGameSettingManager manager, int value)
-        {
-            var extra = manager.Extra;
-            if (extra is not null && !extra.WasCollected)
-                extra.SetExtra((InGameSettingType.Extra)value);
         }
     }
 

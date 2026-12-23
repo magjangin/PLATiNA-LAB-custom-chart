@@ -4,7 +4,7 @@
 
 # PLATiNA LAB Chart (PPP) Format & Custom Chart Guide
 
-Initial dump measurement: 2026-10-30, `FourLines_Easy` (`Build 25981392`); current verification baseline: `Build 26909943` (v1.6.19).
+Initial dump measurement: 2026-10-30, `FourLines_Easy` (`Build 25981392`); current verification baseline: `Build 27621406` (v1.8.0).
 
 ## Usage
 1. Set `DumpCharts = true` under `[PLATiNALAB]` in `UserData\MelonPreferences.cfg` and play a song once -> creates `UserData\PLATiNALAB\ChartDump\{patternKey}.json` (MelonLoader logs `원본 차트: {patternKey}`).
@@ -40,6 +40,11 @@ Custom songs (`hwa\<songFolder>\`) use `.bms/.bme/.bml/.pms` or `chart_<difficul
 - BGM starts at `position: 1` -> the start of measure 1 corresponds to 0 seconds in the audio.
 - Seconds conversion in 4/4 with constant BPM: `(position - 1) × 4 × 60 / bpm`.
   (Matches BMS tick conversion: 1 measure = 4 beats = `240 / bpm` seconds.)
+
+## Sections
+- Used for the section bar on the song-select screen and the per-section results. They do not affect judgment or timing.
+- `name` is one of the game's section types (`NOTES`, `DRILL`, `JACKS`, `BASS`, `STREAM`, `LONG`, `CHAOS`, `DOUBLE`, `STAIR`, `POLY`, `MIX`, `TRICK`, `SWING`); `startPosition` is the start position in measures.
+- Official songs in build `27621406` have five sections. If a custom chart has fewer, the mod keeps splitting the longest section in half until the count matches (v1.8.0). BMS files have no sections, so they get five `NOTES` sections.
 
 ## Notes
 - `key`: Lanes 1–4 (for FourLines). `keys` is an array of the same value (likely for simultaneous input) — set both to match.

@@ -54,47 +54,6 @@ static partial class P
         return failed;
     }
 
-    /// <summary>[NativeField] NativeField가 오프셋 직접 읽기에 쓰는 백킹 필드가 인터롭에 존재하고 모드 전체 NativeField 개수와 일치하는지 검증.</summary>
-    static int VerifyNativeFields(Assembly modAsm, List<Assembly> interopAsms)
-    {
-        var expected = new (string typeName, string backingField)[]
-        {
-            ("Il2CppPlatinaLab.Main.Catalog.Scheme.Song.SongInfo", "_Id_k__BackingField"),
-            ("Il2CppPlatinaLab.Main.Catalog.Scheme.Song.PatternInfo", "_PatternIndex_k__BackingField"),
-        };
-        const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
-        const BindingFlags declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        int failed = 0;
-        foreach (var (typeName, backingField) in expected)
-        {
-            var resolved = interopAsms.Select(a => a.GetType(typeName, throwOnError: false)).FirstOrDefault(x => x != null);
-            if (resolved == null)
-            {
-                failed++;
-                Console.WriteLine($"   [FAIL NativeField] 타입 없음: {typeName}");
-                continue;
-            }
-            var ptrField = resolved.GetField("NativeFieldInfoPtr_" + backingField, any);
-            var prop = resolved.GetProperty(backingField, any);
-            if (ptrField == null && prop == null)
-            {
-                failed++;
-                Console.WriteLine($"   [FAIL NativeField] {typeName}에 {backingField} 백킹 필드 없음");
-            }
-        }
-        int actualCount = 0;
-        foreach (var t in InteropNames.SafeGetTypes(modAsm))
-            foreach (var f in t.GetFields(declared))
-                if (f.FieldType.FullName == "PLATiNALAB.Mod.NativeField") actualCount++;
-        if (actualCount != expected.Length)
-        {
-            failed++;
-            Console.WriteLine($"   [FAIL NativeField] 모드 내 NativeField 필드 {actualCount}개 ≠ 하네스 검증 목록 {expected.Length}개");
-        }
-        Console.WriteLine($"[NativeField] 네이티브 직접 읽기 백킹 필드 검증: {expected.Length}개 중 실패 {failed}개");
-        return failed;
-    }
-
     /// <summary>[ModHelpers] HookGuard.IsBindingFailure·UpdateResilience 핵심 분기 단위 검증.</summary>
     static int VerifyModHelpers(Assembly modAsm)
     {

@@ -415,6 +415,26 @@ internal static partial class PureLogicTests
         var snap = store.Snapshot();
         snap["bad"] = 0;
         snap["junk"] = 1 << 20;
+        TestSectionLayout(Fail);
+
+        // 곡 상태(ESD 사용 가능·보유) ↔ 판정 3종 왕복 (빌드 27621406 이식)
+        var states = new SongOwnershipStore();
+        foreach (var (esd, owned) in new[] { (true, true), (true, false), (false, true), (false, false) })
+        {
+            var sid = $"st_{esd}_{owned}";
+            if (!states.RecordState(sid, esd, owned) || states.RecordState(sid, esd, owned)) Fail($"RecordState 변경 보고 오류 ({sid})");
+            if (!states.ResolveState(sid, out bool e2, out bool o2) || e2 != esd || o2 != owned) Fail($"ResolveState 왕복 실패 ({sid} → {e2}, {o2})");
+        }
+        if (states.ResolveState("unknown", out bool e3, out bool o3) || e3 || o3) Fail("기록 없는 곡이 잠기지 않음");
+        states.Record("availOnly", SongOwnershipStore.Available, true);
+        if (!states.ResolveState("availOnly", out bool e4, out bool o4) || !e4 || !o4) Fail("Available만 있는 예전 기록(참)을 열지 못함");
+        states.Record("conflict", SongOwnershipStore.Available, false);
+        states.Record("conflict", SongOwnershipStore.NotOwned, false);
+        states.Record("conflict", SongOwnershipStore.Lock, false);
+        if (!states.ResolveState("conflict", out _, out bool o5) || o5) Fail("어긋난 기록이 잠긴 쪽으로 정리되지 않음");
+        states.Record("lockOnly", SongOwnershipStore.Lock, false);
+        if (!states.ResolveState("lockOnly", out bool e6, out _) || e6) Fail("ESD 기록이 없는 곡이 사용 가능으로 나옴");
+
         var round = new SongOwnershipStore(snap);
         if (round.Count != 2 || round.Resolve("s1", SongOwnershipStore.Available, out _) || !round.Resolve("s2", SongOwnershipStore.Available, out _))
             Fail($"왕복 실패: count={round.Count}");
@@ -517,5 +537,40 @@ internal static partial class PureLogicTests
         }
         finally { try { Directory.Delete(bomDir127, true); } catch { } }
         return failed;
+    }
+
+    /// <summary>커스텀 차트 구간 나누기 (빌드 27621406 이식: 구간이 공식 곡보다 적으면 결과 화면이 멈춘다).</summary>
+    static void TestSectionLayout(Action<string> Fail)
+    {
+        static System.Text.Json.Nodes.JsonObject Json(string text) => (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(text);
+        static string Starts(System.Text.Json.Nodes.JsonObject o)
+        {
+            var parts = new List<string>();
+            foreach (var n in (System.Text.Json.Nodes.JsonArray)o["sections"]) parts.Add($"{n["name"]}@{BmsConverter.ReadDouble(n["startPosition"], -1)}");
+            return string.Join(" ", parts);
+        }
+        void Check(string name, string json, int count, string expected, double lastEnd)
+        {
+            var root = Json(json);
+            var result = SectionLayout.Normalize(root, count);
+            if (Starts(root) != expected) Fail($"구간 나누기({name}): {Starts(root)} ≠ {expected}");
+            if (result == null || result.Count < count) { Fail($"구간 수 부족({name})"); return; }
+            for (int i = 0; i < result.Count; i++)
+                if (result[i].End < result[i].Start || (i > 0 && result[i].Start != result[i - 1].End)) Fail($"구간 시간이 이어지지 않음({name} #{i})");
+            if (Math.Abs(result[^1].End - lastEnd) > 1e-6) Fail($"마지막 구간 끝({name}): {result[^1].End} ≠ {lastEnd}");
+        }
+        Check("BMS 기본", """{"initialBpm":120,"sections":[{"name":"NOTES","startPosition":0}],"endPosition":80}""", 4, "NOTES@0 NOTES@20 NOTES@40 NOTES@60", 160);
+        Check("구간 없음", """{"initialBpm":240,"endPosition":8}""", 4, "NOTES@0 NOTES@2 NOTES@4 NOTES@6", 8);
+        Check("이미 충분", """{"initialBpm":120,"sections":[{"name":"LONG","startPosition":30},{"name":"DRILL","startPosition":1}],"endPosition":40}""", 2, "LONG@30 DRILL@1", 80);
+        Check("작성자 구간 보존", """{"initialBpm":120,"sections":[{"name":"DRILL","startPosition":0},{"name":"LONG","startPosition":10}],"endPosition":50}""", 4, "DRILL@0 LONG@10 LONG@20 LONG@30", 100);
+        Check("끝 밖·중복 제거", """{"initialBpm":120,"sections":[{"name":"A","startPosition":5},{"name":"B","startPosition":5},{"name":"C","startPosition":99}],"endPosition":9}""", 2, "A@5 A@7", 18);
+        Check("변속", """{"initialBpm":120,"bpms":{"0":120,"10":240},"sections":[{"name":"NOTES","startPosition":0}],"endPosition":20}""", 4, "NOTES@0 NOTES@5 NOTES@10 NOTES@15", 30);
+        if (SectionLayout.Normalize(Json("""{"endPosition":0}"""), 4) != null) Fail("끝 위치가 없는 차트에서 구간이 나옴");
+        var bpms = (System.Text.Json.Nodes.JsonObject)Json("""{"b":{"2":90,"7.5":200,"12":60}}""")["b"];
+        foreach (var (from, to) in new[] { (0.0, 1.0), (1.0, 9.0), (2.0, 20.0), (7.5, 12.0) })
+        {
+            double back = BmsConverter.PositionAfterSeconds(from, BmsConverter.SecondsBetween(from, to, 150, bpms), 150, bpms);
+            if (Math.Abs(back - to) > 1e-6) Fail($"SecondsBetween ↔ PositionAfterSeconds 왕복 실패 ({from}→{to}: {back})");
+        }
     }
 }

@@ -1,7 +1,7 @@
 using MelonLoader;
 using PLATiNALAB.Mod;
 
-[assembly: MelonInfo(typeof(Core), "PLATiNA LAB Custom Mod", "1.7.4", "Hwa-young-wang")]
+[assembly: MelonInfo(typeof(Core), "PLATiNA LAB Custom Mod", "1.8.0", "Hwa-young-wang")]
 [assembly: MelonGame("HIGHEND GAMES", "PLATiNA  LAB")]
 
 namespace PLATiNALAB.Mod;
@@ -54,6 +54,7 @@ public class Core : MelonMod
     public override void OnUpdate()
     {
         PlayOverlay.Update();
+        PlayAssist.Update();
         if (s_ownershipRetryAt != 0 && Environment.TickCount64 < s_ownershipRetryAt) return;
         try
         {
