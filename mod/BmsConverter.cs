@@ -285,12 +285,12 @@ internal static partial class BmsConverter
             else if (key == "PLAYLEVEL" && TryPlayLevel(arg, out var lv)) chart.PlayLevel = lv;
             else if (headerOnly) continue;
             else if (key == "LNOBJ") chart.LnObj = arg.Trim('"').Trim().ToUpperInvariant();
-            else if (key.StartsWith("WAV") && key.Length > 3 && key != "WAVCMD" && key != "WAVVOL")
+            else if (key.StartsWith("WAV", StringComparison.Ordinal) && key.Length > 3 && key is not ("WAVCMD" or "WAVVOL" or "WAVPAN"))
             {
                 var wavKey = key[3..].Trim();
                 if (IsValidWavSlotId(wavKey)) chart.Wav[wavKey] = arg.Trim('"').Trim();
             }
-            else if (key.StartsWith("BPM") && key.Length > 3 && TryDouble(arg, out var b) && b >= 0.1 && b <= 100000)
+            else if (key.StartsWith("BPM", StringComparison.Ordinal) && key.Length > 3 && TryDouble(arg, out var b) && b >= 0.1 && b <= 100000)
             {
                 var bpmKey = key[3..].Trim();
                 if (IsValidWavSlotId(bpmKey) && bpmKey is not ("CMD" or "MAX" or "MIN" or "INFO"))

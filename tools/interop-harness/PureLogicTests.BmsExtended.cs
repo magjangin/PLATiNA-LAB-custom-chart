@@ -33,6 +33,7 @@ internal static partial class PureLogicTests
             "#WAV02 PitchNote.wav",
             "#WAVCMD 00 01 100",
             "#WAVVOL 01 80",
+            "#WAVPAN 01 20",
             "#00101:0200",
             "#00216:0200",
             "#00111:0100",
