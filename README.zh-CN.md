@@ -39,6 +39,8 @@
 2. 从 [Releases](https://github.com/magjangin/PLATiNA-LAB-custom-chart/releases) 下载最新的 `PLATiNALAB.Mod.dll`，放入 `<游戏目录>\Mods\`。（如需自行构建，请参见下方 [构建](#构建)）
 3. 运行游戏后，会生成 `<游戏目录>\hwa\` 文件夹和示例曲目。
 
+> **提示 (2026-12-23)：** v1.7.4 无法在同一天发布的游戏更新（Build ID `27621406`）中运行。目前尚不支持新版本。
+
 更新日志见 [CHANGELOG.md](CHANGELOG.md)。本模组是在特定游戏构建上验证的，如果游戏已更新，请先阅读 [游戏更新后](#游戏更新后)。
 
 ## 支持的格式与限制

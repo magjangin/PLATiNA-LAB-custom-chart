@@ -3,6 +3,8 @@
 PLATiNA LAB(Steam App ID `3430470`)에 커스텀 곡·차트(BMS/PPP JSON), 미디어 교체, 판정바/키뷰어 오버레이 및 선택적 오프라인 실행 모드를 주입하는 MelonLoader 모드입니다.
 Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.3(`net6`) 기반이며, 검증 기준은 Steam Build ID `26909943`(`GameAssembly.dll` `107,589,120`바이트, 오프라인 하네스 102개 `[Guarded]` 검증 및 인게임 확인 이력 보유)입니다. 게임 버전은 **고정하지 않았습니다**(`.acf` `AutoUpdateBehavior=0`, 2026-12-17 실측) — 스팀 업데이트 후에는 `[Health]` 로그와 하네스 `[Fingerprint]`로 먼저 확인하세요.
 
+> **2026-12-23 게임이 크게 바뀜 — v1.7.4는 새 빌드에서 동작하지 않음.** 스팀이 20:32에 Build ID `27621406`(`GameAssembly.dll` `110,165,504`바이트)을 받았다. 곡 카탈로그·선곡·결과 화면이 다시 짜여 커스텀 곡 주입이 쓰던 타입이 없어졌다. 이식 전에 [next-steps.md](docs/handover/next-steps.md) 맨 위 항목(없어진 타입·옮겨진 타입·게임을 켜지 않고 새 인터롭 만드는 법)을 먼저 읽는다.
+
 ## 핵심 불변 규칙 (Always-On Invariants)
 
 1. **Unity 6 / IL2CPP 제로 할당·격리:** 게임 타입 직접 참조 격리 메서드에는 `[MethodImpl(NoInlining), Guarded("...")]`를 적용하고, `enum` 필드 저장 및 `record` `== null` 비교(대신 `is null`/`is not null`), 매 프레임 `Mathf`/`new Color` 등 IL2CPP 호출을 금지합니다.

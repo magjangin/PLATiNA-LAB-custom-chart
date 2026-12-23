@@ -39,6 +39,8 @@ Put song folders into the `hwa\` folder in the game folder, and a **CUSTOM** cat
 2. Download the latest `PLATiNALAB.Mod.dll` from [Releases](https://github.com/magjangin/PLATiNA-LAB-custom-chart/releases) and put it into `<game folder>\Mods\`. (To build it yourself, see [Build](#build) below.)
 3. When you launch the game, the `<game folder>\hwa\` folder and a sample song are created.
 
+> **Notice (2026-12-23):** v1.7.4 does not work with the game update released the same day (Build ID `27621406`). The new build is not supported yet.
+
 The changelog is in [CHANGELOG.md](CHANGELOG.md). The mod has been verified on a specific game build, so if the game has been updated, read [When the game is updated](#when-the-game-is-updated) first.
 
 ## Supported formats and limitations

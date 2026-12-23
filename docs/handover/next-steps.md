@@ -2,6 +2,16 @@
 
 > `AGENTS.md`에서 2026-12-01에 분리한 원문입니다 (내용 무손실, 상대 링크만 `../../` 기준으로 보정). 허브: [AGENTS.md](../../AGENTS.md)
 
+## 0. 새 빌드 `27621406` 이식 (2026-12-23 조사만 함, 미착수)
+
+새 빌드의 인터롭을 게임을 켜지 않고 만들어 모드를 빌드해 본 결과다. 컴파일 오류 약 100개, 하네스는 패치 클래스의 특성에 적힌 타입을 못 찾아 중단된다. **게임에서 켜 본 것은 아니다.**
+
+- **없어진 타입(다시 분석해야 함):** `Main.Catalog`의 `SongDataManager`·`SongListBuilder`, `Main.Catalog.Scheme.Song`의 `SongInfo`·`PatternInfo`·`SongMetaDataInfo`, `Main.Select.Category.CategoryCacheFactory`와 `Cache.*` 전부, `Main.Select.V2.SongSelectDataContext`, `Main.Select.DetailViewer.DetailViewerManager`, `Main.Result.SectionController`, `Main.InGame.Score.ScoreRecorder`. 곡 정보는 `Main.Catalog.Song`·`Main.Catalog.Pattern`(예전 `DataModel.Catalog.*`)으로 옮겨 간 것으로 보이지만 대응 관계는 확인하지 않았다.
+- **이름공간만 옮겨진 타입(찾아 바꾸기 수준):** `Main.InGame.Pattern.{PatternParser, PatternData, NoteEntity, BarEntity, ShiftEntity, …}` → `Main.PatternData.*`, `Main.InGame.Pattern.Note.{AbstractNote, JudgeResult, LongNote, …}` → `Main.InGame.Note.*`, `JudgmentType`·`ClearType` → `Main.Record.*`, `Main.InGame.Score.GameEndResultSnapShot` → `Main.Record.Score.*`, `Main.InGame.Score.Schema.GameEndResult` → `Main.Record.Score.Schema.*`, `Main.InGame.Modifier.*` → `Main.PatternData.Modifier.*`.
+- **영향 받는 파일:** `CustomSongPatches.cs`, `CustomSongs*.cs`, `CustomSongModel.cs`, `CustomCharts.cs`, `OfflineSession.cs`, `CurtainBypassPatches.cs`, `DiagnosticPatches.cs`, `PlayAssist.cs`, `PlayOverlay*.cs`. 차트 읽기·판정바·키뷰어 쪽은 이름공간만 바꾸면 될 가능성이 크고, 곡 목록 주입과 선곡 화면이 큰일이다.
+- **게임을 켜지 않고 새 인터롭 만드는 법:** 게임의 `Cpp2IL.exe --game-path <게임> --exe-name "PLATiNA LAB" --output-as dummydll --use-processor attributeanalyzer,attributeinjector,callanalyzer --output-to <임시>` → `OneMoreMix-unity-il2cpp`의 `tools/InteropGen`(커밋 `3172467` 시점 소스, MelonLoader 0.7.3용. 이후 고친 것은 0.7.5용이라 빌드되지 않는다)으로 생성. 두 단계 합쳐 1분 남짓이다. 결과 폴더를 `-p:GameRoot=`와 `PLATINALAB_GAME`으로 넘기면 빌드와 하네스를 돌릴 수 있다.
+- 옛 빌드로 계속 쓰려면 DepotDownloader로 `26909943`을 따로 받아야 한다.
+
 ## 7. 다음 단계 (미구현 / 인게임 확인 필요)
 - 127차(v1.7.3) 인게임 확인: UTF-8 BOM(`EF BB BF`)으로 저장한 `chart.json`·`song_ids.json`·`song_ownership.json`이 정상 로드되는지, 커스텀 곡 결과 화면 로그(`SendGameEnd 서버 전송 생략, 로컬 결과 반환 (score=...)`)에 점수가 이전과 동일하게 찍히는지. 보류 확인: `UserData\PLATiNALAB\CustomCharts\*.json` 오버라이드 파일의 UTF-8 BOM을 게임 `PatternParser.Parse`가 자체 허용하는지 실측 후 필요 시 처리.
 - 121~125차(v1.7.1) 묶음 인게임 확인: 아래 123·124차 항목에 더해, 122차 — 같은 채널에서 홀드(`HoldStart`/`HoldEnd` 또는 LNTYPE 1) 바로 뒤에 `#LNOBJ`가 오는 BMS가 홀드 앞 단노트를 늘리지 않는지, 121차 — `OfflineNickname`을 이모지 포함 32자 넘게 적었을 때 닉네임 끝이 깨진 글자(�) 없이 잘리는지. 125차는 하네스 전용 변경이라 실기 항목 없음.
