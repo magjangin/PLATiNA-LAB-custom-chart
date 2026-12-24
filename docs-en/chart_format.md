@@ -4,7 +4,7 @@
 
 # PLATiNA LAB Chart (PPP) Format & Custom Chart Guide
 
-Initial dump measurement: 2026-10-30, `FourLines_Easy` (`Build 25981392`); current verification baseline: `Build 27621406` (v1.9.0).
+Initial dump measurement: 2026-10-30, `FourLines_Easy` (`Build 25981392`); current verification baseline: `Build 27621406` (v1.10.0).
 
 ## Usage
 1. Set `DumpCharts = true` under `[PLATiNALAB]` in `UserData\MelonPreferences.cfg` and play a song once -> creates `UserData\PLATiNALAB\ChartDump\{patternKey}.json` (MelonLoader logs `원본 차트: {patternKey}`).
@@ -70,7 +70,7 @@ Search priority is exact name -> normalized name -> alias (`BmsConverter.Difficu
 - Lanes: Specify lane 1–4 channels in `info.txt`, e.g., `lanes = 16,11,12,13` (if 5 or more are listed, only the first 4 are used with a warning). If omitted, the first 4 used channels in BMSE screen order (`16, 11, 12, 13, 14, 15, 18, 19`) are selected. If no notes exist on 1P channels, it falls back to 2P channels (`26, 21, 22, 23, 24, 25, 28, 29`) with a warning (v1.5.19).
 - Level: When `#PLAYLEVEL` or `info.txt` level values include non-digits like `12+`, `Lv.7`, `★5`, the first digit group is used (clamped to 1–99, v1.5.19).
 - The position of the audio object pointing to the song's audio (`music.ogg`) becomes the BGM start position (excluding non-audio channels `03`/`04`/`06`/`07`/`08`/`09`). If absent, defaults to position 1.
-- Object IDs support both 2-digit and 3-digit keys (determined by `#WAV` key length, excluding reserved slots `00`/`000`). BPM change (`03`) and STOP (`09`) channels are fixed at 2 digits; extended BPM (`08`) channels automatically distinguish 3-digit vs 2-digit (including leading `000` slots) when 3-digit `#BPMxxx` entries are defined (v1.6.0).
+- Object IDs support both 2-digit and 3-digit keys (determined by `#WAV` key length, excluding reserved slots `00`/`000`). The BPM change (`03`) channel is fixed at 2 digits; extended BPM (`08`) and STOP (`09`, since v1.10.0) channels automatically distinguish 3-digit vs 2-digit (including leading `000` slots) when 3-digit `#BPMxxx` / `#STOPxxx` entries are defined (v1.6.0).
 - `#RANDOM`/`#IF`/`#ELSEIF`/`#ELSE`/`#ENDIF`(`#IFEND`)/`#ENDRANDOM` handle nested blocks via a stack: `#RANDOM` converts only **branch 1**, and `#SETRANDOM N` converts only the specified branch `N` (falling back to branch 1 if invalid, with a warning log). `#RANDOM`/`#ENDRANDOM` inside a skipped `#IF` block are isolated from the outer branch stack. `#ELSE` is entered only when no prior branch in the same block was taken.
 - Overlapping notes at the same position and lane are merged into one (warning logged). If a short note and a long note start overlap, the long note (the longer one) is kept.
 - `#BPM` values `<= 0` are ignored and default to 130.

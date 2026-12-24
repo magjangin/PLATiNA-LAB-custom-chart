@@ -91,7 +91,8 @@ internal static partial class PlayOverlay
     private static float s_screenW, s_screenH; // 프레임마다 한 번만 읽는다 (Screen.width/height는 IL2CPP 호출)
     private static (float screenW, float screenH, string[] labels, int pitchIndex, float scale) s_keyLayout; // labels는 참조 비교 (BindKeys마다 새 배열)
     private static bool s_keyLayoutValid;
-    private static int[] s_keyDrawn = Array.Empty<int>(); // 칸별로 마지막에 그린 상태 (-1 = 미정, 0 = 뗌, 1 = 누름)
+    private static int[] s_keyDrawn = Array.Empty<int>(); // 칸별로 마지막에 그린 밝기 단계 (-1 = 미정, 0 = 뗌, HudMotion.KeySteps = 누름)
+    private static KeyGlow[] s_keyGlow = Array.Empty<KeyGlow>();
     private const int MaxPending = 256;
 
     // ---------------- IL2CPP 호출 줄이기 (17차 감사) ----------------
@@ -111,6 +112,7 @@ internal static partial class PlayOverlay
     private static int s_frame;
     private static bool s_built;                          // s_root를 만들었는지 (관리 플래그, 매 프레임 Unity == null 대신)
     private static readonly List<bool> s_tickEnabled = new(); // 틱 Image.enabled를 관리 쪽에서 기억 (게터도 IL2CPP 호출)
+    private static readonly List<bool> s_tickPopped = new(); // 마지막에 길게 그린 틱 (강조가 끝나면 한 번 더 놓아 원래 길이로)
     private static int s_activeTickCount;
     private static bool s_labelShown;
 
@@ -270,6 +272,7 @@ internal static partial class PlayOverlay
         s_rootActive = s_barActive = s_keyActive = false;
         s_ticks.Clear();
         s_tickEnabled.Clear();
+        s_tickPopped.Clear();
         s_keys.Clear();
         s_activeTickCount = 0;
         s_labelShown = false;
@@ -299,6 +302,7 @@ internal static partial class PlayOverlay
         s_built = true;
         s_ticks.Clear();
         s_tickEnabled.Clear();
+        s_tickPopped.Clear();
         s_activeTickCount = 0;
         s_keys.Clear();
         s_keyLayoutValid = false;

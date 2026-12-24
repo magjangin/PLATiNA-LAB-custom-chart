@@ -6,7 +6,7 @@
 
 Unity 6（`6000.3.28f1`）IL2CPP ベースのアセンブリ（`Il2CppPlatinaLab.Main.dll`, `Il2CppPlatinaLab.DataModel.dll`, `Il2CppHighendGames.HEAudio.dll`, `Il2CppR3.dll`, `Unity.Addressables.dll`）で現在 MOD が実際にフックしているメソッドの一覧です。
 
-> **検証基準:** Build `27621406`（`GameAssembly.dll` 110,165,504 バイト）、v1.9.0、`[HarmonyPatch]` 68件（オフライン専用 45件含む）+ 動的 `Locate` 3件 + 選択診断パッチ 4件。
+> **検証基準:** Build `27621406`（`GameAssembly.dll` 110,165,504 バイト）、v1.10.0、`[HarmonyPatch]` 68件（オフライン専用 45件含む）+ 動的 `Locate` 3件 + 選択診断パッチ 4件。
 > **必須パッチ（`ModHealth.s_requiredPatches`）**は太字（**必須**）で表記しています。必須パッチが 1つでも欠落するとカスタム楽曲の注入が自動で無効になります。
 
 ---

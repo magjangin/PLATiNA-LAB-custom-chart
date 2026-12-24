@@ -19,7 +19,7 @@ Put song folders into the `hwa\` folder in the game folder, and a **CUSTOM** cat
 - **Offline session** — Handles the server requests for starting and ending a custom song locally, so the game proceeds normally all the way to the result screen.
 - **Offline standalone mode (optional, off by default)** — With `OfflineMode=1`, the game runs without the Steam client, login or game server. Ownership and unlock states of official songs use the values recorded when you last ran the game online through Steam (songs you do not own stay locked). See [Offline standalone mode](#offline-standalone-mode) below.
 - **Overwriting charts of existing songs** — Dumps original charts to JSON and lets you replace them with edited JSON (hot reload).
-- **Real-time judgment bar & key viewer overlay** — Provides an in-game overlay with a vertical/horizontal judgment bar, FAST/SLOW ms error display, and a key viewer that reacts to key input.
+- **Real-time judgment bar & key viewer overlay** — Provides an in-game overlay with a vertical/horizontal judgment bar, FAST/SLOW ms error display, and a key viewer that reacts to key input. The newest judgment is briefly brighter, and released keys fade out quickly (v1.10.0).
 - **Autoplay & All Perfect support** — Autoplay and All Perfect (PERFECT HIGH) for custom songs only. Autoplay also works on official songs in offline mode.
 - **Full multilingual and Chinese support** — Automatically detects UTF-8, Chinese GBK (CP936)/Big5, Japanese Shift-JIS and Korean CP949, and fully supports Chinese keywords (歌名/曲师/谱师/难度, etc.) and file names (封面/曲绘/音乐, etc.).
 - **Automatic normalization of English spacing** — Automatically fixes abnormal spaces in English contractions (`you'  re` → `you're`, `don ' t` → `don't`).

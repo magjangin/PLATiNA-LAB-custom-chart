@@ -284,6 +284,26 @@ internal static partial class PureLogicTests
             failed++;
         }
 
+        // 3자리 #STOP001: 정의가 3자리면 채널 09도 3자리로 읽는다. 예전에는 2자리로 잘라 정지가 통째로 빠지고 뒤 노트가 음악보다 빨라졌다
+        foreach (var (name, stopLines, objects) in new[]
+        {
+            ("3자리", new[] { "#STOP001 96", "#00109:001000" }, 1),
+            ("3자리 앞자리 0", new[] { "#STOP001 96", "#00109:000001" }, 1),
+            ("2자리", new[] { "#STOP01 96", "#00109:0100" }, 1),
+            ("3자리 WAV + 2자리 STOP 6자", new[] { "#STOP01 96", "#00109:000100" }, 1),
+        })
+        {
+            var stopPath = Path.Combine(tmp, "stop_width.bms");
+            File.WriteAllText(stopPath, string.Join('\n', new[] { "#BPM 120", "#WAV001 ShortNote.wav" }.Concat(stopLines).Append("#00211:001")));
+            var stops = BmsConverter.Parse(stopPath).Objects.Where(o => o.Channel == "09").ToList();
+            string key = stopLines[0].Split(' ')[0]["#STOP".Length..];
+            if (stops.Count != objects || stops.Any(o => o.Value != key))
+            {
+                Console.WriteLine($"   [FAIL BmsStopWidth:{name}] {string.Join(",", stops.Select(o => o.Value))} (기대 {key} {objects}개)");
+                failed++;
+            }
+        }
+
         // 122차: #LNOBJ는 같은 채널의 바로 앞 노트만 늘린다 — 사이에 WAV 이름 홀드가 있으면 그 앞 단노트를 홀드 너머로 늘리지 않고 짝 없는 끝으로 센다
         var lnObjAfterHoldPath = Path.Combine(tmp, "lnobj_after_hold.bms");
         File.WriteAllText(lnObjAfterHoldPath, string.Join('\n',

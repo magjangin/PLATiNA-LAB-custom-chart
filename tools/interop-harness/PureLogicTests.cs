@@ -18,6 +18,7 @@ internal static partial class PureLogicTests
             failed += TestJsonMapFile(tmp);
             failed += TestSongOwnershipStore();
             failed += TestSmokeVerdict();
+            failed += TestHudMotion();
             failed += TestChartTiming();
             failed += TestAuditRegressions();
         }
@@ -68,6 +69,29 @@ internal static partial class PureLogicTests
             Console.WriteLine($"   [FAIL SmokeVerdict:describe] {SmokeVerdict.Describe(Good())}");
             failed++;
         }
+        return failed;
+    }
+
+    /// <summary>판정바·키뷰어의 짧은 반응: 누른 프레임에 바로 최대, 뗀 프레임에 바로 어두워진 뒤 정해진 시간 안에 0.</summary>
+    private static int TestHudMotion()
+    {
+        int failed = 0;
+        void Check(string name, bool ok)
+        {
+            if (ok) return;
+            Console.WriteLine($"   [FAIL HudMotion:{name}]");
+            failed++;
+        }
+        Check("강조 시작·끝", HudMotion.Pop(0f) == 1f && HudMotion.Pop(HudMotion.PopSeconds) == 0f && HudMotion.Pop(-1f) == 0f && HudMotion.Pop(float.NaN) == 0f);
+        Check("흰빛 범위", HudMotion.Whiten(0.3f, 0f) == 0.3f && HudMotion.Whiten(0.3f, 1f) is > 0.3f and < 1f && HudMotion.Whiten(1f, 1f) == 1f);
+        Check("키 색 양끝", HudMotion.KeyMix(0.2f, 0.9f, 0) == 0.2f && HudMotion.KeyMix(0.2f, 0.9f, HudMotion.KeySteps) == 0.9f);
+        var glow = new KeyGlow();
+        Check("누르기 전", glow.Step(false, 1d) == 0);
+        Check("누른 순간", glow.Step(true, 1.01d) == HudMotion.KeySteps && glow.Step(true, 2d) == HudMotion.KeySteps);
+        Check("뗀 순간", glow.Step(false, 2.01d) == HudMotion.ReleaseStep && HudMotion.ReleaseStep < HudMotion.KeySteps);
+        Check("빠지는 중", glow.Step(false, 2.01d + HudMotion.ReleaseSeconds / 2) is > 0 and < HudMotion.ReleaseStep);
+        Check("다시 누름", glow.Step(true, 2.08d) == HudMotion.KeySteps);
+        Check("끝", glow.Step(false, 2.09d) > 0 && glow.Step(false, 2.09d + HudMotion.ReleaseSeconds) == 0 && glow.Step(false, 2.1d) == 0);
         return failed;
     }
 

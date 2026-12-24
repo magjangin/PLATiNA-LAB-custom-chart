@@ -317,6 +317,9 @@ internal static partial class BmsConverter
         bool has3CharBpmKey = false;
         foreach (var k in chart.BpmTable.Keys)
             if (k.Length == 3) { has3CharBpmKey = true; break; }
+        bool has3CharStopKey = false;
+        foreach (var k in chart.StopTable.Keys)
+            if (k.Length == 3) { has3CharStopKey = true; break; }
         if (chart.LnObj != null && chart.LnObj.Length > width)
             chart.LnObj = chart.LnObj[..width];
         int objectIndex = 0;
@@ -331,9 +334,11 @@ internal static partial class BmsConverter
                 else chart.MeterChanges[measure] = meter;
                 continue;
             }
-            // 03(16진)·09(STOP)은 항상 2자리. 08(#BPMxx)은 3자리 #BPMxxx가 정의된 변속곡이면 3자리도 유연하게 읽는다.
-            int w = channel is "03" or "09" ? 2
-                : channel == "08" ? ResolveBpmChannelWidth(data, has3CharBpmKey, chart.BpmTable)
+            // 03(16진)은 항상 2자리. 08(#BPMxx)·09(#STOPxx)는 3자리 키가 정의돼 있으면 3자리도 읽는다
+            // (09는 v1.10.0부터: 예전에는 #STOP001을 정의해도 2자리로 잘라 정지가 통째로 빠졌다).
+            int w = channel == "03" ? 2
+                : channel == "08" ? ResolveIndexChannelWidth(data, has3CharBpmKey, chart.BpmTable)
+                : channel == "09" ? ResolveIndexChannelWidth(data, has3CharStopKey, chart.StopTable)
                 : width;
             int count = data.Length / w;
             for (int i = 0; i < count; i++)
@@ -349,21 +354,21 @@ internal static partial class BmsConverter
         return chart;
     }
 
-    private static int ResolveBpmChannelWidth(string data, bool has3CharBpmKey, Dictionary<string, double> bpmTable)
+    private static int ResolveIndexChannelWidth(string data, bool has3CharKey, Dictionary<string, double> table)
     {
-        if (!has3CharBpmKey || data.Length == 0 || data.Length % 3 != 0) return 2;
+        if (!has3CharKey || data.Length == 0 || data.Length % 3 != 0) return 2;
         if (data.Length % 2 != 0) return 3;
         // 6의 배수 길이(예: "000001")는 앞 슬롯이 "000"일 수 있으므로 전체 비영 슬롯의 테이블 매치 수로 3자리/2자리를 판별한다.
         int match3 = 0, match2 = 0;
         for (int i = 0; i < data.Length; i += 3)
         {
             var slice = data.AsSpan(i, 3);
-            if (!IsAllZero(slice) && bpmTable.ContainsKey(SliceUpper(slice))) match3++;
+            if (!IsAllZero(slice) && table.ContainsKey(SliceUpper(slice))) match3++;
         }
         for (int i = 0; i < data.Length; i += 2)
         {
             var slice = data.AsSpan(i, 2);
-            if (!IsAllZero(slice) && bpmTable.ContainsKey(SliceUpper(slice))) match2++;
+            if (!IsAllZero(slice) && table.ContainsKey(SliceUpper(slice))) match2++;
         }
         return match3 > match2 ? 3 : 2;
     }

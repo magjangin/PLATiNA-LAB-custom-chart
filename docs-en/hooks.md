@@ -6,7 +6,7 @@
 
 List of methods currently hooked by the mod across Unity 6 (`6000.3.28f1`) IL2CPP interop assemblies (`Il2CppPlatinaLab.Main.dll`, `Il2CppPlatinaLab.DataModel.dll`, `Il2CppHighendGames.HEAudio.dll`, `Il2CppR3.dll`, `Unity.Addressables.dll`).
 
-> **Verification Baseline:** Build `27621406` (`GameAssembly.dll` 110,165,504 bytes), v1.9.0, 68 `[HarmonyPatch]` (including 45 offline-only) + 3 dynamic `Locate` patches + 4 optional diagnostic patches.
+> **Verification Baseline:** Build `27621406` (`GameAssembly.dll` 110,165,504 bytes), v1.10.0, 68 `[HarmonyPatch]` (including 45 offline-only) + 3 dynamic `Locate` patches + 4 optional diagnostic patches.
 > **Required patches (`ModHealth.s_requiredPatches`)** are marked in bold (**Required**). If any required patch is missing, custom song injection is automatically disabled.
 
 ---

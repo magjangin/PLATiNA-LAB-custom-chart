@@ -153,6 +153,7 @@ internal static partial class PlayOverlay
             {
                 s_ticks.Add(NewImage(s_barGroup, $"Tick{s_ticks.Count}"));
                 s_tickEnabled.Add(true); // AddComponent<Image> 기본값
+                s_tickPopped.Add(false);
             }
             s_labelShadow.transform.SetAsLastSibling(); // 새 틱이 글자·그림자를 덮지 않게
             s_label.transform.SetAsLastSibling();
@@ -171,14 +172,17 @@ internal static partial class PlayOverlay
             var tick = s_ticks[i];
             // 최근 틱 우선 표시 (오래된 틱은 자동 가려짐)
             var t = s_history[s_history.Count - activeCount + i];
-            if (placeTicks)
+            // 방금 난 판정은 잠깐 밝고 길게 보인다. 위치(오차)는 그대로이고, 길이가 바뀌는 틱만 다시 놓는다.
+            float age = now - t.Time, pop = HudMotion.Pop(age);
+            if (placeTicks || pop > 0f || s_tickPopped[i])
             {
-                float ms = Math.Clamp(t.OffsetMs, -maxMs, maxMs);
+                s_tickPopped[i] = pop > 0f;
+                float ms = Math.Clamp(t.OffsetMs, -maxMs, maxMs), extend = 1f + HudMotion.PopLength * pop * k;
                 Place(tick, vertical
-                    ? new Box(cx - barW / 2f - 1f, cy - ms * scale - 1f, barW + 2f, 2f)  // 위 = FAST
-                    : new Box(cx + ms * scale - 1f, cy - barH / 2f - 1f, 2f, barH + 2f)); // 오른쪽 = FAST
+                    ? new Box(cx - barW / 2f - extend, cy - ms * scale - 1f, barW + extend * 2f, 2f)  // 위 = FAST
+                    : new Box(cx + ms * scale - 1f, cy - barH / 2f - extend, 2f, barH + extend * 2f)); // 오른쪽 = FAST
             }
-            var c = JudgeColor(t.Judgment); c.a = Clamp01(1f - (now - t.Time) / Duration) * 0.9f;
+            var c = Highlight(JudgeColor(t.Judgment), Clamp01(1f - age / Duration) * 0.9f, pop);
             tick.color = c; // 틱은 스프라이트 없는 사각형 (NewImage 기본값)
             if (!s_tickEnabled[i]) { tick.enabled = true; s_tickEnabled[i] = true; }
         }
@@ -204,10 +208,9 @@ internal static partial class PlayOverlay
                 SetText(s_label, rect, text, align);
                 s_labelShown = true;
             }
-            float alpha = Clamp01(1f - (now - last.Time) / Duration);
+            float sinceLast = now - last.Time, alpha = Clamp01(1f - sinceLast / Duration);
             s_labelShadow.color = Rgba(0f, 0f, 0f, alpha * 0.8f);
-            var c = JudgeColor(last.Judgment); c.a = alpha;
-            s_label.color = c;
+            s_label.color = Highlight(JudgeColor(last.Judgment), alpha, HudMotion.Pop(sinceLast));
         }
         else if (s_labelShown)
         {
@@ -217,6 +220,10 @@ internal static partial class PlayOverlay
             s_labelVersion = -1; // 다시 나타날 때 글자를 새로 설정
         }
     }
+
+    /// <summary>등급 색에 pop(1 → 0)만큼 흰빛을 섞는다.</summary>
+    private static Color Highlight(Color c, float alpha, float pop)
+        => Rgba(HudMotion.Whiten(c.r, pop), HudMotion.Whiten(c.g, pop), HudMotion.Whiten(c.b, pop), alpha);
 
     private static void SetRange(Image img, float cx, float cy, float barW, float barH, bool vertical, float size, Color color, int shape)
     {

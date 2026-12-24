@@ -6,7 +6,7 @@
 
 以下列出当前模组在 Unity 6（`6000.3.28f1`）IL2CPP 互操作程序集（`Il2CppPlatinaLab.Main.dll`、`Il2CppPlatinaLab.DataModel.dll`、`Il2CppHighendGames.HEAudio.dll`、`Il2CppR3.dll`、`Unity.Addressables.dll`）中实际 Hook 的方法列表。
 
-> **验证基准：** Build `27621406`（`GameAssembly.dll` 110,165,504 字节），v1.9.0，68 个 `[HarmonyPatch]`（含 45 个仅限离线）+ 3 个动态 `Locate` + 4 个可选诊断补丁。
+> **验证基准：** Build `27621406`（`GameAssembly.dll` 110,165,504 字节），v1.10.0，68 个 `[HarmonyPatch]`（含 45 个仅限离线）+ 3 个动态 `Locate` + 4 个可选诊断补丁。
 > **必需补丁（`ModHealth.s_requiredPatches`）**以粗体（**必需**）标出。只要缺少任意一个必需补丁，自制曲目注入就会自动关闭。
 
 ---

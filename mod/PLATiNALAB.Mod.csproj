@@ -119,8 +119,8 @@
     </Reference>
   </ItemGroup>
 
-  <!-- Auto deploy to Mods folder on build -->
-  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+  <!-- Auto deploy to Mods folder on build. 복사 생략: -p:SkipDeploy=true (검증 빌드가 설치본을 바꾸지 않게) -->
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(SkipDeploy)' != 'true'">
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(GameRoot)\Mods\" ContinueOnError="WarnAndContinue" />
   </Target>
 
