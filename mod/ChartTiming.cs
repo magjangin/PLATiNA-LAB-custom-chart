@@ -15,6 +15,8 @@ namespace PLATiNALAB.Mod;
 internal static class ChartTiming
 {
     private const double MinBpm = 1e-4, MaxBpm = 100000;
+    private const double MinMeter = 1.0 / 1024, MaxMeter = 1024;
+    private const double MaxStopSeconds = 86400; // 24시간 상한 (초장시간 정지로 인한 측정 위치 폭주 방지)
 
     private readonly record struct Segment(double Pos, double Bpm, double Length)
     {
@@ -101,7 +103,7 @@ internal static class ChartTiming
         double numerator = BmsConverter.ReadDouble(bar["numerator"], 0), denominator = BmsConverter.ReadDouble(bar["denominator"], 0);
         if (numerator < 1 || denominator < 1) return false;
         length = numerator / denominator;
-        return true;
+        return double.IsFinite(length) && length >= MinMeter && length <= MaxMeter;
     }
 
     // 흔한 박자부터 본다. 게임은 1/분모 박 하나를 마이크로초 정수로 잘라 쓰므로(240,000,000 ÷ (분모 × BPM)) 분모가 커질수록 오차도 커진다.
@@ -137,6 +139,11 @@ internal static class ChartTiming
     /// <returns>오차 없이 넣었으면 true. 정지가 너무 길거나 바로 뒤에 노트가 붙어 있으면 false (넣기는 한다).</returns>
     internal static bool AddStop(JsonObject bpms, double at, double next, double seconds, double bpm, double measureLength)
     {
+        if (bpms == null || !double.IsFinite(at) || at < 0 || !double.IsFinite(next)
+            || !double.IsFinite(seconds) || seconds <= 0 || seconds > MaxStopSeconds
+            || !double.IsFinite(bpm) || bpm < MinBpm || bpm > MaxBpm
+            || !double.IsFinite(measureLength) || measureLength <= 0)
+            return false;
         double gap = Math.Max(next - at, 1e-6);
         double lead = Math.Min(1 / 2048.0, gap / 8);
         double slow = Math.Min(Math.Max(1 / 768.0, seconds / 1000), gap / 2);
@@ -145,7 +152,9 @@ internal static class ChartTiming
         bool exact = slow >= shortest;
         if (!exact) slow = shortest;
         double travel = slow * measureLength * 240.0 / bpm; // 구간을 원래 속도로 지나는 데 걸릴 시간
-        bpms[Key(at + lead)] = slow * measureLength * 240.0 / (seconds + travel);
+        double slowBpm = slow * measureLength * 240.0 / (seconds + travel);
+        if (!double.IsFinite(slowBpm) || slowBpm < MinBpm || slowBpm > MaxBpm) return false;
+        bpms[Key(at + lead)] = slowBpm;
         bpms[Key(at + lead + slow)] = bpm;
         return exact;
     }

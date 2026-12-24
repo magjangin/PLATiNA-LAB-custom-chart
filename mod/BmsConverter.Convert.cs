@@ -233,12 +233,12 @@ internal static partial class BmsConverter
             }
             double? bpm = o.Channel == "03" && int.TryParse(o.Value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex) ? hex
                 : o.Channel == "08" && bms.BpmTable.TryGetValue(o.Value, out var t) ? t : null;
-            if (bpm > 0)
+            if (bpm is { } bv && double.IsFinite(bv) && bv > 0)
             {
                 if (rawBpmChanges.Count > 0 && Math.Abs(rawBpmChanges[^1].pos - o.Position) < 1e-9)
-                    rawBpmChanges[^1] = (o.Position, bpm.Value);
+                    rawBpmChanges[^1] = (o.Position, bv);
                 else
-                    rawBpmChanges.Add((o.Position, bpm.Value));
+                    rawBpmChanges.Add((o.Position, bv));
             }
         }
 

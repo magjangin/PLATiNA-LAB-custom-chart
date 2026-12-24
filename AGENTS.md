@@ -16,11 +16,11 @@ Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.3(`net6`) 기반이�
 
 ## 빌드 · 테스트 · 실행
 
-- **모드 빌드 & 배포 (`PostBuild`가 `$(GameRoot)\Mods\PLATiNALAB.Mod.dll` 자동 복사):**
+- **모드 빌드 & 배포 (`PostBuild`가 `$(GameRoot)\Mods\PLATiNALAB.Mod.dll` 자동 복사, 검증 빌드는 `-p:SkipDeploy=true`):**
   ```powershell
   dotnet build "H:\source\repos\PLATiNA LAB-unity-il2cpp\mod\PLATiNALAB.Mod.csproj" -c Release
   ```
-- **오프라인 인터롭 하네스 검증 (종료 코드 `0` 필수):**
+- **오프라인 인터롭 하네스 검증 (종료 코드 `0` 필수, `-p:SkipDeploy=true` 산출물 지정 시 `PLATINALAB_MOD` 환경변수 사용):**
   ```powershell
   dotnet run --project "H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\interop-harness" -c Release
   ```
@@ -29,6 +29,12 @@ Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.3(`net6`) 기반이�
   powershell -NoProfile -ExecutionPolicy Bypass -File "H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\smoke.ps1"
   ```
 - **릴리스:** `Core.cs`(`MelonInfo`)·`CHANGELOG.md` 커밋 후 `tools\release.ps1` → `tools\release.ps1 -Publish`
+
+## Do-Not-Touch 보호 구역 & 10회차 감사 요약 (v1.10.1, 2026-12-24)
+
+- **보호 구역(임의 리팩토링 금지):** `ChartTiming`·`TimingProbe`의 게임 동일 박자 공식, `CustomCharts.Process` 원본 `CryptoStream` 끝까지 읽기, `CustomSongs.Inject` 카탈로그 주입 및 `CustomSections` `SectionCache` 채우기, `SongService.ApplyUserSongs`·`SongOwnershipStore` 온라인 보유 기록 재현(미보유 DLC 무조건 해금 금지), `SoundData.Dispose` 중복 해제 차단, `PersonalAgendaToastBoard.Init` 오프라인 알림판 숨김, `[OfflineOnly]` + 첫 호출 `Offline.Enabled`/`ShouldBlockQuit` 게이트, `PlayOverlay` 제로 할당 구조체(`Rgba`/`Vec2`/`Box`/`MathF`), `AutoPlay` 온라인 공식 곡 차단, `BGAPlayer.SetClip`의 `Path.GetFullPath(path)`(`SmokeTest.cs`의 `video.url` 대조와 결합 — `file://` URI 임의 전환 금지).
+- **10회차 감사 적용(`v1.10.1`):** `#STOP` 상한(`1,920,000`) 및 `#mmm02` 마디 배율 상·하한(`1/1024 ~ 1024`), `03`/`08` 변속 `IsFinite` 가드, `ChartTiming.TryReadBar`/`AddStop` 극단값·비유한값 방어, `PlayOverlay.DestroyRoot()`의 `s_shapeSprites` 텍스처 해제(`DestroyShapeSprites()`), `PureLogicTests` 회귀 테스트 추가.
+- **미변경 보류 항목:** `ModHealth`는 HDD 부팅 지연을 피하기 위해 110MB `GameAssembly.dll` 전체 SHA-256 대신 `buildid`·파일 크기·`Locate` 건수·`[Guarded]` JIT 사전 점검을 유지. `InteropHarness`의 `SmokeSample.Perfect/Great/Good` CS0649 경고 3건은 무해하여 보류.
 
 ## 상세 문서 라우팅 (docs/handover/)
 

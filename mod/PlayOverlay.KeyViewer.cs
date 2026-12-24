@@ -207,6 +207,12 @@ internal static partial class PlayOverlay
     {
         if (s_shapeSprites.Count + reserve <= 128) return;
         s_barLayoutValid = false;
+        DestroyShapeSprites();
+    }
+
+    private static void DestroyShapeSprites()
+    {
+        if (s_shapeSprites.Count == 0) return;
         foreach (var kvp in s_shapeSprites)
         {
             if (kvp.Value is not null && !kvp.Value.WasCollected)

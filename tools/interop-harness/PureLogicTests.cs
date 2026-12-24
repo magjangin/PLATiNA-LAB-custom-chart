@@ -604,6 +604,37 @@ internal static partial class PureLogicTests
                 Fail("UTF-8 BOM JsonNode.Parse(StripUtf8Bom) 실패");
         }
         finally { try { Directory.Delete(bomDir127, true); } catch { } }
+        // 10회차 감사: BMS #STOP 상한, #mmm02 마디 배율 상·하한, ChartTiming.AddStop/TryReadBar 극단값·비유한값 방어
+        var extremeBms = BmsConverter.ParseLines(new[]
+        {
+            "#BPM 120",
+            "#STOP01 96",
+            "#STOP02 1e300",
+            "#STOP03 NaN",
+            "#STOP04 -10",
+            "#WAV01 ShortNote.wav",
+            "#00102:1e300",
+            "#00202:1e-12",
+            "#00302:0.75",
+            "#00111:01",
+        }, "extreme_bounds.bms");
+        if (extremeBms.StopTable.Count != 1 || !extremeBms.StopTable.ContainsKey("01"))
+            Fail($"#STOP 극단값 필터링 실패: count={extremeBms.StopTable.Count}");
+        if (extremeBms.MeterChanges.Count != 1 || !extremeBms.MeterChanges.ContainsKey(3))
+            Fail($"#mmm02 극단값 필터링 실패: count={extremeBms.MeterChanges.Count}");
+        var badBarJson = JsonNode.Parse("""{"bars":{"1":{"numerator":1e308,"denominator":1},"2":{"numerator":1,"denominator":10000},"3":{"numerator":3,"denominator":4}}}""")!.AsObject();
+        if (ChartTiming.RemoveUnusable(badBarJson) != 2 || badBarJson["bars"]!.AsObject().Count != 1)
+            Fail($"ChartTiming.RemoveUnusable 극단 마디 배율 제거 실패: {badBarJson.ToJsonString()}");
+        var stopMap = new JsonObject();
+        if (ChartTiming.AddStop(stopMap, 1, 2, double.PositiveInfinity, 120, 1)
+            || ChartTiming.AddStop(stopMap, 1, 2, -1, 120, 1)
+            || ChartTiming.AddStop(stopMap, 1, 2, 1e30, 120, 1)
+            || ChartTiming.AddStop(stopMap, 1, 2, 0.5, double.NaN, 1)
+            || ChartTiming.AddStop(stopMap, 1, 2, 0.5, 120, 0)
+            || stopMap.Count != 0)
+            Fail($"ChartTiming.AddStop 비정상 입력 차단 실패: {stopMap.ToJsonString()}");
+        if (!ChartTiming.AddStop(stopMap, 1, 2, 0.5, 120, 1) || stopMap.Count != 2)
+            Fail($"ChartTiming.AddStop 정상 정지 추가 실패: {stopMap.ToJsonString()}");
         return failed;
     }
 

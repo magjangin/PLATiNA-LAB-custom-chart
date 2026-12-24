@@ -5,6 +5,26 @@
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-24
+
+10회차 풀코스 감사·최적화 패치 릴리스입니다. 게임 빌드는 그대로 `27621406` (`GameAssembly.dll` 110,165,504바이트)입니다.
+
+### 수정
+- **BMS 극단값 방어 (`mod/BmsConverter.cs`, `mod/BmsConverter.Convert.cs`):**
+  - `#STOPxx` / `#STOPxxx` 상한(`1,920,000` = 4/4 기준 10,000마디)을 추가해 비정상 초장시간 정지가 `bpms`에 `0`/`NaN`/초저속 BPM을 주입하지 않도록 차단하고, 초과 시 경고 로그를 남깁니다.
+  - `#mmm02` 마디 배율에 상·하한(`1/1024 ~ 1024`)을 추가해 극단 배율 입력을 경고와 함께 4/4로 폴백합니다.
+  - `03`/`08` 변속 처리에 `double.IsFinite` 가드를 보강했습니다.
+- **타이밍 계산 방어 (`mod/ChartTiming.cs`):**
+  - `TryReadBar`가 비유한 또는 `1/1024 ~ 1024` 범위 밖의 마디 배율(예: 손으로 고친 JSON의 `numerator: 1e308`)을 제거하도록 보강했습니다.
+  - `AddStop`이 비정상 입력(`seconds <= 0`, `seconds > 86400` 24시간 상한, 비유한 `bpm`/`seconds`/`measureLength`) 및 `[MinBpm, MaxBpm]` 범위를 벗어난 계산 결과를 `bpms`에 쓰지 않고 `false`를 반환하도록 보강했습니다.
+- **오버레이 텍스처 정리 (`mod/PlayOverlay.cs`, `mod/PlayOverlay.KeyViewer.cs`):**
+  - `DestroyShapeSprites()` 헬퍼를 분리해 `DestroyRoot()` 호출 시 `HideFlags.HideAndDontSave` 모양 스프라이트/텍스처 캐시(`s_shapeSprites`)도 함께 해제하도록 보강했습니다.
+
+### 테스트 · 검증
+- `dotnet build mod/PLATiNALAB.Mod.csproj -c Release --no-restore -p:SkipDeploy=true` 경고 0 / 오류 0 확인 (설치본 게임 폴더 무훼손).
+- `PLATINALAB_MOD`로 빌드 산출물 DLL을 지정한 오프라인 하네스(`tools/interop-harness`)에 극단값 방어 회귀 테스트 추가 및 전체 통과(종료 코드 `0`).
+- **인게임 실행은 하지 않았습니다.** (기존 판정·싱크·타이밍 공식 및 실기 검증 로직은 건드리지 않았습니다.)
+
 ## [1.10.0] - 2026-12-24
 
 게임 빌드는 그대로 `27621406`입니다.

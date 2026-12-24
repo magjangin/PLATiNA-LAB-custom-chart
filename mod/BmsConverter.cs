@@ -55,6 +55,10 @@ internal static partial class BmsConverter
 
     private enum Role { Short, HoldStart, HoldEnd, Pitch }
 
+    private const double MinMeter = 1.0 / 1024;
+    private const double MaxMeter = 1024;
+    private const double MaxStopValue = 192 * 10000;
+
     public const int PitchKey = 255;
     private static readonly string[] DefaultChannelOrder = { "16", "11", "12", "13", "14", "15", "18", "19" };
     /// <summary>1P 채널에 노트가 하나도 없을 때(2P 쪽에만 찍은 차트) 쓰는 2P 순서 (48차: 예전에는 노트 0개로 조용히 변환됐다).</summary>
@@ -303,8 +307,11 @@ internal static partial class BmsConverter
                 if (IsValidWavSlotId(bpmKey) && bpmKey is not ("CMD" or "MAX" or "MIN" or "INFO"))
                     chart.BpmTable[bpmKey] = b;
             }
-            else if (key.StartsWith("STOP", StringComparison.Ordinal) && IsValidWavSlotId(key[4..]) && TryDouble(arg, out var stop) && stop > 0)
-                chart.StopTable[key[4..]] = stop;
+            else if (key.StartsWith("STOP", StringComparison.Ordinal) && IsValidWavSlotId(key[4..]) && TryDouble(arg, out var stop))
+            {
+                if (stop > 0 && stop <= MaxStopValue) chart.StopTable[key[4..]] = stop;
+                else if (stop > MaxStopValue) Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: #{key} 값 {arg}이(가) 상한({MaxStopValue})을 넘어 무시합니다");
+            }
         }
 
         if (sawRandom && !headerOnly)
@@ -328,8 +335,8 @@ internal static partial class BmsConverter
             if (channel == "02")
             {
                 // 4/4 기본 박자(#mmm02:1 또는 1.0)는 적지 않는다 (32차). 같은 마디를 여러 번 적으면 마지막 값을 쓴다.
-                if (!TryDouble(data, out var meter) || meter <= 0)
-                    Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: 마디 {measure}의 길이(#{measure:000}02:{data})를 읽을 수 없어 4/4로 둡니다");
+                if (!TryDouble(data, out var meter) || meter < MinMeter || meter > MaxMeter)
+                    Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: 마디 {measure}의 길이(#{measure:000}02:{data})를 읽을 수 없거나 범위를 벗어나 4/4로 둡니다");
                 else if (Math.Abs(meter - 1.0) < 1e-6) chart.MeterChanges.Remove(measure);
                 else chart.MeterChanges[measure] = meter;
                 continue;
