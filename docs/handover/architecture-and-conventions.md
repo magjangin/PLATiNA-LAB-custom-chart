@@ -14,6 +14,7 @@
   - 잠금·보유는 `SongService.ApplyUserSongs`에서 보유 사전에 넣는 것으로 끝난다(`mod/SongAvailability.cs`).
   - `SongListCategoryDataManager.CreateCaches` Prefix에서 `custom` 카테고리 추가, `SongCategoryResourceCollection.GetDataSet`에서 UI 리소스 생성.
   - `AddressableKeyRedirect`가 Addressables `Locate` 구현체 3종에서 `hwa_NNN` 키를 기반 곡 ID(`s_baseSongId`)로 치환.
+  - **위치와 시간 (`mod/ChartTiming.cs`, v1.9.0):** 게임 `PatternParser.CalculateTimeSignatures`·`MeasureExpressionToMicro`와 같은 규칙을 한곳에 모았다 — `bars`는 적힌 마디에만, `bpms`는 다음 변속까지. 게임은 한 박을 마이크로초 정수로 자르고(240,000,000 ÷ (분모 × BPM)) 한 마디 길이를 32비트 정수로 세므로 분모는 작게, 저속 구간은 한 마디 2147초 안으로 잡는다. 하네스의 `GameClock`이 그 본문을 그대로 옮긴 것이고, 무인 점검은 `mod/TimingProbe.cs`의 시험 차트를 진짜 게임 해석기에 넣어 대조한다.
   - **구간 표 (`mod/CustomSections.cs`, `mod/SectionLayout.cs`, v1.8.0):** 새 결과 화면은 패널 수(5개)만큼 구간이 있다고 보고 읽는다. `SectionCache`에 없으면 null, 모자라면 범위 밖 접근으로 멈춰 검은 화면이 된다. 그래서 ① 게임이 표를 읽은 직후 커스텀 패턴 자리를 만들고 ② 차트 JSON의 `sections`를 기반 패턴의 구간 수에 맞춰 나누고(구간별 성적도 그 수로 나온다) ③ 곡이 끝나면 실제 구간 시간으로 바꾼다. 표의 시간 단위는 **밀리초**.
   - 클리어 연출 보류(`PatternPlayer.DetermineRunning`)는 v1.8.0에서 뺐다. 새 빌드는 곡 끝을 차트 길이(`DurationMicroSec`)로 판단한다.
 - **미디어 (`mod/CustomMedia.cs`, `mod/MediaDuration.cs`):** 커버(`CoverManager.GetCoverSprite`, LRU 24개, 파일 수정 시각은 커버당 1초에 한 번 확인), BGM/미리듣기(`SoundData.FromHEAudioClip`), BGA(`BGAPlayer.SetClip`). Unity 6 `ReadOnlySpan` 래퍼 이슈는 `MarshalledUnityObject.MarshalNotNull` + `ManagedSpanWrapper` + `*_Injected` icall로 우회 (`AllowUnsafeBlocks`).

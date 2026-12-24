@@ -1,7 +1,7 @@
 using MelonLoader;
 using PLATiNALAB.Mod;
 
-[assembly: MelonInfo(typeof(Core), "PLATiNA LAB Custom Mod", "1.8.1", "Hwa-young-wang")]
+[assembly: MelonInfo(typeof(Core), "PLATiNA LAB Custom Mod", "1.9.0", "Hwa-young-wang")]
 [assembly: MelonGame("HIGHEND GAMES", "PLATiNA  LAB")]
 
 namespace PLATiNALAB.Mod;
@@ -23,6 +23,7 @@ public class Core : MelonMod
         Step("설정 로드", () => ModConfig.Load("시작"));
         // 스팀 SDK 초기화보다 먼저 정해야 한다 (SteamBypassPatches가 이 값으로 우회 여부를 판단)
         Step("오프라인 모드", Offline.Init);
+        Step("무인 점검", SmokeTest.Init);
         // 자동 PatchAll은 끄고([assembly: HarmonyDontPatchAll], SafePatcher.cs) 클래스마다 격리해서 적용한다
         Step("Harmony 패치 적용", () => SafePatcher.ApplyAll(HarmonyInstance, typeof(Core).Assembly));
         Step("진단 패치", () => { if (ModConfig.DiagnosticLogs) DiagnosticPatches.Apply(HarmonyInstance); });
@@ -55,6 +56,7 @@ public class Core : MelonMod
     {
         PlayOverlay.Update();
         PlayAssist.Update();
+        SmokeTest.Update();
         if (s_ownershipRetryAt != 0 && Environment.TickCount64 < s_ownershipRetryAt) return;
         try
         {

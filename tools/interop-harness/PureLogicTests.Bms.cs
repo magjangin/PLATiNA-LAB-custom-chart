@@ -179,12 +179,12 @@ internal static partial class PureLogicTests
 
         // 길이 → endPosition 계산: BPM 변속 구간별 반영 + 비정상 키(음수/NaN/Infinity) 방어
         // 120BPM = 마디당 2초. 시작 위치 1에서 4초 → 위치 3.
-        double flat = BmsConverter.PositionAfterSeconds(1, 4, 120, null);
+        double flat = ChartTiming.PositionAfterSeconds(1, 4, 120, null);
         // 위치 2에서 240BPM으로 변속: 첫 2초에 1마디(→위치 2), 남은 2초는 마디당 1초 → 위치 4
         var change = new JsonObject { ["2"] = 240, ["-1"] = 999, ["NaN"] = 300, ["Infinity"] = 300 };
-        double fast = BmsConverter.PositionAfterSeconds(1, 4, 120, change);
+        double fast = ChartTiming.PositionAfterSeconds(1, 4, 120, change);
         // 시작 위치(1)에서 이미 적용된 변속은 초기 BPM 대신 쓴다
-        double already = BmsConverter.PositionAfterSeconds(2, 2, 120, change);
+        double already = ChartTiming.PositionAfterSeconds(2, 2, 120, change);
         if (Math.Abs(flat - 3) > 1e-9 || Math.Abs(fast - 4) > 1e-9 || Math.Abs(already - 4) > 1e-9)
         {
             Console.WriteLine($"   [FAIL PositionAfterSeconds] flat={flat} (기대 3) fast={fast} (기대 4) already={already} (기대 4)");
@@ -255,7 +255,7 @@ internal static partial class PureLogicTests
             Console.WriteLine($"   [FAIL BmsQuotedWav] #WAV 큰따옴표 롱노트 변환 실패: count={quotedNotes.Count}");
             failed++;
         }
-        double nanPos = BmsConverter.PositionAfterSeconds(double.NaN, double.PositiveInfinity, 120, null);
+        double nanPos = ChartTiming.PositionAfterSeconds(double.NaN, double.PositiveInfinity, 120, null);
         if (double.IsNaN(nanPos) || double.IsInfinity(nanPos) || Math.Abs(nanPos - 1) > 1e-9)
         {
             Console.WriteLine($"   [FAIL PositionAfterSecondsNaN] got={nanPos} (기대 1)");

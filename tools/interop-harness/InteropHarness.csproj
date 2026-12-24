@@ -15,9 +15,12 @@
     <Compile Include="..\..\mod\EncodingHelper.cs" Link="EncodingHelper.cs" />
     <Compile Include="..\..\mod\BmsConverter.cs" Link="BmsConverter.cs" />
     <Compile Include="..\..\mod\BmsConverter.Convert.cs" Link="BmsConverter.Convert.cs" />
+    <Compile Include="..\..\mod\ChartTiming.cs" Link="ChartTiming.cs" />
+    <Compile Include="..\..\mod\TimingProbe.cs" Link="TimingProbe.cs" />
     <Compile Include="..\..\mod\SectionLayout.cs" Link="SectionLayout.cs" />
     <Compile Include="..\..\mod\MediaDuration.cs" Link="MediaDuration.cs" />
     <Compile Include="..\..\mod\JsonMapFile.cs" Link="JsonMapFile.cs" />
     <Compile Include="..\..\mod\SongOwnershipStore.cs" Link="SongOwnershipStore.cs" />
+    <Compile Include="..\..\mod\SmokeVerdict.cs" Link="SmokeVerdict.cs" />
   </ItemGroup>
 </Project>

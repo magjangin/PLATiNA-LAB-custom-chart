@@ -6,7 +6,7 @@
 
 Unity 6（`6000.3.28f1`）IL2CPP ベースのアセンブリ（`Il2CppPlatinaLab.Main.dll`, `Il2CppPlatinaLab.DataModel.dll`, `Il2CppHighendGames.HEAudio.dll`, `Il2CppR3.dll`, `Unity.Addressables.dll`）で現在 MOD が実際にフックしているメソッドの一覧です。
 
-> **検証基準:** Build `27621406`（`GameAssembly.dll` 110,165,504 バイト）、v1.8.0、`[HarmonyPatch]` 66件（オフライン専用 44件含む）+ 動的 `Locate` 3件 + 選択診断パッチ 4件。
+> **検証基準:** Build `27621406`（`GameAssembly.dll` 110,165,504 バイト）、v1.9.0、`[HarmonyPatch]` 68件（オフライン専用 45件含む）+ 動的 `Locate` 3件 + 選択診断パッチ 4件。
 > **必須パッチ（`ModHealth.s_requiredPatches`）**は太字（**必須**）で表記しています。必須パッチが 1つでも欠落するとカスタム楽曲の注入が自動で無効になります。
 
 ---
@@ -42,6 +42,7 @@ Unity 6（`6000.3.28f1`）IL2CPP ベースのアセンブリ（`Il2CppPlatinaLab
 | `PreviewSoundController` | `Play(string)` | Prefix（`CustomMedia.Patches.cs`） | プレビュー中のカスタム楽曲を追跡しメディアキャッシュを更新 |
 | `PreviewSoundController` | `Stop()` | Prefix（`CustomMedia.Patches.cs`） | プレビュー停止時に残留 `PreviewSong` 参照を即時解除（音源汚染・キャッシュ解放ブロック防止） |
 | `SoundData` | `FromHEAudioClip(HEAudioClip, bool, Action)` | Prefix（`CustomMedia.Patches.cs`、未使用 `isLooping` 引数未バインド） | プレビュー・インゲーム BGM を `music.ogg`/`music.wav` ベースの `HEAudioClip` に置換（LRU 8件キャッシュ） |
+| `SoundData` | `Dispose()` | Prefix + Postfix（`SoundReleaseGuard.cs`） | ゲームが同じ音源を二重に解放するのを防ぐ。二度目の解放が同じ場所に新しく割り当てられた別の音を止め、リトライ後にまれに曲だけ鳴らなくなっていた（ゲーム本体の不具合。公式曲にも適用） |
 | `BGAPlayer` | `SetClip(...)` | Postfix（`CustomMedia.Patches.cs`） | カスタム楽曲 BGA を `video.mp4` URL モードに切替（Unity 6 `set_url_Injected` 二重ラッパー） |
 
 ---

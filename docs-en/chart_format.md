@@ -4,7 +4,7 @@
 
 # PLATiNA LAB Chart (PPP) Format & Custom Chart Guide
 
-Initial dump measurement: 2026-10-30, `FourLines_Easy` (`Build 25981392`); current verification baseline: `Build 27621406` (v1.8.0).
+Initial dump measurement: 2026-10-30, `FourLines_Easy` (`Build 25981392`); current verification baseline: `Build 27621406` (v1.9.0).
 
 ## Usage
 1. Set `DumpCharts = true` under `[PLATiNALAB]` in `UserData\MelonPreferences.cfg` and play a song once -> creates `UserData\PLATiNALAB\ChartDump\{patternKey}.json` (MelonLoader logs `원본 차트: {patternKey}`).
@@ -20,9 +20,9 @@ Custom songs (`hwa\<songFolder>\`) use `.bms/.bme/.bml/.pms` or `chart_<difficul
 {
   "initialBpm": 165,
   "ignoreShifts": false,
-  "bars":   {},            // { "measure": {"numerator":3,"denominator":4} } time signature changes
+  "bars":   {},            // { "measure": {"numerator":3,"denominator":4} } measure length for that measure only (the next one is 4/4 again)
   "bpms":   {},            // { "position": bpm } BPM changes
-  "stops":  {},
+  "stops":  {},            // not read by the game (see "stops" below)
   "scrolls": {},
   "bgms": [{"position":1, "sound":"lolikami_165bpm.fmod.ogg", "column":4}],
   "bgaPosition": 0,
@@ -74,9 +74,11 @@ Search priority is exact name -> normalized name -> alias (`BmsConverter.Difficu
 - `#RANDOM`/`#IF`/`#ELSEIF`/`#ELSE`/`#ENDIF`(`#IFEND`)/`#ENDRANDOM` handle nested blocks via a stack: `#RANDOM` converts only **branch 1**, and `#SETRANDOM N` converts only the specified branch `N` (falling back to branch 1 if invalid, with a warning log). `#RANDOM`/`#ENDRANDOM` inside a skipped `#IF` block are isolated from the outer branch stack. `#ELSE` is entered only when no prior branch in the same block was taken.
 - Overlapping notes at the same position and lane are merged into one (warning logged). If a short note and a long note start overlap, the long note (the longer one) is kept.
 - `#BPM` values `<= 0` are ignored and default to 130.
-- Song end (`endPosition`) is extended to audio/video duration + 1 second, applying BPM changes (`bpms`) per segment (STOP and time signature changes are not reflected).
+- Song end (`endPosition`) is extended to audio/video duration + 1 second, applying BPM changes (`bpms`), measure lengths (`bars`) and stops per segment.
 - Audio duration only supports Ogg Vorbis and WAV. If unreadable, a warning is logged and `endPosition` is not extended, so the song may end early.
-- BPM changes (channels `03`, `08`) are converted to `bpms` and excluded from note and BGM start detection. Time signature changes (`#mmm02`), STOP (`09`), keysounds, and BGA (`04`/`06`/`07`) are not supported (time signature changes and STOP log a warning).
+- BPM changes (channels `03`, `08`) are converted to `bpms` and excluded from note and BGM start detection. Keysounds and BGA (`04`/`06`/`07`) are not supported.
+- **Measure lengths (`#mmm02:0.75`) become `bars` (v1.9.0).** The fractional part of a position is relative to the length of that measure, so note positions do not change. The game truncates one beat to whole microseconds, so the converter prefers common denominators (4, 8, 16 …) and picks the fraction with the smallest error.
+- **Stops (`#STOPxx n` + channel `09`, n/192 of a measure) become slow segments (v1.9.0).** The game format has no stop field, so 1/2048 of a measure after the stop the converter inserts a very slow BPM segment 1/768 of a measure long (longer for long stops). A note at the stop position is judged before the stop, and a BPM change at the same position is applied first.
 - Check the conversion result in MelonLoader logs: `[BMS] ... 노트 N (롱 N, 피치 N), 레인 [...]`.
 
 ## PitchNote

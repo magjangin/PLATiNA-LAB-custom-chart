@@ -15,6 +15,10 @@ internal static class ModConfig
     public static bool AutoPlay;
     public static bool AllPerfect;
     public static bool DiagnosticLogs;
+    /// <summary>무인 실기 점검 (기본 꺼짐). 게임을 시작할 때만 읽는다 — <see cref="PLATiNALAB.Mod.SmokeTest"/> 참고.</summary>
+    public static bool SmokeTest;
+    /// <summary>시작할 때 SmokeTest=1이었다. 이 실행 동안은 아래 <see cref="ForceSmokeSettings"/> 값을 파일보다 우선한다.</summary>
+    private static bool s_smokeRun;
 
     /// <summary>완전 오프라인 독립 실행 모드 (기본 꺼짐). 시작 시 한 번만 읽는다 — <see cref="Offline"/> 참고.</summary>
     public static bool OfflineMode;
@@ -128,6 +132,10 @@ OfflineUserId=76561197960265729
 
 # 진단용 상세 로그 패치 활성화 (1 = 켜짐, 0 = 꺼짐)
 DiagnosticLogs=0
+
+# 무인 실기 점검 (1 = 켜짐, 0 = 꺼짐). 게임을 시작할 때만 읽습니다. 보통은 tools\smoke.ps1이 켰다가 되돌립니다.
+# 켜면 소리 없이 오프라인·오토 플레이로 커스텀 곡과 공식 곡을 스스로 플레이해 보고 로그에 [SmokeTest] PASS/FAIL을 남깁니다.
+SmokeTest=0
 ";
 
     public static void Load(string reason)
@@ -164,6 +172,8 @@ DiagnosticLogs=0
                 Apply(line[..eq].Trim(), TextSanitizer.StripInlineComment(line[(eq + 1)..]).Trim());
             }
             s_lastStamp = stamp;
+            if (!Offline.Initialized) s_smokeRun = SmokeTest;
+            if (s_smokeRun) ForceSmokeSettings();
             if (DiagnosticLogs && Core.Patcher != null) DiagnosticPatches.Apply(Core.Patcher);
             if (Offline.Initialized && OfflineMode != Offline.Enabled)
                 WarnOnce("offline-restart", $"OfflineMode={(OfflineMode ? 1 : 0)}은(는) 게임을 다시 시작해야 적용됩니다 (지금은 {(Offline.Enabled ? 1 : 0)}).");
@@ -177,11 +187,23 @@ DiagnosticLogs=0
 
     private static readonly char[] Separators = { '=', '＝' };
 
+    /// <summary>
+    /// 무인 점검은 서버로 아무것도 보내지 않고 사람 손 없이 돌아야 한다. 올 퍼펙트는 오토 플레이가 놓친 노트를 가리므로 끈다.
+    /// 메모리의 값만 바꾸고 config.txt는 건드리지 않는다.
+    /// </summary>
+    private static void ForceSmokeSettings()
+    {
+        OfflineMode = true;
+        AutoPlay = true;
+        AllPerfect = false;
+    }
+
     private static void ResetToDefaults()
     {
         AutoPlay = false;
         AllPerfect = false;
         DiagnosticLogs = false;
+        SmokeTest = false;
         OfflineMode = false;
         OfflineNickname = DefaultOfflineNickname;
         OfflineUserId = DefaultOfflineUserId;
@@ -207,6 +229,7 @@ DiagnosticLogs=0
             case "autoplay": AutoPlay = Bool(key, value, AutoPlay); break;
             case "allperfect": AllPerfect = Bool(key, value, AllPerfect); break;
             case "diagnosticlogs": DiagnosticLogs = Bool(key, value, DiagnosticLogs); break;
+            case "smoketest": SmokeTest = Bool(key, value, SmokeTest); break;
             case "offlinemode": OfflineMode = Bool(key, value, OfflineMode); break;
             case "offlinenickname": OfflineNickname = Text(key, TextSanitizer.Sanitize(value), DefaultOfflineNickname, 32); break;
             case "offlineuserid":

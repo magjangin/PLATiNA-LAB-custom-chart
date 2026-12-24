@@ -17,6 +17,6 @@
 - **自制谱面 & 自制曲目:** 已实现 PPP JSON 流替换、基于 `hwa\` 文件夹的自制曲目注入、BMS → PPP 转换（单键 / 长条 / LNOBJ / 滑音音符），以及封面、音频（OGG/WAV）、BGA（MP4）替换与时长自动延长。
 - **游玩辅助 & 悬浮窗:** 已实现 `SaveCustomKey\config.txt` 配置热重载、自动游玩、All Perfect（仅限自制曲目）、判定条及按键显示器。
 - **离线独立运行模式（v1.4.0，可选启用）:** 仅在 `OfflineMode=1` 时绕过 Steam、登录与服务器，官方曲目拥有判定复现联机记录（`song_ownership.json`）。不会解锁未购买的付费曲目。
-- **离线验证测试台（Harness）:** 通过 `tools/interop-harness` 自动验证互操作类型、`[Guarded]` JIT（97 项）、`[HarmonyPatch]`（66 项）、`[PatchArgs]`（68 个方法）、`[Required]`（必需 8 项 + 离线必需 8 项）、`[Layout]`（440 项）、`[Body]`（578 个方法：Hook 函数体 73 项、带 catch 的非 `[Guarded]` 94 项、非 `[Guarded]` NoInlining 2 项）、`[Diag]`（4 项）、`[Reflect]`（31 处调用点）、`[GuardKey]`（IsDisabled 100·Fail 92·Guarded 87·仅报告 0）、`[Mark]`、`[ModHelpers]`、`[Fingerprint]`（含 SHA-512）、`[Catalog]`（基础谱面文件名）、`[Scene]`（序章跳过目标场景名）、`[SafePatch]`、`[Offline]`（44 个仅限离线补丁的首条调用门控）及纯逻辑回归测试（已移植到新游戏版本，v1.8.0）。
+- **离线验证测试台（Harness）:** 通过 `tools/interop-harness` 自动验证互操作类型、`[Guarded]` JIT（115 项）、`[HarmonyPatch]`（68 项）、`[PatchArgs]`（68 个方法）、`[Required]`（必需 8 项 + 离线必需 8 项）、`[Layout]`（512 项）、`[Body]`（663 个方法：Hook 函数体 76 项、带 catch 的非 `[Guarded]` 99 项、非 `[Guarded]` NoInlining 2 项）、`[Diag]`（4 项）、`[Reflect]`（31 处调用点）、`[GuardKey]`（IsDisabled 107·Fail 96·Guarded 91·仅报告 0）、`[Mark]`、`[ModHelpers]`、`[Fingerprint]`（含 SHA-512）、`[Catalog]`（基础谱面文件名）、`[Scene]`（序章跳过目标场景名）、`[SafePatch]`、`[Offline]`（44 个仅限离线补丁的首条调用门控）及纯逻辑回归测试（已移植到新游戏版本，v1.8.0）。
 
 详细用法请参阅 [README.zh-CN.md](README.zh-CN.md)，技术交接与规范请参阅 [AGENTS.md](AGENTS.md)。

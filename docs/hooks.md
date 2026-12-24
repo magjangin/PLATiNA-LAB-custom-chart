@@ -4,7 +4,7 @@
 
 Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, `Il2CppPlatinaLab.DataModel.dll`, `Il2CppHighendGames.HEAudio.dll`, `Il2CppR3.dll`, `Unity.Addressables.dll`)에서 현재 모드가 실제로 후킹하는 메서드 목록입니다.
 
-> **검증 기준:** Build `27621406` (`GameAssembly.dll` 110,165,504바이트), v1.8.0, `[HarmonyPatch]` 66개(오프라인 전용 44개 포함) + 동적 `Locate` 3건 + 선택 진단 패치 4건.
+> **검증 기준:** Build `27621406` (`GameAssembly.dll` 110,165,504바이트), v1.9.0, `[HarmonyPatch]` 68개(오프라인 전용 45개 포함) + 동적 `Locate` 3건 + 선택 진단 패치 4건.
 > **필수 패치(`ModHealth.s_requiredPatches`)**는 굵게(**필수**) 표기했습니다. 필수 패치가 하나라도 누락되면 커스텀 곡 주입이 자동으로 꺼집니다.
 
 ---
@@ -40,6 +40,7 @@ Unity 6 (`6000.3.28f1`) IL2CPP 기반 어셈블리(`Il2CppPlatinaLab.Main.dll`, 
 | `PreviewSoundController` | `Play(string)` | Prefix (`CustomMedia.Patches.cs`) | 미리듣기 중인 커스텀 곡 추적 및 미디어 캐시 갱신 |
 | `PreviewSoundController` | `Stop()` | Prefix (`CustomMedia.Patches.cs`) | 미리듣기 중단 시 잔류 `PreviewSong` 참조 즉시 해제 (음원 오염·캐시 방출 차단 방지) |
 | `SoundData` | `FromHEAudioClip(HEAudioClip, bool, Action)` | Prefix (`CustomMedia.Patches.cs`, 미사용 `isLooping` 인자 미바인딩) | 미리듣기·인게임 BGM을 `music.ogg`/`music.wav` 기반 `HEAudioClip`으로 교체 (LRU 8개 캐시) |
+| `SoundData` | `Dispose()` | Prefix + Postfix (`SoundReleaseGuard.cs`) | 게임이 같은 음원을 두 번 해제하지 못하게 한다. 두 번째 해제가 같은 자리에 새로 잡힌 다른 소리를 꺼서 다시 하기 뒤 가끔 음악만 안 나왔다 (게임 원본 결함, 온라인·공식 곡에도 적용) |
 | `BGAPlayer` | `SetClip(...)` | Postfix (`CustomMedia.Patches.cs`) | 커스텀 곡 BGA를 `video.mp4` URL 모드로 전환 (Unity 6 `set_url_Injected` 이중 래퍼) |
 
 ---

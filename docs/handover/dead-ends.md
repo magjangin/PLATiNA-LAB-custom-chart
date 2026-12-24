@@ -25,6 +25,11 @@
 - **`ConcurrentDictionary.GetOrAdd(key, 람다)` (20차):** `Il2Cppmscorlib` 참조 환경에서 `CS0656(NullableAttribute)` → `TryGetValue` + `GetOrAdd(key, 값)`으로 작성.
 - **오프라인 프로필의 장착 항목을 비워 두기 (~v1.7.4):** 옛 빌드는 문자열 키가 비면 기본값으로 넘어갔지만, 빌드 `27621406`은 카탈로그 번호라 0번을 찾다가 예외가 나고 화면 준비가 거기서 끝난다. 하나를 채우면 다음 항목에서 또 멈추므로(기기 스킨 → 캐릭터 → 음성 세트) 결과 화면까지 직접 봐야 한다. 씬 이름이 `Result`로 바뀐 것만 보고 통과시키면 검은 화면을 놓친다 → 화면 캡처로 확인.
 - **`RuntimeDatabaseDictionary<int,int>`를 인터롭으로 열거:** `GetEnumerator`를 부르자 게임이 그대로 멈췄다(2026-12-23, 시험용 드라이버). 게임이 직접 쓰는 `TryGetValue`·`set_Item`만 부른다.
+- **"예외가 한 번 남지만 멈추지는 않는다"로 넘기기 (v1.8.0 → 1.9.0):** 오프라인 선곡 화면의 `CampaignManager` `NullReferenceException`은 화면이 보이기는 해서 흠으로만 적어 두었는데, 실제로는 그 뒤의 화면 준비가 전부 빠져 미리듣기가 나오지 않았다. `Player.log`의 예외는 어느 메서드가 중단됐고 그 뒤에 무엇이 남아 있었는지까지 본다. 처음에는 커튼을 일찍 끈 탓이라고 잘못 짚었다.
+- **알림판의 행사 칸만 막기:** 게임이 첫 칸을 골라 빈 흰 상자가 남는다 → 알림판 전체를 숨긴다.
+- **`MainMenuDirector._buttons`:** 늘 비어 있는 필드다. 버튼은 `_orchestrator._modeButtonContainer.Buttons`에 있다.
+- **배열을 `IEnumerable`로 열거 (`PatternData.Entities`):** 실제 형식이 `Entity[]`라 구조체 열거자가 나오고, 인터롭을 거치면 첫 `MoveNext`에서 바로 끝난다(0개로 보임) → `Cast<Il2CppReferenceArray<Entity>>()`.
+- **다시 하기 뒤 음악만 안 나오는 원인으로 버린 것들:** FMOD 채널 부족(64개 중 1~4개 사용), 소리 장치 변경(그 시각 이벤트 없음), 모드의 음원 교체(모드는 `SoundData`를 해제하지 않는다). `SoundData` 생성자는 IL2CPP 패치 백엔드 초기화에 실패해 훅하지 못하고 `Dispose`는 된다.
 - **사용자 PC 사용 중 자동 입력:** `um win drive ... idle` 1분 미만이면 입력 보내지 않음.
 
 ---

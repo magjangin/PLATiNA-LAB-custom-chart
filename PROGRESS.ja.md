@@ -17,6 +17,6 @@
 - **カスタム譜面 & カスタム楽曲:** PPP JSON ストリーム置換、`hwa\` フォルダベースのカスタム楽曲注入、BMS → PPP 変換（単ノート／ロングノート／LNOBJ／ピッチノート）、カバー・音源（OGG/WAV）・BGA（MP4）の置換および長さ自動延長を実装済み。
 - **プレイ補助 & オーバーレイ:** `SaveCustomKey\config.txt` 設定ホットリロード、オートプレイ、オールパーフェクト（カスタム楽曲専用）、判定バー、キービューアを実装済み。
 - **オフライン独立実行モード（v1.4.0、オプトイン）:** `OfflineMode=1` のときのみ Steam・ログイン・サーバーをバイパスし、公式楽曲の所持判定はオンライン記録（`song_ownership.json`）を再現。未所持の有料楽曲はアンロックしない。
-- **オフライン検証ハーネス:** `tools/interop-harness` によりインターオプ型、`[Guarded]` JIT（97件）、`[HarmonyPatch]`（66件）、`[PatchArgs]`（68メソッド）、`[Required]`（必須 8件 + オフライン必須 8件）、`[Layout]`（440件）、`[Body]`（578メソッド：フック本体 73件、catch 付き非 `[Guarded]` 94件、非 `[Guarded]` NoInlining 2件）、`[Diag]`（4件）、`[Reflect]`（31呼び出し箇所）、`[GuardKey]`（IsDisabled 100・Fail 92・Guarded 87・報告専用 0）、`[Mark]`、`[ModHelpers]`、`[Fingerprint]`（SHA-512 含む）、`[Catalog]`（ベースパターンファイル名）、`[Scene]`（プロローグスキップ先シーン名）、`[SafePatch]`、`[Offline]`（オフライン専用パッチ 44件の先頭呼び出しゲート）、純粋ロジック回帰テストを自動検証中（新しいゲームビルドへの移植完了、v1.8.0）。
+- **オフライン検証ハーネス:** `tools/interop-harness` によりインターオプ型、`[Guarded]` JIT（115件）、`[HarmonyPatch]`（68件）、`[PatchArgs]`（71メソッド）、`[Required]`（必須 8件 + オフライン必須 8件）、`[Layout]`（512件）、`[Body]`（663メソッド：フック本体 76件、catch 付き非 `[Guarded]` 99件、非 `[Guarded]` NoInlining 2件）、`[Diag]`（4件）、`[Reflect]`（31呼び出し箇所）、`[GuardKey]`（IsDisabled 107・Fail 96・Guarded 91・報告専用 0）、`[Mark]`、`[ModHelpers]`、`[Fingerprint]`（SHA-512 含む）、`[Catalog]`（ベースパターンファイル名）、`[Scene]`（プロローグスキップ先シーン名）、`[SafePatch]`、`[Offline]`（オフライン専用パッチ 44件の先頭呼び出しゲート）、純粋ロジック回帰テストを自動検証中（新しいゲームビルドへの移植完了、v1.8.0）。
 
 詳細な使い方は [README.ja.md](README.ja.md)、技術引き継ぎおよびルールは [AGENTS.md](AGENTS.md) を参照してください。

@@ -49,6 +49,10 @@
       <HintPath>$(Il2CppAssemblies)\Il2CppHighendGames.HEAudio.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="Il2CppFMODUnity">
+      <HintPath>$(Il2CppAssemblies)\Il2CppFMODUnity.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="UnityEngine.ImageConversionModule">
       <HintPath>$(Il2CppAssemblies)\UnityEngine.ImageConversionModule.dll</HintPath>
       <Private>False</Private>
@@ -75,6 +79,10 @@
     </Reference>
     <Reference Include="Il2Cppmscorlib">
       <HintPath>$(Il2CppAssemblies)\Il2Cppmscorlib.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Il2CppSystem">
+      <HintPath>$(Il2CppAssemblies)\Il2CppSystem.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UIModule">

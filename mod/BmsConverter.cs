@@ -8,6 +8,8 @@ namespace PLATiNALAB.Mod;
 ///
 /// 위치: PPP position = BMS 마디 + 1 + tick / 마디 tick 수.
 ///   (BMS 000마디 시작 ↔ PPP position 1. 1마디 = 4박이므로 time = tick × 240 / bpm / 마디 tick 수)
+/// 박자 변경(#mmm02): PPP bars[마디 + 1]. 게임도 적힌 그 마디에만 적용하고 소수부를 그 마디 길이의 비율로 읽으므로 위치 식은 그대로다.
+/// 정지(#STOPxx + 09 채널, 1 = 4/4 마디의 1/192): 게임 형식에 정지 칸이 없어 아주 느린 BPM의 짧은 구간으로 바꾼다 (ChartTiming.AddStop).
 ///
 /// 노트 종류는 #WAV 파일 이름으로 정한다 (다국어 지원: 한국어, 영어, 중국어, 일본어):
 ///   단노트: ShortNote.wav, 단노트, 单点, 短音符
@@ -23,7 +25,7 @@ namespace PLATiNALAB.Mod;
 /// 오브젝트 ID 폭: #WAV 키 길이(2자리 base36 또는 3자리)로 판단.
 /// BGM 시작: music.ogg(곡 폴더 음원)를 가리키는 오브젝트의 위치. 없으면 position 1.
 ///
-/// 미지원 (경고 로그): 박자 변경(#mmm02, PPP bars의 비 4/4 위치 의미 미확인), STOP(09), 키음.
+/// 미지원: 키음.
 /// 01·1x~6x 밖의 채널(BGA 04·06·07·0A, 불투명도 0B~0E, 지뢰 Dx·Ex 등)은 값이 #WAV 번호가 아니므로 노트·BGM 시작 판정에서 뺀다 (58차).
 /// </summary>
 internal static partial class BmsConverter
@@ -45,7 +47,10 @@ internal static partial class BmsConverter
         public readonly Dictionary<string, string> Wav = new(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, double> BpmTable = new(StringComparer.OrdinalIgnoreCase);
         public readonly List<BmsObject> Objects = new();
-        public readonly HashSet<int> MeterChanges = new();
+        /// <summary>#STOPxx 표 (1 = 4/4 마디의 1/192).</summary>
+        public readonly Dictionary<string, double> StopTable = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>4/4가 아닌 마디의 길이 (#mmm02, 4/4 = 1).</summary>
+        public readonly Dictionary<int, double> MeterChanges = new();
     }
 
     private enum Role { Short, HoldStart, HoldEnd, Pitch }
@@ -175,7 +180,10 @@ internal static partial class BmsConverter
 
     public static BmsChart ParseHeader(string path) => Parse(path, headerOnly: true);
 
-    public static BmsChart Parse(string path, bool headerOnly = false)
+    // UTF-8, GBK(중국어), Shift-JIS(일본어), CP949(한국어) 자동 감지 적용
+    public static BmsChart Parse(string path, bool headerOnly = false) => ParseLines(EncodingHelper.ReadAllLinesSafe(path), path, headerOnly);
+
+    internal static BmsChart ParseLines(IEnumerable<string> lines, string path, bool headerOnly = false)
     {
         var chart = new BmsChart { Path = path };
         var dataLines = headerOnly ? null : new List<(int measure, string channel, string data)>();
@@ -186,8 +194,7 @@ internal static partial class BmsConverter
         int loggedRoll = 1;
         bool skipping = false, sawRandom = false;
 
-        // UTF-8, GBK(중국어), Shift-JIS(일본어), CP949(한국어) 자동 감지 적용
-        foreach (var raw in EncodingHelper.ReadAllLinesSafe(path))
+        foreach (var raw in lines)
         {
             var line = raw.Trim().TrimStart('\uFEFF').Trim();
             if (!line.StartsWith("#", StringComparison.Ordinal)) continue;
@@ -296,6 +303,8 @@ internal static partial class BmsConverter
                 if (IsValidWavSlotId(bpmKey) && bpmKey is not ("CMD" or "MAX" or "MIN" or "INFO"))
                     chart.BpmTable[bpmKey] = b;
             }
+            else if (key.StartsWith("STOP", StringComparison.Ordinal) && IsValidWavSlotId(key[4..]) && TryDouble(arg, out var stop) && stop > 0)
+                chart.StopTable[key[4..]] = stop;
         }
 
         if (sawRandom && !headerOnly)
@@ -315,9 +324,11 @@ internal static partial class BmsConverter
         {
             if (channel == "02")
             {
-                // 4/4 기본 박자(#mmm02:1 또는 1.0)는 변환이 필요 없으므로 경고를 내지 않는다 (32차)
-                if (!TryDouble(data, out var meter) || Math.Abs(meter - 1.0) >= 1e-6)
-                    chart.MeterChanges.Add(measure);
+                // 4/4 기본 박자(#mmm02:1 또는 1.0)는 적지 않는다 (32차). 같은 마디를 여러 번 적으면 마지막 값을 쓴다.
+                if (!TryDouble(data, out var meter) || meter <= 0)
+                    Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: 마디 {measure}의 길이(#{measure:000}02:{data})를 읽을 수 없어 4/4로 둡니다");
+                else if (Math.Abs(meter - 1.0) < 1e-6) chart.MeterChanges.Remove(measure);
+                else chart.MeterChanges[measure] = meter;
                 continue;
             }
             // 03(16진)·09(STOP)은 항상 2자리. 08(#BPMxx)은 3자리 #BPMxxx가 정의된 변속곡이면 3자리도 유연하게 읽는다.
@@ -413,7 +424,7 @@ internal static partial class BmsConverter
         return sb.ToString();
     }
 
-    private static bool TryDouble(string s, out double v) =>
+    internal static bool TryDouble(string s, out double v) =>
         double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && !double.IsNaN(v) && !double.IsInfinity(v);
 
     internal static bool TryPlayLevel(string s, out int level)

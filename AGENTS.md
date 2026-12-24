@@ -1,9 +1,9 @@
 # PLATiNA LAB-unity-il2cpp (AGENTS.md)
 
 PLATiNA LAB(Steam App ID `3430470`)에 커스텀 곡·차트(BMS/PPP JSON), 미디어 교체, 판정바/키뷰어 오버레이 및 선택적 오프라인 실행 모드를 주입하는 MelonLoader 모드입니다.
-Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.3(`net6`) 기반이며, 검증 기준은 Steam Build ID `27621406`(`GameAssembly.dll` `110,165,504`바이트, 오프라인 하네스 97개 `[Guarded]` 검증 및 2026-12-23 실기 확인)입니다. 게임 버전은 **고정하지 않았습니다**(`.acf` `AutoUpdateBehavior=0`) — 스팀 업데이트 후에는 `[Health]` 로그와 하네스 `[Fingerprint]`로 먼저 확인하세요.
+Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.3(`net6`) 기반이며, 검증 기준은 Steam Build ID `27621406`(`GameAssembly.dll` `110,165,504`바이트, 오프라인 하네스 115개 `[Guarded]` 검증 및 2026-12-24 무인 실기 점검 통과)입니다. 게임 버전은 **고정하지 않았습니다**(`.acf` `AutoUpdateBehavior=0`) — 스팀 업데이트 후에는 `[Health]` 로그와 하네스 `[Fingerprint]`로 먼저 확인하세요.
 
-> **v1.8.0부터 새 빌드 전용.** 2026-12-23 업데이트로 곡 카탈로그·선곡·결과 화면이 다시 짜여 주입 방식을 바꿨다(옛 빌드 `26909943`은 v1.7.4까지). 다음 업데이트 때는 [next-steps.md](docs/handover/next-steps.md) 0번의 절차(게임을 켜지 않고 인터롭 만들기, 실기 점검 순서)를 먼저 본다.
+> **v1.8.0부터 새 빌드 전용.** 2026-12-23 업데이트로 곡 카탈로그·선곡·결과 화면이 다시 짜여 주입 방식을 바꿨다(옛 빌드 `26909943`은 v1.7.4까지). 다음 업데이트 때는 [next-steps.md](docs/handover/next-steps.md) 0번의 절차(게임을 켜지 않고 인터롭 만들기)를 먼저 보고, 마지막에 반드시 무인 실기 점검을 돌린다 — 빌드와 하네스는 통과하는데 게임 안에서만 깨지는 일이 되풀이됐다.
 
 ## 핵심 불변 규칙 (Always-On Invariants)
 
@@ -23,6 +23,10 @@ Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.3(`net6`) 기반이�
 - **오프라인 인터롭 하네스 검증 (종료 코드 `0` 필수):**
   ```powershell
   dotnet run --project "H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\interop-harness" -c Release
+  ```
+- **무인 실기 점검 (릴리스 전·게임 업데이트 뒤 필수, 약 2분 30초, 종료 코드 `0` = 통과):**
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File "H:\source\repos\PLATiNA LAB-unity-il2cpp\tools\smoke.ps1"
   ```
 - **릴리스:** `Core.cs`(`MelonInfo`)·`CHANGELOG.md` 커밋 후 `tools\release.ps1` → `tools\release.ps1 -Publish`
 

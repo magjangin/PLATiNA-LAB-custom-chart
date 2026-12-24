@@ -230,7 +230,7 @@ internal static class CustomCharts
         catch { return false; }
     }
 
-    private static Il2CppSystem.IO.Stream ToStream(byte[] bytes)
+    internal static Il2CppSystem.IO.Stream ToStream(byte[] bytes)
     {
         try
         {

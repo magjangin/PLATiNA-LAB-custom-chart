@@ -17,6 +17,8 @@ internal static partial class PureLogicTests
             failed += TestMediaDuration(tmp);
             failed += TestJsonMapFile(tmp);
             failed += TestSongOwnershipStore();
+            failed += TestSmokeVerdict();
+            failed += TestChartTiming();
             failed += TestAuditRegressions();
         }
         finally
@@ -25,6 +27,48 @@ internal static partial class PureLogicTests
         }
         Console.WriteLine($"[PureLogic] 실패 {failed}건");
         return failed == 0;
+    }
+
+    /// <summary>무인 점검의 합격 판정: 정상 값은 통과하고, 어긋난 값마다 그 이유 하나가 나와야 한다.</summary>
+    private static int TestSmokeVerdict()
+    {
+        int failed = 0;
+        SmokeSample Good() => new()
+        {
+            Name = "커스텀 곡", NoteCount = 100, ClockBeforeMs = 12_000, ClockAfterMs = 13_000, MusicPlaying = true,
+            VideoExpected = true, VideoUrlOk = true, VideoPlaying = true, PerfectHigh = 20,
+        };
+        void Expect(string name, Action<SmokeSample> change, string reason)
+        {
+            var s = Good();
+            change(s);
+            var got = SmokeVerdict.Problems(s);
+            bool ok = reason == null ? got.Count == 0 : got.Count == 1 && got[0].Contains(reason);
+            if (ok) return;
+            Console.WriteLine($"   [FAIL SmokeVerdict:{name}] [{string.Join(" / ", got)}] (기대 '{reason ?? "문제 없음"}')");
+            failed++;
+        }
+        Expect("정상", _ => { }, null);
+        Expect("영상 없는 곡", s => { s.VideoExpected = s.VideoUrlOk = s.VideoPlaying = false; }, null);
+        Expect("노트 없음", s => s.NoteCount = 0, "노트가 없음");
+        Expect("시계 멈춤", s => s.ClockAfterMs = s.ClockBeforeMs, "흐르지 않음");
+        Expect("시계 못 읽음", s => s.ClockBeforeMs = -1, "흐르지 않음");
+        Expect("음악 멈춤", s => s.MusicPlaying = false, "음악이 재생되지 않음");
+        Expect("다른 영상", s => s.VideoUrlOk = false, "곡 폴더 영상이 아님");
+        Expect("영상 멈춤", s => s.VideoPlaying = false, "BGA가 멈춰");
+        Expect("판정 없음", s => s.PerfectHigh = 0, "판정이 한 번도");
+        Expect("미스", s => s.Miss = 2, "GOOD/MISS 2개");
+        if (SmokeVerdict.Problems(null).Count != 1 || SmokeVerdict.Describe(null) != "측정값 없음")
+        {
+            Console.WriteLine("   [FAIL SmokeVerdict:null] null 측정값 처리");
+            failed++;
+        }
+        if (SmokeVerdict.Describe(Good()) != "커스텀 곡: 노트 100개 · 곡 12.0→13.0초 · 음악 재생 중 · BGA 재생 중 · 판정 PH20/P0/GR0/GD0/M0")
+        {
+            Console.WriteLine($"   [FAIL SmokeVerdict:describe] {SmokeVerdict.Describe(Good())}");
+            failed++;
+        }
+        return failed;
     }
 
     private static int TestEncodingHelper(string tmp)
@@ -569,7 +613,7 @@ internal static partial class PureLogicTests
         var bpms = (System.Text.Json.Nodes.JsonObject)Json("""{"b":{"2":90,"7.5":200,"12":60}}""")["b"];
         foreach (var (from, to) in new[] { (0.0, 1.0), (1.0, 9.0), (2.0, 20.0), (7.5, 12.0) })
         {
-            double back = BmsConverter.PositionAfterSeconds(from, BmsConverter.SecondsBetween(from, to, 150, bpms), 150, bpms);
+            double back = ChartTiming.PositionAfterSeconds(from, ChartTiming.SecondsBetween(from, to, 150, bpms), 150, bpms);
             if (Math.Abs(back - to) > 1e-6) Fail($"SecondsBetween ↔ PositionAfterSeconds 왕복 실패 ({from}→{to}: {back})");
         }
     }

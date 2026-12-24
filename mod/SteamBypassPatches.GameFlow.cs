@@ -1,6 +1,7 @@
 using HarmonyLib;
 using Il2CppCysharp.Threading.Tasks;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using Il2CppPlatinaLab.Main.Campaign;
 using Il2CppPlatinaLab.Main.Director;
 using Il2CppPlatinaLab.Main.Endpoint;
 using Il2CppPlatinaLab.Main.Endpoint.Model;
@@ -108,6 +109,50 @@ internal static class RewardManager_FetchAllUnlockStates_Patch
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("RewardManager.FetchAllUnlockStates")]
     private static UniTask CompletedTask() => UniTask.CompletedTask;
+}
+
+/// <summary>
+/// 선곡 화면 왼쪽 알림판(행사 진행도·친구 점수). 둘 다 로그인할 때 서버가 준 자료로 채워지므로 오프라인에는 보여 줄 것이 없다.
+/// 그대로 두면 행사 칸이 <c>CampaignManager.MainCampaignState</c>를 읽다 NullReferenceException을 던지고, 그 예외가
+/// <c>SongSelectDirector.Prepare</c>를 통째로 중단시킨다. 그러면 게임이 커튼을 걷지 못하고 <c>OnSceneVisible</c>도 오지 않아
+/// 그 안에서 풀리는 미리듣기 잠금(<c>PreviewManager.AllowPlayback</c>)이 끝까지 남는다(2026-12-24 무인 점검에서 발견).
+/// 게임이 알림판을 만들지 못했을 때와 똑같이 판을 끈다. 행사 칸만 끄면 게임이 빈 첫 칸을 골라 흰 상자만 남는다.
+/// </summary>
+[OfflineOnly]
+[HarmonyPatch(typeof(PersonalAgendaToastBoard), nameof(PersonalAgendaToastBoard.Init))]
+internal static class PersonalAgendaToastBoard_Init_Patch
+{
+    private const string Hook = "PersonalAgendaToastBoard.Init";
+
+    private static bool Prefix(PersonalAgendaToastBoard __instance)
+    {
+        if (!Offline.Enabled) return true;
+        if (HookGuard.IsDisabled(Hook)) return true;
+        try
+        {
+            if (!HideWithoutServerData(__instance)) return true;
+            Offline.LogOnce(Hook, "[SteamBypass] 행사·친구 자료가 없어 선곡 화면 알림판을 숨깁니다 (오프라인)");
+            return false;
+        }
+        catch (Exception e)
+        {
+            HookGuard.Fail(Hook, e);
+            return true;
+        }
+    }
+
+    /// <summary>행사 자료가 있으면 false(원본대로), 없으면 알림판을 끄고 true.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(Hook)]
+    private static bool HideWithoutServerData(PersonalAgendaToastBoard board)
+    {
+        if (board is null || board.WasCollected) return false;
+        if (CampaignManager.s_idAndMainQuestLineMap is not null && CampaignManager.s_idAndResearchQuestLineMap is not null) return false;
+        // 판이 꺼질 때(OnDisable) 게임이 지금 칸을 PlayerPrefs에 저장한다 → 온라인에서 고른 칸이 바뀌지 않게 저장된 값을 넣어 둔다
+        int saved = UnityEngine.PlayerPrefs.GetInt("PersonalAgendaToastBoard", -1);
+        if (saved >= 0) board._currentVisiblePage = (PersonalAgendaToastBoardPageType)saved;
+        board.gameObject.SetActive(false);
+        return true;
+    }
 }
 
 [OfflineOnly]

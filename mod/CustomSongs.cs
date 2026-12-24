@@ -311,6 +311,9 @@ internal static partial class CustomSongs
                 foreach (var b in bgms)
                     if (b is JsonObject bo) bo["sound"] = baseSound;
 
+            int unusable = ChartTiming.RemoveUnusable(root);
+            if (unusable > 0)
+                Core.Log.Warning($"[CustomSongs] {song.Id}: 차트의 bpms·bars에서 게임이 읽다가 멈추는 값(음수 위치, 0 이하 BPM·박자) {unusable}개를 뺐습니다");
             ExtendToMediaLength(root, song);
             if (BmsConverter.ReadDouble(root["endPosition"], 0) <= 0)
                 root["endPosition"] = 10;
@@ -327,7 +330,7 @@ internal static partial class CustomSongs
     /// <summary>
     /// 게임은 endPosition(마디)에서 곡을 끝내고 결과 화면으로 간다. 차트(특히 기반 곡 템플릿)의 endPosition이
     /// music.ogg / video.mp4보다 짧으면 BGM·BGA 중간에 끝나버리므로(실측), 둘 중 긴 길이 + 1초까지 늘린다.
-    /// 위치 = BGM 시작 위치 + 초 × BPM / 240 (4/4, 고정 BPM 기준).
+    /// 위치 = BGM 시작 위치 + 초 × BPM / 240 (4/4, 고정 BPM 기준. 변속·박자 변경·정지는 ChartTiming이 구간별로 반영한다).
     /// </summary>
     private static void ExtendToMediaLength(JsonObject root, CustomSong song)
     {
@@ -359,9 +362,7 @@ internal static partial class CustomSongs
             }
         }
         if (bgmPos < 0) bgmPos = 1;
-        // BPM 변속은 구간별로 반영한다 (STOP·박자 변경은 반영하지 못한다)
-        var bpms = root["bpms"] as JsonObject;
-        double needed = Math.Ceiling(BmsConverter.PositionAfterSeconds(bgmPos, seconds + 1.0, bpm, bpms));
+        double needed = Math.Ceiling(ChartTiming.PositionAfterSeconds(bgmPos, seconds + 1.0, bpm, root["bpms"] as JsonObject, root["bars"] as JsonObject));
         double current = BmsConverter.ReadDouble(root["endPosition"], 0);
         if (double.IsNaN(needed) || double.IsInfinity(needed) || needed <= current) return;
         root["endPosition"] = needed;

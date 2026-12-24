@@ -50,7 +50,7 @@ The changelog is in [CHANGELOG.md](CHANGELOG.md). The mod has been verified on a
 | Audio | `music.ogg` (Ogg Vorbis) or `music.wav` | The length must be readable for the song to play to the end. The length of Opus and MP3 cannot be read, so the song may end midway, and a warning is logged. |
 | Video (BGA) | `video.mp4` | Ordinary MP4 whose `moov` can be read. The length of fragmented MP4 (undetermined length) cannot be read. |
 | Cover | PNG, JPG | — |
-| Chart | PPP JSON, BMS (`.bms/.bme/.bml/.pms`) | BMS time signature changes (`#mmm02`) and STOP are not supported (converted to 4/4). `#RANDOM`/`#IF`/`#ELSE` (including nested ones) always convert only branch 1 (branch `N` when `#SETRANDOM N` is specified). |
+| Chart | PPP JSON, BMS (`.bms/.bme/.bml/.pms`) | BMS tempo changes (`03`/`08`), measure lengths (`#mmm02`) and stops (`#STOPxx`) are supported (v1.9.0). `#RANDOM`/`#IF`/`#ELSE` (including nested ones) always convert only branch 1 (branch `N` when `#SETRANDOM N` is specified). |
 | Judgment | 4-lane FourLines | Judgment of pitch notes has not been checked in-game. |
 
 Changes to `info.txt` and to the song folder layout take effect only after you **restart the game** (the song list is read once at startup). Edits to chart (JSON/BMS), audio, video and cover files take effect on the next play without a restart.
@@ -158,6 +158,9 @@ OfflineUserId=76561197960265729
 
 # Detailed diagnostic log patches (default 0 = off; set to 1 only when investigating a problem)
 DiagnosticLogs=0
+
+# Unattended in-game check (default 0 = off, read only at startup). For development: tools\smoke.ps1 turns it on and back off.
+SmokeTest=0
 ```
 
 You can add an end-of-line comment with `#` or `//` after a space following the value (`AutoPlay=1 # on`), and the full-width `＝` is also recognized as a separator (v1.5.23). Spaces inside keys are ignored (`Auto Play` = `AutoPlay`), and a `#` after a full-width space is also treated as a comment (v1.5.28).

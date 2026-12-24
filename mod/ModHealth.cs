@@ -181,8 +181,12 @@ internal static class ModHealth
                            "게임 업데이트 후라면 모드를 다시 빌드하고, 그 전까지는 config.txt OfflineMode=0으로 스팀에서 실행하세요.");
     }
 
+    /// <summary>마지막 커스텀 곡 플레이에서 호출되지 않은 핵심 훅. 다 불렸으면 빈 문자열, 플레이가 아직 안 끝났으면 null (무인 점검이 읽는다).</summary>
+    public static volatile string LastPlayMissing;
+
     public static void BeginPlay(CustomSong song)
     {
+        LastPlayMissing = null;
         lock (s_lock)
         {
             s_playing = song;
@@ -220,6 +224,7 @@ internal static class ModHealth
         if (!parse) missing.Add("차트 교체(PatternParser.Parse)");
         if (!music && song.MusicPath != null) missing.Add("음원 교체(SoundData.FromHEAudioClip)");
         if (!video && song.VideoPath != null) missing.Add("BGA 교체(BGAPlayer.SetClip)");
+        LastPlayMissing = string.Join(", ", missing);
         var disabled = HookGuard.Disabled;
         if (disabled.Count > 0) Core.Log.Warning($"[Health] 바인딩 실패로 꺼진 훅: {string.Join(", ", disabled)}");
         if (missing.Count == 0) Core.Log.Msg($"[Health] {song.Id} 핵심 훅 호출 정상");

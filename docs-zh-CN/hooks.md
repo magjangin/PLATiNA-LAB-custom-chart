@@ -6,7 +6,7 @@
 
 以下列出当前模组在 Unity 6（`6000.3.28f1`）IL2CPP 互操作程序集（`Il2CppPlatinaLab.Main.dll`、`Il2CppPlatinaLab.DataModel.dll`、`Il2CppHighendGames.HEAudio.dll`、`Il2CppR3.dll`、`Unity.Addressables.dll`）中实际 Hook 的方法列表。
 
-> **验证基准：** Build `27621406`（`GameAssembly.dll` 110,165,504 字节），v1.8.0，66 个 `[HarmonyPatch]`（含 44 个仅限离线）+ 3 个动态 `Locate` + 4 个可选诊断补丁。
+> **验证基准：** Build `27621406`（`GameAssembly.dll` 110,165,504 字节），v1.9.0，68 个 `[HarmonyPatch]`（含 45 个仅限离线）+ 3 个动态 `Locate` + 4 个可选诊断补丁。
 > **必需补丁（`ModHealth.s_requiredPatches`）**以粗体（**必需**）标出。只要缺少任意一个必需补丁，自制曲目注入就会自动关闭。
 
 ---
@@ -42,6 +42,7 @@
 | `PreviewSoundController` | `Play(string)` | Prefix（`CustomMedia.Patches.cs`） | 追踪正在试听的自制曲目并刷新媒体缓存 |
 | `PreviewSoundController` | `Stop()` | Prefix（`CustomMedia.Patches.cs`） | 试听停止时立即释放残留的 `PreviewSong` 引用（防止音频串音与阻塞缓存淘汰） |
 | `SoundData` | `FromHEAudioClip(HEAudioClip, bool, Action)` | Prefix（`CustomMedia.Patches.cs`，未绑定未使用的 `isLooping` 参数） | 将试听与局内 BGM 替换为基于 `music.ogg`/`music.wav` 的 `HEAudioClip`（8 项 LRU 缓存） |
+| `SoundData` | `Dispose()` | Prefix + Postfix（`SoundReleaseGuard.cs`） | 防止游戏重复释放同一音源。第二次释放会停掉刚占用同一位置的其他声音，导致重试后偶尔没有音乐（游戏自身的缺陷，对官方曲目同样生效） |
 | `BGAPlayer` | `SetClip(...)` | Postfix（`CustomMedia.Patches.cs`） | 将自制曲目 BGA 切换为 `video.mp4` URL 模式（Unity 6 `set_url_Injected` 双重包装） |
 
 ---

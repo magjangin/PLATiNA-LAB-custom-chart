@@ -50,7 +50,7 @@
 | 音频 | `music.ogg`（Ogg Vorbis）或 `music.wav` | 必须能读取长度，曲目才能完整播放。Opus 和 MP3 无法读取长度，曲目可能中途结束，并会留下警告日志。 |
 | 视频（BGA） | `video.mp4` | 能读取 `moov` 的普通 MP4。长度未定的（fragmented）MP4 无法读取长度。 |
 | 封面 | PNG、JPG | — |
-| 谱面 | PPP JSON、BMS（`.bms/.bme/.bml/.pms`） | 不支持 BMS 的变拍（`#mmm02`）和 STOP（转换为 4/4）。`#RANDOM`/`#IF`/`#ELSE`（包括嵌套）始终只转换第 1 个分支（指定 `#SETRANDOM N` 时为第 `N` 个分支）。 |
+| 谱面 | PPP JSON、BMS（`.bms/.bme/.bml/.pms`） | 支持 BMS 的 BPM 变速（`03`/`08`）、小节长度（`#mmm02`）和停止（`#STOPxx`）（v1.9.0）。`#RANDOM`/`#IF`/`#ELSE`（包括嵌套）始终只转换第 1 个分支（指定 `#SETRANDOM N` 时为第 `N` 个分支）。 |
 | 判定 | 4 轨 FourLines | 滑音音符（pitch note）的判定尚未在游戏内确认。 |
 
 修改 `info.txt` 和曲目文件夹结构后，需要**重新启动游戏**才能生效（曲目列表只在启动时读取一次）。谱面（JSON/BMS）、音频、视频和封面文件的修改无需重启，下次游玩时即可生效。
@@ -158,6 +158,9 @@ OfflineUserId=76561197960265729
 
 # 诊断用详细日志补丁（默认 0 = 关闭，仅在排查问题时设为 1）
 DiagnosticLogs=0
+
+# 无人实机检查（默认 0 = 关闭，仅在启动游戏时读取）。供开发使用，由 tools\smoke.ps1 临时开启并还原。
+SmokeTest=0
 ```
 
 可以在值后面空一格，用 `#` 或 `//` 添加行尾注释（`AutoPlay=1 # 开启`），全角 `＝` 也会被识别为分隔符（v1.5.23）。键中的空白会被忽略（`Auto Play` = `AutoPlay`），全角空格后的 `#` 也会被视为注释（v1.5.28）。

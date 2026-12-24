@@ -207,7 +207,7 @@ internal static partial class BmsConverter
             {
                 ["startPosition"] = n.start,
                 ["endPosition"] = n.end,
-                ["ticks"] = n.end is double e ? Ticks(n.start, e) : null,
+                ["ticks"] = n.end is double e ? Ticks(n.start, e, bms.MeterChanges) : null,
                 ["keys"] = new JsonArray(n.key),
                 ["key"] = n.key,
                 ["sound"] = "",
@@ -220,10 +220,17 @@ internal static partial class BmsConverter
         // BPM 변경: 03(16진 정수), 08(#BPMxx/#BPMxxx 참조). 0 이하 비정상 BPM은 무시(0으로 나누기 방지).
         // 실제 BPM 변화가 없는(초기 BPM과 동일한 값만 반복하는) 비변속 곡은 bpms를 비워 기존 고정 BPM 경로를 유지한다.
         var rawBpmChanges = new List<(double pos, double bpm)>();
-        bool hasStop = false;
+        var stops = new List<(double pos, double length)>();
+        int unknownStops = 0;
         foreach (var o in bms.Objects)
         {
-            if (o.Channel == "09") { hasStop = true; continue; }
+            if (o.Channel == "09")
+            {
+                if (!bms.StopTable.TryGetValue(o.Value, out var length)) unknownStops++;
+                else if (stops.Count > 0 && Math.Abs(stops[^1].pos - o.Position) < 1e-9) stops[^1] = (o.Position, length); // 겹쳐 적으면 뒤엣것
+                else stops.Add((o.Position, length));
+                continue;
+            }
             double? bpm = o.Channel == "03" && int.TryParse(o.Value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex) ? hex
                 : o.Channel == "08" && bms.BpmTable.TryGetValue(o.Value, out var t) ? t : null;
             if (bpm > 0)
@@ -236,24 +243,24 @@ internal static partial class BmsConverter
         }
 
         var bpms = new JsonObject();
+        var bpmChanges = new List<(double pos, double bpm)>();
         double activeBpm = initialBpm;
         foreach (var (pos, bpm) in rawBpmChanges)
         {
             if (Math.Abs(bpm - activeBpm) > 1e-9)
             {
-                bpms[pos.ToString("R", CultureInfo.InvariantCulture)] = bpm;
+                bpms[ChartTiming.Key(pos)] = bpm;
+                bpmChanges.Add((pos, bpm));
                 activeBpm = bpm;
             }
         }
+        var bars = Bars(bms, initialBpm, bpmChanges);
+        int tightStops = AddStops(bms, initialBpm, bpms, bpmChanges, stops, notes, bgmPosition);
 
-        if (bms.MeterChanges.Count > 0)
-        {
-            var sortedMeters = new List<int>(bms.MeterChanges);
-            sortedMeters.Sort();
-            Core.Log.Warning($"[BMS] {log}: 박자 변경(#mmm02, 마디 {string.Join(",", sortedMeters)})은 미지원 → 4/4로 변환");
-        }
-        if (hasStop)
-            Core.Log.Warning($"[BMS] {log}: STOP(09)은 미지원 → 무시");
+        if (unknownStops > 0)
+            Core.Log.Warning($"[BMS] {log}: #STOPxx 정의가 없는 정지(09) {unknownStops}개 → 무시");
+        if (tightStops > 0)
+            Core.Log.Warning($"[BMS] {log}: 정지(09) {tightStops}개는 너무 길거나 바로 뒤에 노트가 붙어 있어 그 노트 시각이 조금 어긋날 수 있습니다");
         if (unpaired > 0)
             Core.Log.Warning($"[BMS] {log}: 짝이 맞지 않는 롱노트 오브젝트 {unpaired}개 (끝 없는 시작은 단노트로, 시작 없는 끝은 무시)");
 
@@ -264,13 +271,13 @@ internal static partial class BmsConverter
             lanesSb.Append(i + 1).Append('=').Append(lanes[i]);
         }
         Core.Log.Msg($"[BMS] {log}: 노트 {notes.Count} (롱 {holds}, 피치 {pitches}), 레인 [{lanesSb}], " +
-                     $"bpm {initialBpm}, BGM 시작 {bgmPosition}, 무시한 오브젝트 {ignored}");
+                     $"bpm {initialBpm} (변속 {bpmChanges.Count}, 박자 변경 {bars.Count}마디, 정지 {stops.Count}), BGM 시작 {bgmPosition}, 무시한 오브젝트 {ignored}");
 
         return new JsonObject
         {
             ["initialBpm"] = initialBpm,
             ["ignoreShifts"] = false,
-            ["bars"] = new JsonObject(),
+            ["bars"] = bars,
             ["bpms"] = bpms,
             ["stops"] = new JsonObject(),
             ["scrolls"] = new JsonObject(),
@@ -283,97 +290,87 @@ internal static partial class BmsConverter
         };
     }
 
-    /// <summary>
-    /// startPos(마디 위치)에서 seconds초 뒤의 위치. 1마디 = 4박 = 240/BPM초이고, bpms(위치 → BPM) 변속을 구간별로 반영한다.
-    /// 예전에는 초기 BPM 하나로만 계산해서, 뒤쪽에서 BPM이 빨라지는 곡은 endPosition이 모자라 곡이 중간에 끝났다.
-    /// </summary>
-    internal static double PositionAfterSeconds(double startPos, double seconds, double initialBpm, JsonObject bpms)
+    /// <summary>#mmm02 → PPP bars. 게임이 한 박을 마이크로초로 잘라 쓰므로 그 마디의 BPM에 맞는 분수를 고른다.</summary>
+    private static JsonObject Bars(BmsChart bms, double initialBpm, List<(double pos, double bpm)> bpmChanges)
     {
-        if (double.IsNaN(startPos) || double.IsInfinity(startPos)) startPos = 1;
-        if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0) seconds = 0;
-
-        double bpm = double.IsFinite(initialBpm) && initialBpm >= 0.1 && initialBpm <= 100000 ? initialBpm : 120;
-
-        // 비변속 곡 빠른 경로: 기존 고정 BPM 공식(startPos + seconds * bpm / 240) 직접 사용
-        if (bpms == null || bpms.Count == 0)
+        var bars = new JsonObject();
+        var measures = new List<int>(bms.MeterChanges.Keys);
+        measures.Sort();
+        foreach (int measure in measures)
         {
-            double direct = startPos + Math.Max(seconds, 0) * bpm / 240.0;
-            return double.IsFinite(direct) ? direct : startPos;
+            var (numerator, denominator) = ChartTiming.MeterFraction(bms.MeterChanges[measure], BpmAt(measure + 1, initialBpm, bpmChanges));
+            bars[(measure + 1).ToString(CultureInfo.InvariantCulture)] = new JsonObject { ["numerator"] = numerator, ["denominator"] = denominator };
         }
-
-        var changes = new List<(double pos, int order, double bpm)>(bpms.Count);
-        bool hasEffectiveChange = false;
-        int order = 0;
-        foreach (var kv in bpms)
-        {
-            // 값의 내부 형식(int/double/JsonElement)과 무관하게 읽는다 (ReadDouble 설명 참고)
-            double b = ReadDouble(kv.Value, 0);
-            if (TryDouble(kv.Key, out var p) && p >= 0 && b >= 0.1 && b <= 100000)
-            {
-                changes.Add((p, order++, b));
-                if (Math.Abs(b - bpm) > 1e-9) hasEffectiveChange = true;
-            }
-        }
-        if (!hasEffectiveChange)
-        {
-            double direct = startPos + Math.Max(seconds, 0) * bpm / 240.0;
-            return double.IsFinite(direct) ? direct : startPos;
-        }
-        changes.Sort((a, c) =>
-        {
-            int cmp = a.pos.CompareTo(c.pos);
-            return cmp != 0 ? cmp : a.order.CompareTo(c.order);
-        });
-
-        int i = 0;
-        while (i < changes.Count && changes[i].pos <= startPos) bpm = changes[i++].bpm; // 시작 위치에서 이미 적용 중인 BPM
-        double pos = startPos, remaining = Math.Max(seconds, 0);
-        while (i < changes.Count)
-        {
-            double secondsPerMeasure = 240.0 / bpm;
-            double segmentSeconds = (changes[i].pos - pos) * secondsPerMeasure;
-            if (segmentSeconds >= remaining) break;
-            remaining -= segmentSeconds;
-            pos = changes[i].pos;
-            bpm = changes[i].bpm;
-            i++;
-        }
-        double result = pos + remaining * bpm / 240.0;
-        return double.IsFinite(result) ? result : startPos;
+        return bars;
     }
 
-    /// <summary>두 위치(마디) 사이의 시간(초). PositionAfterSeconds의 반대 방향이며 같은 규칙(4/4, bpms 변속)을 쓴다.</summary>
-    internal static double SecondsBetween(double from, double to, double initialBpm, JsonObject bpms)
+    private static double BpmAt(double position, double initialBpm, List<(double pos, double bpm)> bpmChanges)
     {
-        if (!double.IsFinite(from) || !double.IsFinite(to) || to <= from) return 0;
-        double bpm = double.IsFinite(initialBpm) && initialBpm >= 0.1 && initialBpm <= 100000 ? initialBpm : 120;
-        var changes = new List<(double pos, int order, double bpm)>();
-        if (bpms != null)
-            foreach (var kv in bpms)
-            {
-                double b = ReadDouble(kv.Value, 0);
-                if (TryDouble(kv.Key, out var p) && p >= 0 && b >= 0.1 && b <= 100000) changes.Add((p, changes.Count, b));
-            }
-        changes.Sort((a, c) => a.pos != c.pos ? a.pos.CompareTo(c.pos) : a.order.CompareTo(c.order));
-        double pos = from, seconds = 0;
-        foreach (var change in changes)
+        double bpm = initialBpm;
+        foreach (var change in bpmChanges)
         {
-            if (change.pos >= to) break;
-            if (change.pos > pos) { seconds += (change.pos - pos) * 240.0 / bpm; pos = change.pos; }
+            if (change.pos > position + 1e-9) break;
             bpm = change.bpm;
         }
-        return seconds + (to - pos) * 240.0 / bpm;
+        return bpm;
+    }
+
+    /// <summary>정지마다 뒤에서 가장 가까운 오브젝트 앞까지의 빈틈에 저속 구간을 넣는다. 같은 자리의 변속은 정지보다 먼저 적용된다(BMS 규칙).</summary>
+    /// <returns>정확히 넣지 못한 정지 수</returns>
+    private static int AddStops(BmsChart bms, double initialBpm, JsonObject bpms, List<(double pos, double bpm)> bpmChanges,
+        List<(double pos, double length)> stops, List<(double start, double? end, int key)> notes, double bgmPosition)
+    {
+        if (stops.Count == 0) return 0;
+        var points = new List<double> { bgmPosition };
+        foreach (var n in notes) { points.Add(n.start); if (n.end is double e) points.Add(e); }
+        foreach (var change in bpmChanges) points.Add(change.pos);
+        foreach (var stop in stops) points.Add(stop.pos);
+        points.Sort();
+
+        int tight = 0;
+        foreach (var (at, length) in stops)
+        {
+            int i = points.BinarySearch(at + 1e-9);
+            if (i < 0) i = ~i;
+            double next = Math.Floor(at + 1e-9) + 1; // 마디 경계
+            if (i < points.Count && points[i] < next) next = points[i];
+            double bpm = BpmAt(at, initialBpm, bpmChanges);
+            double measureLength = bms.MeterChanges.TryGetValue((int)Math.Floor(at + 1e-9) - 1, out var m) ? m : 1;
+            if (!ChartTiming.AddStop(bpms, at, next, length / 192.0 * 240.0 / bpm, bpm, measureLength)) tight++;
+        }
+        return tight;
     }
 
     private const int MaxTicksPerNote = 65536;
 
-    /// <summary>롱노트 판정 틱: 시작부터 끝 직전까지 1/16마디 간격 (실측 원본과 동일).</summary>
-    private static JsonArray Ticks(double start, double end)
+    /// <summary>롱노트 판정 틱: 시작부터 끝 직전까지 4/4 마디의 1/16 간격 (실측 원본과 동일). 박자가 바뀐 마디에서도 시간 간격은 같게 둔다.</summary>
+    private static JsonArray Ticks(double start, double end, Dictionary<int, double> meters)
     {
         var ticks = new JsonArray();
         if (end <= start) return ticks;
-        for (int i = 0; i < MaxTicksPerNote && start + i / 16.0 < end - 1e-9; i++)
-            ticks.Add(start + i / 16.0);
+        if (meters.Count == 0)
+        {
+            for (int i = 0; i < MaxTicksPerNote && start + i / 16.0 < end - 1e-9; i++)
+                ticks.Add(start + i / 16.0);
+            return ticks;
+        }
+        // 마디마다 "이 마디에 들어온 틱 위치"를 새로 잡아 오차가 쌓이지 않게 한다. carry = 마디 시작에서 다음 틱까지 (4/4 마디 = 1)
+        double from = start, carry = 0;
+        while (from < end - 1e-9 && ticks.Count < MaxTicksPerNote)
+        {
+            double head = Math.Floor(from + 1e-9);
+            double length = meters.TryGetValue((int)head - 1, out var m) ? m : 1;
+            double left = (head + 1 - from) * length; // 이 마디에 남은 길이
+            int i = 0;
+            for (; ticks.Count < MaxTicksPerNote && carry + i / 16.0 < left - 1e-9; i++)
+            {
+                double pos = from + (carry + i / 16.0) / length;
+                if (pos >= end - 1e-9) return ticks;
+                ticks.Add(pos);
+            }
+            carry = Math.Max(carry + i / 16.0 - left, 0);
+            from = head + 1;
+        }
         return ticks;
     }
 

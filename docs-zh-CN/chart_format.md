@@ -4,7 +4,7 @@
 
 # PLATiNA LAB 谱面（PPP）格式 & 自制谱面指南
 
-初期转储实测：2026-10-30，`FourLines_Easy`（`Build 25981392`）；当前验证基准：`Build 27621406`（v1.8.0）。
+初期转储实测：2026-10-30，`FourLines_Easy`（`Build 25981392`）；当前验证基准：`Build 27621406`（v1.9.0）。
 
 ## 用法
 1. 在 `UserData\MelonPreferences.cfg` 的 `[PLATiNALAB]` 节中将 `DumpCharts = true` 后游玩一次任意曲目 → 生成 `UserData\PLATiNALAB\ChartDump\{谱面键}.json`（MelonLoader 日志输出 `원본 차트: {谱面键}`）
@@ -20,9 +20,9 @@
 {
   "initialBpm": 165,
   "ignoreShifts": false,
-  "bars":   {},            // { "小节号": {"numerator":3,"denominator":4} } 拍号变更
+  "bars":   {},            // { "小节号": {"numerator":3,"denominator":4} } 仅该小节的拍号（下一小节恢复 4/4）
   "bpms":   {},            // { "位置": bpm } BPM 变速
-  "stops":  {},
+  "stops":  {},            // 游戏不读取（停止见下文）
   "scrolls": {},
   "bgms": [{"position":1, "sound":"lolikami_165bpm.fmod.ogg", "column":4}],
   "bgaPosition": 0,
@@ -74,9 +74,11 @@
 - `#RANDOM`/`#IF`/`#ELSEIF`/`#ELSE`/`#ENDIF`（`#IFEND`）/`#ENDRANDOM` 使用栈处理嵌套块：`#RANDOM` 仅转换**第 1 分支**，`#SETRANDOM N` 仅转换指定的第 `N` 分支（无效时回退第 1 分支，并输出警告日志）。被跳过的 `#IF` 内部的 `#RANDOM`/`#ENDRANDOM` 会与外部支栈隔离。`#ELSE` 仅在同块前置分支均未被选中时进入。
 - 同位置、同轨道重叠的音符会合并为一个（记录警告日志）。若单键与长条起点重叠，则保留长条（较长者）。
 - `#BPM` 小于等于 0 时会被忽略并默认使用 130。
-- 曲终位置（`endPosition`）会延长至音频/视频时长 + 1 秒，期间分段应用 BPM 变速（`bpms`）（无法反映 STOP 与拍号变更）。
+- 曲终位置（`endPosition`）会延长至音频/视频时长 + 1 秒，期间分段应用 BPM 变速（`bpms`）、拍号变更（`bars`）与停止。
 - 音频时长仅支持读取 Ogg Vorbis 与 WAV。无法读取时会输出警告日志且不延长 `endPosition`，可能导致曲目提前结束。
-- BPM 变更（通道 03、08）会转换为 `bpms` 并从音符与 BGM 起始查找中排除。拍号变更（`#mmm02`）、STOP（09）、Key 音与 BGA（`04`/`06`/`07`）暂不支持（拍号变更与 STOP 会记录警告日志）。
+- BPM 变更（通道 03、08）会转换为 `bpms` 并从音符与 BGM 起始查找中排除。暂不支持 Key 音与 BGA（`04`/`06`/`07`）。
+- **小节长度（`#mmm02:0.75`）会转换为 `bars`（v1.9.0）。** 位置的小数部分是相对于“该小节长度”的比例，因此音符位置公式不变。游戏会把一拍截断为整数微秒，所以优先使用常见分母（4、8、16 …），选择误差最小的分数。
+- **停止（`#STOPxx n` + `09` 通道，n/192 小节）会转换为低速区间（v1.9.0）。** 游戏格式没有停止字段，因此在停止位置后 1/2048 小节处向 `bpms` 插入一段长 1/768 小节（停止较长时更长）的极慢 BPM 区间。停止位置上的音符在停止前判定，同一位置的 BPM 变更先于停止生效。
 - 转换结果可在 MelonLoader 日志中查看 `[BMS] ... 노트 N (롱 N, 피치 N), 레인 [...]`。
 
 ## PitchNote

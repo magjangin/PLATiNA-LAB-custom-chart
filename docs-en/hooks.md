@@ -6,7 +6,7 @@
 
 List of methods currently hooked by the mod across Unity 6 (`6000.3.28f1`) IL2CPP interop assemblies (`Il2CppPlatinaLab.Main.dll`, `Il2CppPlatinaLab.DataModel.dll`, `Il2CppHighendGames.HEAudio.dll`, `Il2CppR3.dll`, `Unity.Addressables.dll`).
 
-> **Verification Baseline:** Build `27621406` (`GameAssembly.dll` 110,165,504 bytes), v1.8.0, 66 `[HarmonyPatch]` (including 44 offline-only) + 3 dynamic `Locate` patches + 4 optional diagnostic patches.
+> **Verification Baseline:** Build `27621406` (`GameAssembly.dll` 110,165,504 bytes), v1.9.0, 68 `[HarmonyPatch]` (including 45 offline-only) + 3 dynamic `Locate` patches + 4 optional diagnostic patches.
 > **Required patches (`ModHealth.s_requiredPatches`)** are marked in bold (**Required**). If any required patch is missing, custom song injection is automatically disabled.
 
 ---
@@ -42,6 +42,7 @@ List of methods currently hooked by the mod across Unity 6 (`6000.3.28f1`) IL2CP
 | `PreviewSoundController` | `Play(string)` | Prefix (`CustomMedia.Patches.cs`) | Tracks currently previewed custom song and refreshes media cache |
 | `PreviewSoundController` | `Stop()` | Prefix (`CustomMedia.Patches.cs`) | Immediately clears lingering `PreviewSong` reference on preview stop (prevents audio contamination and cache eviction blocking) |
 | `SoundData` | `FromHEAudioClip(HEAudioClip, bool, Action)` | Prefix (`CustomMedia.Patches.cs`, unused `isLooping` arg unbound) | Replaces preview/in-game BGM with `HEAudioClip` built from `music.ogg`/`music.wav` (LRU cache of 8) |
+| `SoundData` | `Dispose()` | Prefix + Postfix (`SoundReleaseGuard.cs`) | Stops the game from releasing the same sound twice. The second release killed whichever sound had taken the same slot, so music was sometimes silent after a retry (bug in the game itself; applies to official songs too) |
 | `BGAPlayer` | `SetClip(...)` | Postfix (`CustomMedia.Patches.cs`) | Switches custom song BGA to `video.mp4` URL mode (Unity 6 `set_url_Injected` dual wrapper) |
 
 ---

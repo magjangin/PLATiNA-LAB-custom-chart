@@ -78,7 +78,7 @@ internal static partial class PureLogicTests
             failed++;
         }
         var dupBpmPos = new JsonObject { ["2"] = 120, ["2.0"] = 240 };
-        double stablePos = BmsConverter.PositionAfterSeconds(1, 3, 120, dupBpmPos);
+        double stablePos = ChartTiming.PositionAfterSeconds(1, 3, 120, dupBpmPos);
         if (Math.Abs(stablePos - 3) > 1e-9)
         {
             Console.WriteLine($"   [FAIL BmsPosStableSort] stablePos={stablePos} (기대 3)");
@@ -209,9 +209,9 @@ internal static partial class PureLogicTests
             failed++;
         }
 
-        double infPos = BmsConverter.PositionAfterSeconds(1, 2, double.PositiveInfinity, null);
-        double nanBpmPos = BmsConverter.PositionAfterSeconds(1, 2, double.NaN, null);
-        double hugeBpmPos = BmsConverter.PositionAfterSeconds(1, 2, 120, new JsonObject { ["1"] = 1e300 });
+        double infPos = ChartTiming.PositionAfterSeconds(1, 2, double.PositiveInfinity, null);
+        double nanBpmPos = ChartTiming.PositionAfterSeconds(1, 2, double.NaN, null);
+        double hugeBpmPos = ChartTiming.PositionAfterSeconds(1, 2, 120, new JsonObject { ["1"] = 1e300 });
         if (Math.Abs(infPos - 2) > 1e-9 || Math.Abs(nanBpmPos - 2) > 1e-9 || !double.IsFinite(hugeBpmPos))
         {
             Console.WriteLine($"   [FAIL BmsInfInitialBpm] inf={infPos} nan={nanBpmPos} huge={hugeBpmPos}");

@@ -67,11 +67,12 @@ internal static class SectionLayout
 
         double bpm = BmsConverter.ReadDouble(root["initialBpm"], 120);
         var bpms = root["bpms"] as JsonObject;
+        var bars = root["bars"] as JsonObject;
         var result = new List<ChartSection>(marks.Count);
         for (int i = 0; i < marks.Count; i++)
         {
-            double start = i == 0 ? BmsConverter.SecondsBetween(0, marks[0].Pos, bpm, bpms) : result[i - 1].End;
-            double stop = start + BmsConverter.SecondsBetween(marks[i].Pos, i + 1 < marks.Count ? marks[i + 1].Pos : end, bpm, bpms);
+            double start = i == 0 ? ChartTiming.SecondsBetween(0, marks[0].Pos, bpm, bpms, bars) : result[i - 1].End;
+            double stop = start + ChartTiming.SecondsBetween(marks[i].Pos, i + 1 < marks.Count ? marks[i + 1].Pos : end, bpm, bpms, bars);
             result.Add(new ChartSection { Name = marks[i].Name, Start = start, End = stop });
         }
         return result;
