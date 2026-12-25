@@ -92,6 +92,26 @@ internal static partial class PureLogicTests
         Check("빠지는 중", glow.Step(false, 2.01d + HudMotion.ReleaseSeconds / 2) is > 0 and < HudMotion.ReleaseStep);
         Check("다시 누름", glow.Step(true, 2.08d) == HudMotion.KeySteps);
         Check("끝", glow.Step(false, 2.09d) > 0 && glow.Step(false, 2.09d + HudMotion.ReleaseSeconds) == 0 && glow.Step(false, 2.1d) == 0);
+
+        // 최근 판정 평균 표시: 몇 개 쌓인 뒤 평균 자리에서 나타나고, 지나치지 않고 따라가며, 판정이 끊기면 사라진다
+        var trend = new OffsetTrend();
+        for (int i = 0; i < OffsetTrend.MinHits; i++)
+        {
+            Check("평균 표시 전", trend.Step(10d, out _) == 0f);
+            trend.Add(20f, 10d);
+        }
+        Check("평균 첫 자리", trend.Step(10d, out float at) == 1f && Math.Abs(at - 20f) < 0.001f);
+        trend.Add(float.NaN, 10d);
+        for (int i = 0; i < 200; i++) trend.Add(-30f, 10d);
+        float previous = at;
+        bool smooth = true;
+        for (int i = 1; i <= 120; i++)
+        {
+            smooth &= trend.Step(10d + i / 120d, out at) == 1f && at <= previous && at >= -30.001f;
+            previous = at;
+        }
+        Check("평균 따라가기", smooth && at < -29f);
+        Check("평균 사라짐", trend.Step(10d + OffsetTrend.HoldSeconds + OffsetTrend.FadeSeconds, out _) == 0f);
         return failed;
     }
 

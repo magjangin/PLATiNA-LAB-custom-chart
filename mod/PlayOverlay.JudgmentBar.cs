@@ -117,7 +117,7 @@ internal static partial class PlayOverlay
         }
 
         // 활성 틱·라벨·미해제 틱 이미지·대기 판정이 모두 없으면 Time.time(IL2CPP 호출)도 건너뛴다 (33·36차)
-        if (!layoutChanged && !s_hasPending && s_history.Count == 0 && s_activeTickCount == 0 && !s_labelShown) return;
+        if (!layoutChanged && !s_hasPending && s_history.Count == 0 && s_activeTickCount == 0 && !s_labelShown && !s_trendShown) return;
 
         float now = Time.time;
         if (s_hasPending)
@@ -128,6 +128,7 @@ internal static partial class PlayOverlay
                 {
                     var h = p; h.Time = now;
                     s_history.Add(h);
+                    s_trend.Add(h.OffsetMs, HudMotion.Now());
                     s_last = h;
                     s_hitVersion++;
                     s_historyVersion++;
@@ -187,6 +188,22 @@ internal static partial class PlayOverlay
             if (!s_tickEnabled[i]) { tick.enabled = true; s_tickEnabled[i] = true; }
         }
         s_activeTickCount = activeCount;
+
+        // 최근 판정 평균: 라벨 반대쪽 가장자리에서 부드럽게 따라간다
+        float trendAlpha = s_trend.Step(HudMotion.Now(), out float trendMs);
+        if (trendAlpha > 0f)
+        {
+            float along = Math.Clamp(trendMs, -maxMs, maxMs) * scale;
+            float length = OffsetTrend.MarkLength * k, width = OffsetTrend.MarkWidth * k, away = OffsetTrend.MarkGap * k;
+            float markX = vertical ? (right ? cx + barW / 2f + away : cx - barW / 2f - away - length) : cx + along - width / 2f;
+            float markY = vertical ? cy - along - width / 2f : cy + barH / 2f + away;
+            float w = vertical ? length : width, h = vertical ? width : length, rim = OffsetTrend.MarkEdge * k;
+            Place(s_trendEdge, new Box(markX - rim, markY - rim, w + 2f * rim, h + 2f * rim));
+            Place(s_trendMark, new Box(markX, markY, w, h));
+            s_trendEdge.color = Rgba(0f, 0f, 0f, trendAlpha * 0.6f);
+            s_trendMark.color = Rgba(1f, 1f, 1f, trendAlpha * 0.9f);
+        }
+        if (trendAlpha > 0f != s_trendShown) { s_trendShown = !s_trendShown; s_trendMark.enabled = s_trendEdge.enabled = s_trendShown; }
 
         if (s_last is HitTick last && now - last.Time < Duration)
         {

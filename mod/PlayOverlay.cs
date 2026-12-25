@@ -66,7 +66,9 @@ internal static partial class PlayOverlay
     private static GameObject s_root;
     private static Transform s_barGroup, s_keyGroup;
     private static bool s_rootActive, s_barActive, s_keyActive;
-    private static Image s_track, s_center;
+    private static Image s_track, s_center, s_trendMark, s_trendEdge;
+    private static OffsetTrend s_trend;
+    private static bool s_trendShown;
     private static readonly Image[] s_ranges = new Image[3];
     private static readonly List<Image> s_ticks = new();
     private static TextMeshProUGUI s_label, s_labelShadow;
@@ -128,6 +130,7 @@ internal static partial class PlayOverlay
     public static void Reset()
     {
         lock (s_lock) { s_pending.Clear(); s_hasPending = false; s_history.Clear(); s_last = null; }
+        s_trend = default; // 표시는 다음 UpdateJudgmentBar가 끈다(s_trendShown 유지)
         lock (s_keyLock) { s_laneOfKey = null; s_boundPlayer = IntPtr.Zero; s_mode = (int)LineModeType.None; s_pressed = Array.Empty<bool>(); s_labels = Array.Empty<string>(); }
         // 곡 시작마다 설정 파일을 다시 읽으므로(색·모양·위치) 그리기 캐시도 비운다
         s_barLayoutValid = false;
@@ -263,6 +266,9 @@ internal static partial class PlayOverlay
         s_keyGroup = null;
         s_track = null;
         s_center = null;
+        s_trendMark = null;
+        s_trendEdge = null;
+        s_trendShown = false;
         s_label = null;
         s_labelShadow = null;
         Array.Clear(s_ranges);
@@ -313,6 +319,11 @@ internal static partial class PlayOverlay
         s_track = NewImage(s_barGroup, "Track");
         for (int i = 0; i < s_ranges.Length; i++) s_ranges[i] = NewImage(s_barGroup, $"Range{i}");
         s_center = NewImage(s_barGroup, "Center");
+        s_trendEdge = NewImage(s_barGroup, "TrendEdge");
+        s_trendEdge.enabled = false;
+        s_trendMark = NewImage(s_barGroup, "Trend");
+        s_trendMark.enabled = false;
+        s_trendShown = false;
         s_labelShadow = NewText(s_barGroup, "LabelShadow", 16);
         s_label = NewText(s_barGroup, "Label", 16);
         // AddComponent<TextMeshProUGUI>는 기본 enabled=true → 관리 플래그(s_labelShown=false)와 일치시킨다

@@ -67,6 +67,67 @@ namespace PLATiNALAB.Mod
         }
     }
 
+    /// <summary>
+    /// 최근 판정이 빠른 쪽인지 늦은 쪽인지(오차 평균)를 따라가는 표시. 평균은 요약값이라 부드럽게 움직여도 되지만 판정 틱은 그대로 둔다.
+    /// 판정이 끊기면 잠시 뒤 서서히 사라지고, 다시 나타날 때는 새 평균 자리에서 시작한다.
+    /// </summary>
+    internal struct OffsetTrend
+    {
+        /// <summary>판정이 이보다 적으면 평균이 출렁여서 보여 주지 않는다.</summary>
+        internal const int MinHits = 4;
+
+        /// <summary>새 판정이 평균에서 차지하는 비중(대략 최근 16개를 본다).</summary>
+        internal const float Weight = 0.12f;
+
+        /// <summary>평균까지의 거리를 63% 따라가는 시간(초). 프레임 수와 관계없이 같은 빠르기다.</summary>
+        internal const float FollowSeconds = 0.1f;
+
+        /// <summary>마지막 판정 뒤 그대로 보이는 시간과, 그 뒤 사라지는 데 걸리는 시간(초).</summary>
+        internal const float HoldSeconds = 1.5f, FadeSeconds = 0.4f;
+
+        /// <summary>표시의 길이와 두께, 막대와의 간격, 밝은 배경에서도 보이게 두르는 어두운 테두리(px).</summary>
+        internal const float MarkLength = 7f, MarkWidth = 4f, MarkGap = 4f, MarkEdge = 1f;
+
+        private int _hits;
+        private bool _visible;
+        private float _mean;
+        private float _shown;
+        private double _lastHitAt;
+        private double _lastStepAt;
+
+        internal void Add(float offsetMs, double now)
+        {
+            if (float.IsNaN(offsetMs) || float.IsInfinity(offsetMs))
+                return;
+            if (_hits < 1000)
+                _hits++;
+            float share = 1f / _hits;
+            _mean += (offsetMs - _mean) * (share > Weight ? share : Weight);
+            _lastHitAt = now;
+        }
+
+        /// <summary>이번 프레임의 위치(ms)와 진하기(1 → 0). 0이면 그리지 않는다.</summary>
+        internal float Step(double now, out float offsetMs)
+        {
+            offsetMs = _shown;
+            double idle = now - _lastHitAt;
+            if (_hits < MinHits || idle >= HoldSeconds + FadeSeconds)
+            {
+                _visible = false;
+                return 0f;
+            }
+            double elapsed = now - _lastStepAt;
+            if (!_visible)
+                _shown = _mean;
+            else if (elapsed > 0d)
+                _shown += (_mean - _shown) * (float)(1d - System.Math.Exp(-elapsed / FollowSeconds));
+            _visible = true;
+            _lastStepAt = now;
+            offsetMs = _shown;
+            return idle <= HoldSeconds ? 1f : (float)(1d - (idle - HoldSeconds) / FadeSeconds);
+        }
+    }
+
     /// <summary>키 한 칸의 밝기 단계. 누르는 동안 KeySteps, 떼면 잠깐 남았다가 0.</summary>
     internal struct KeyGlow
     {
