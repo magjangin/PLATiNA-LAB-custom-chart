@@ -30,9 +30,10 @@ Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.3(`net6`) 기반이�
   ```
 - **릴리스:** `Core.cs`(`MelonInfo`)·`CHANGELOG.md` 커밋 후 `tools\release.ps1` → `tools\release.ps1 -Publish`
 
-## Do-Not-Touch 보호 구역 & 10회차 감사 요약 (v1.11.0, 2026-12-25)
+## Do-Not-Touch 보호 구역 & 10회차 감사 요약 (v1.12.0, 2026-12-25)
 
 - **보호 구역(임의 리팩토링 금지):** `ChartTiming`·`TimingProbe`의 게임 동일 박자 공식, `CustomCharts.Process` 원본 `CryptoStream` 끝까지 읽기, `CustomSongs.Inject` 카탈로그 주입 및 `CustomSections` `SectionCache` 채우기, `SongService.ApplyUserSongs`·`SongOwnershipStore` 온라인 보유 기록 재현(미보유 DLC 무조건 해금 금지), `SoundData.Dispose` 중복 해제 차단, `PersonalAgendaToastBoard.Init` 오프라인 알림판 숨김, `[OfflineOnly]` + 첫 호출 `Offline.Enabled`/`ShouldBlockQuit` 게이트, `PlayOverlay` 제로 할당 구조체(`Rgba`/`Vec2`/`Box`/`MathF`), `AutoPlay` 온라인 공식 곡 차단, `BGAPlayer.SetClip`의 `Path.GetFullPath(path)`(`SmokeTest.cs`의 `video.url` 대조와 결합 — `file://` URI 임의 전환 금지).
+- **`v1.12.0`:** 정확한 판정이 이어질 때 기준선 뒤에 깔리는 빛(`HudMotion.cs`의 `SteadyGlow`, 다섯 모드 공용). 최고 등급(PERFECT HIGH)은 흰색이라 기준선과 구분되게 PERFECT의 파랑을 쓴다. 색은 0.004 넘게 달라질 때만 다시 칠한다.
 - **`v1.11.0`:** 판정바 가장자리의 최근 판정 평균 표시(`HudMotion.cs`의 `OffsetTrend`, 다섯 모드가 같은 파일이라 한 곳만 고치지 말 것). 흰색만으로는 밝은 배경에서 안 보여 어두운 테두리(`s_trendEdge`)를 함께 그린다.
 - **10회차 감사 적용(`v1.10.1`):** `#STOP` 상한(`1,920,000`) 및 `#mmm02` 마디 배율 상·하한(`1/1024 ~ 1024`), `03`/`08` 변속 `IsFinite` 가드, `ChartTiming.TryReadBar`/`AddStop` 극단값·비유한값 방어, `PlayOverlay.DestroyRoot()`의 `s_shapeSprites` 텍스처 해제(`DestroyShapeSprites()`), `PureLogicTests` 회귀 테스트 추가.
 - **미변경 보류 항목:** `ModHealth`는 HDD 부팅 지연을 피하기 위해 110MB `GameAssembly.dll` 전체 SHA-256 대신 `buildid`·파일 크기·`Locate` 건수·`[Guarded]` JIT 사전 점검을 유지. `InteropHarness`의 `SmokeSample.Perfect/Great/Good` CS0649 경고 3건은 무해하여 보류.

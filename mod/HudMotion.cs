@@ -128,6 +128,62 @@ namespace PLATiNALAB.Mod
         }
     }
 
+    /// <summary>
+    /// 정확한 판정이 이어질수록 0ms 기준선 둘레가 은은하게 밝아지는 빛. 기준선과 틱은 그대로 두고 그 뒤에만 깐다.
+    /// 빗나간 판정이 나면 바로 줄어들고, 판정이 끊기면 잠시 뒤 서서히 사라진다. 번쩍이지 않는다(노트를 읽는 데 방해가 되므로).
+    /// </summary>
+    internal struct SteadyGlow
+    {
+        /// <summary>정확한 판정 하나가 밝기에 더하는 양. 24개가 이어지면 가장 밝다.</summary>
+        internal const float Gain = 1f / 24f;
+
+        /// <summary>빗나간 판정 하나 뒤에 남는 밝기의 비율.</summary>
+        internal const float Keep = 0.35f;
+
+        /// <summary>이 밝기까지는 보이지 않는다. 두세 개 맞은 것만으로 켜지지 않게 한다.</summary>
+        internal const float Threshold = 0.25f;
+
+        /// <summary>가장 밝을 때의 진하기와 빛의 폭(px).</summary>
+        internal const float MaxAlpha = 0.5f, Width = 10f;
+
+        /// <summary>밝기를 63% 따라가는 시간(초).</summary>
+        internal const float FollowSeconds = 0.15f;
+
+        private bool _visible;
+        private float _level;
+        private float _shown;
+        private double _lastHitAt;
+        private double _lastStepAt;
+
+        internal void Add(bool exact, double now)
+        {
+            _level = exact ? System.Math.Min(1f, _level + Gain) : _level * Keep;
+            _lastHitAt = now;
+        }
+
+        /// <summary>이번 프레임의 진하기(0 → MaxAlpha). 0이면 그리지 않는다.</summary>
+        internal float Step(double now)
+        {
+            double idle = now - _lastHitAt;
+            if (idle >= OffsetTrend.HoldSeconds + OffsetTrend.FadeSeconds)
+            {
+                _visible = false;
+                return 0f;
+            }
+            double elapsed = now - _lastStepAt;
+            if (!_visible)
+                _shown = 0f;
+            else if (elapsed > 0d)
+                _shown += (_level - _shown) * (float)(1d - System.Math.Exp(-elapsed / FollowSeconds));
+            _visible = true;
+            _lastStepAt = now;
+            if (_shown <= Threshold)
+                return 0f;
+            float fade = idle <= OffsetTrend.HoldSeconds ? 1f : (float)(1d - (idle - OffsetTrend.HoldSeconds) / OffsetTrend.FadeSeconds);
+            return (_shown - Threshold) / (1f - Threshold) * MaxAlpha * fade;
+        }
+    }
+
     /// <summary>키 한 칸의 밝기 단계. 누르는 동안 KeySteps, 떼면 잠깐 남았다가 0.</summary>
     internal struct KeyGlow
     {

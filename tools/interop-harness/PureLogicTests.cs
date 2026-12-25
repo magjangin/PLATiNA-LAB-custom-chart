@@ -112,6 +112,24 @@ internal static partial class PureLogicTests
         }
         Check("평균 따라가기", smooth && at < -29f);
         Check("평균 사라짐", trend.Step(10d + OffsetTrend.HoldSeconds + OffsetTrend.FadeSeconds, out _) == 0f);
+
+        // 기준선 빛: 정확한 판정이 이어질 때만 서서히 밝아지고, 빗나가면 줄며, 판정이 끊기면 사라진다
+        var steady = new SteadyGlow();
+        double beat = 10d;
+        float lit = 0f;
+        bool calm = true;
+        for (int i = 0; i < 40; i++)
+        {
+            beat += 0.1d;
+            steady.Add(true, beat);
+            float alpha = steady.Step(beat);
+            calm &= (i >= 5 || alpha == 0f) && alpha >= lit && alpha - lit < 0.05f && alpha <= SteadyGlow.MaxAlpha;
+            lit = alpha;
+        }
+        Check("빛 서서히", calm && lit > SteadyGlow.MaxAlpha * 0.95f);
+        steady.Add(false, beat);
+        Check("빛 줄어듦", steady.Step(beat + 0.3d) < lit * 0.4f);
+        Check("빛 사라짐", steady.Step(beat + OffsetTrend.HoldSeconds + OffsetTrend.FadeSeconds) == 0f);
         return failed;
     }
 

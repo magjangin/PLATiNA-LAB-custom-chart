@@ -113,11 +113,13 @@ internal static partial class PlayOverlay
             SetRange(s_ranges[0], cx, cy, barW, barH, vertical, RangeMs[2] * 2f * scale, Rgba(0.65f, 0.55f, 0.12f, 0.18f), rangeShape); // GREAT
             SetRange(s_ranges[1], cx, cy, barW, barH, vertical, RangeMs[1] * 2f * scale, Rgba(0.30f, 0.60f, 0.90f, 0.22f), rangeShape); // PERFECT
             SetRange(s_ranges[2], cx, cy, barW, barH, vertical, RangeMs[0] * 2f * scale, Rgba(0.85f, 0.85f, 0.85f, 0.28f), rangeShape); // PERFECT HIGH
+            float glowW = SteadyGlow.Width * k;
+            Place(s_glowImage, vertical ? new Box(cx - barW / 2f, cy - glowW / 2f, barW, glowW) : new Box(cx - glowW / 2f, cy - barH / 2f, glowW, barH));
             SetRect(s_center, vertical ? new Box(cx - barW / 2f - 2f, cy - 1f, barW + 4f, 2f) : new Box(cx - 1f, cy - barH / 2f - 2f, 2f, barH + 4f), White);
         }
 
         // 활성 틱·라벨·미해제 틱 이미지·대기 판정이 모두 없으면 Time.time(IL2CPP 호출)도 건너뛴다 (33·36차)
-        if (!layoutChanged && !s_hasPending && s_history.Count == 0 && s_activeTickCount == 0 && !s_labelShown && !s_trendShown) return;
+        if (!layoutChanged && !s_hasPending && s_history.Count == 0 && s_activeTickCount == 0 && !s_labelShown && !s_trendShown && s_glowShown <= 0f) return;
 
         float now = Time.time;
         if (s_hasPending)
@@ -128,7 +130,9 @@ internal static partial class PlayOverlay
                 {
                     var h = p; h.Time = now;
                     s_history.Add(h);
-                    s_trend.Add(h.OffsetMs, HudMotion.Now());
+                    double hitAt = HudMotion.Now();
+                    s_trend.Add(h.OffsetMs, hitAt);
+                    s_glow.Add(h.Judgment == Judgments[0], hitAt);
                     s_last = h;
                     s_hitVersion++;
                     s_historyVersion++;
@@ -188,6 +192,15 @@ internal static partial class PlayOverlay
             if (!s_tickEnabled[i]) { tick.enabled = true; s_tickEnabled[i] = true; }
         }
         s_activeTickCount = activeCount;
+
+        // 정확한 판정이 이어지면 기준선 뒤가 은은하게 밝아진다. 눈에 띄게 달라질 때만 다시 칠한다(IL2CPP 호출 절약).
+        float glowAlpha = s_glow.Step(HudMotion.Now());
+        if (glowAlpha != s_glowShown && (glowAlpha <= 0f || s_glowShown <= 0f || MathF.Abs(glowAlpha - s_glowShown) > 0.004f))
+        {
+            if (glowAlpha > 0f) s_glowImage.color = Highlight(JudgeColor(Judgments[1]), glowAlpha, 0.5f); // 최고 등급은 흰색이라 기준선과 구분되게 그다음 등급의 파랑
+            if (glowAlpha > 0f != s_glowShown > 0f) s_glowImage.enabled = glowAlpha > 0f;
+            s_glowShown = glowAlpha;
+        }
 
         // 최근 판정 평균: 라벨 반대쪽 가장자리에서 부드럽게 따라간다
         float trendAlpha = s_trend.Step(HudMotion.Now(), out float trendMs);
