@@ -280,7 +280,9 @@ internal static partial class BmsConverter
             if (skipping) continue;
 
             // #mmmcc:data — 채널 데이터 (오브젝트 폭은 헤더를 다 읽은 뒤 정한다)
-            if (line.Length > 7 && line[6] == ':' && int.TryParse(line.AsSpan(1, 3), NumberStyles.None, CultureInfo.InvariantCulture, out var measure))
+            if (line.Length > 7 && line[6] == ':'
+                && int.TryParse(line.AsSpan(1, 3), NumberStyles.None, CultureInfo.InvariantCulture, out var measure)
+                && IsAsciiAlphaNumeric(line[4]) && IsAsciiAlphaNumeric(line[5]))
             {
                 dataLines?.Add((measure, InternChannel(line.AsSpan(4, 2)), StripWhitespace(line[7..].Trim())));
                 continue;
@@ -329,8 +331,11 @@ internal static partial class BmsConverter
         bool has3CharStopKey = false;
         foreach (var k in chart.StopTable.Keys)
             if (k.Length == 3) { has3CharStopKey = true; break; }
-        if (chart.LnObj != null && chart.LnObj.Length > width)
-            chart.LnObj = chart.LnObj[..width];
+        if (chart.LnObj != null)
+        {
+            if (chart.LnObj.Length > width) chart.LnObj = chart.LnObj[..width];
+            if (IsAllZero(chart.LnObj)) chart.LnObj = null;
+        }
         int objectIndex = 0;
         foreach (var (measure, channel, data) in dataLines)
         {
@@ -385,6 +390,9 @@ internal static partial class BmsConverter
     private static bool IsDirective(string line, string directive) =>
         line.StartsWith(directive, StringComparison.OrdinalIgnoreCase)
         && (line.Length == directive.Length || line[directive.Length] is ' ' or '\t');
+
+    private static bool IsAsciiAlphaNumeric(char c) =>
+        (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 
     private static bool IsValidWavSlotId(string key)
     {

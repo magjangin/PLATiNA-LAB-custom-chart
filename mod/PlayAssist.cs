@@ -111,9 +111,11 @@ internal static class PlayAssist
         ushort pitchKey = InputStateMachine.GetPitchKey(mode);
 
         // 키마다 (시작, 끝) 목록. 끝 < 0 = 짧은 노트. 라인 번호는 랜덤·미러 적용 뒤의 HorizontalIndex(1부터)를 쓴다
+        var noteList = player.NoteList;
+        if (noteList is null || noteList.WasCollected) return Array.Empty<KeyEvent>();
         var byKey = new Dictionary<ushort, List<(double Start, double End)>>();
         int skipped = 0, total = 0;
-        foreach (var pair in player.NoteList)
+        foreach (var pair in noteList)
         {
             var note = pair.Value;
             if (note is null || note.WasCollected) continue;
@@ -123,7 +125,9 @@ internal static class PlayAssist
             if (key == 0) { skipped++; continue; }
             if (!byKey.TryGetValue(key, out var list)) byKey[key] = list = new List<(double, double)>();
             bool isLong = note.TryCast<LongNote>() is not null;
-            list.Add((note.TimeMicrosecond / 1000.0, isLong ? note.EndTimeMicrosecond / 1000.0 : -1));
+            double startMs = note.TimeMicrosecond / 1000.0;
+            double endMs = isLong ? note.EndTimeMicrosecond / 1000.0 : -1;
+            list.Add((startMs, isLong && endMs >= startMs ? endMs : -1));
         }
 
         var events = new List<KeyEvent>(total * 2);

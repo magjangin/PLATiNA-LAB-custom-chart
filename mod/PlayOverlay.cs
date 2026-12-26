@@ -71,6 +71,7 @@ internal static partial class PlayOverlay
     private static float s_glowShown; // 마지막에 칠한 진하기 (0 = 꺼짐)
     private static OffsetTrend s_trend;
     private static bool s_trendShown;
+    private static float s_trendLastMs, s_trendLastAlpha = -1f, s_trendLastTight;
     private static readonly Image[] s_ranges = new Image[3];
     private static readonly List<Image> s_ticks = new();
     private static TextMeshProUGUI s_label, s_labelShadow;
@@ -133,6 +134,7 @@ internal static partial class PlayOverlay
     {
         lock (s_lock) { s_pending.Clear(); s_hasPending = false; s_history.Clear(); s_last = null; }
         s_trend.Reset(); // 표시는 다음 UpdateJudgmentBar가 끈다(s_trendShown 유지)
+        s_trendLastAlpha = -1f;
         s_glow.Reset(); // 위와 같다(s_glowShown 유지)
         for (int i = 0; i < s_keyGlow.Length; i++) s_keyGlow[i].Reset();
         lock (s_keyLock) { s_laneOfKey = null; s_boundPlayer = IntPtr.Zero; s_mode = (int)LineModeType.None; s_pressed = Array.Empty<bool>(); s_labels = Array.Empty<string>(); }
@@ -276,6 +278,7 @@ internal static partial class PlayOverlay
         s_trendEdge = null;
         s_trend.Reset();
         s_trendShown = false;
+        s_trendLastAlpha = -1f;
         s_glow.Reset();
         for (int i = 0; i < s_keyGlow.Length; i++) s_keyGlow[i].Reset();
         s_label = null;

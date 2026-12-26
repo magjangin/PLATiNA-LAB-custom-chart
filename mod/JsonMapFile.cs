@@ -14,8 +14,9 @@ internal static class JsonMapFile
     /// Unreadable (62차): 본 파일이 잠겨(I/O 오류) 읽지 못했고 .bak도 없다. 내용은 멀쩡할 수 있으므로 호출부는 이 빈 맵으로
     /// 본 파일을 덮어쓰면 안 된다 (예전에는 Reset과 구분되지 않아, 시작 시 백신·동기화 도구가 잠깐 잠근 것만으로
     /// 이후 저장이 곡 번호·소유 기록 전체를 일부 기록으로 덮어썼다).
+    /// RecoveredFromBackupUnreadable: 본 파일이 잠겨(I/O 오류) 읽지 못해 .bak으로 임시 복구함. 본 파일은 멀쩡할 수 있으므로 덮어쓰지 않아야 한다.
     /// </summary>
-    public enum LoadResult { Ok, RecoveredFromBackup, Reset, Unreadable }
+    public enum LoadResult { Ok, RecoveredFromBackup, Reset, Unreadable, RecoveredFromBackupUnreadable }
 
     private static readonly JsonSerializerOptions s_writeOptions = new() { WriteIndented = true };
     private static readonly object s_writeLock = new();
@@ -94,7 +95,7 @@ internal static class JsonMapFile
                 ? $"{name} 잠금/접근 실패로 {name}.bak에서 항목 {map.Count}개를 임시 복구했습니다"
                 : $"{name}.bak에서 항목 {map.Count}개를 복구했습니다 (손상 파일: {name}.corrupt)");
             if (!isIoError) Write(path, map, warn);
-            result = LoadResult.RecoveredFromBackup;
+            result = isIoError ? LoadResult.RecoveredFromBackupUnreadable : LoadResult.RecoveredFromBackup;
             return map;
         }
         warn?.Invoke(isIoError

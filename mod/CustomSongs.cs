@@ -206,7 +206,7 @@ internal static partial class CustomSongs
     private static Dictionary<string, int> LoadSongIdMap(out bool unreadable)
     {
         var raw = JsonMapFile.LoadWithRecovery(SongIdMapPath, w => Core.Log.Warning($"[CustomSongs] {w}"), out var result, minValue: 1);
-        unreadable = result == JsonMapFile.LoadResult.Unreadable;
+        unreadable = result is JsonMapFile.LoadResult.Unreadable or JsonMapFile.LoadResult.RecoveredFromBackupUnreadable;
         var filtered = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var (k, v) in raw)
         {

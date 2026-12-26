@@ -5,6 +5,23 @@
 
 ## [Unreleased]
 
+## [1.13.1] - 2026-12-26
+
+게임 빌드는 그대로 `27621406` (`GameAssembly.dll` 110,165,504바이트)입니다.
+
+### 수정
+- **잠긴 저장 파일 `.bak` 임시 복구 덮어쓰기 방지 (`mod/JsonMapFile.cs`, `mod/OfflineMode.cs`, `mod/CustomSongs.cs`):** `song_ids.json`/`song_ownership.json`이 백신·동기화 도구에 일시 잠긴 상태에서 `.bak` 파일이 있을 때 `LoadResult.RecoveredFromBackupUnreadable`을 반환하도록 분리해, 잠금 해제 후 최신 본 파일을 과거 `.bak` 내용으로 덮어쓰지 않고 기존 대기/병합 경로로 보호합니다.
+- **BMS/ChartTiming 경계값 방어 (`mod/ChartTiming.cs`, `mod/BmsConverter.cs`):** `MeterFraction`의 비유한·0 이하 비율 가드(`(4, 4)` 폴백), `SecondsBetween`의 음수 시작 위치 클램프, `#mmmcc:data`의 비영숫자 채널 무시, `#LNOBJ` 절단 후 전체 `0`(`00`/`000`) 무효화를 추가했습니다.
+- **원자적 파일 쓰기 (`mod/CustomCharts.cs`):** 첫 노트 템플릿 `chart.json` 생성 및 `ChartDump` 저장을 `.tmp` 경유 `File.Move(overwrite: true)`로 전환하고 실패 시 임시 파일을 정리합니다.
+- **정규식 문화권 일관성 (`mod/TextSanitizer.cs`, `mod/ModHealth.cs`):** 컴파일 정규식에 `RegexOptions.CultureInvariant`를 추가했습니다.
+- **오버레이 평균 마커 핫패스 최적화 (`mod/PlayOverlay.cs`, `mod/PlayOverlay.JudgmentBar.cs`):** 최근 판정 평균 마커의 위치·투명도·밀집도가 변하지 않을 때는 매 프레임 `Place()` 및 색상 대입(IL2CPP 호출)을 건너뜁니다.
+- **오토 플레이 노트 목록 가드 (`mod/PlayAssist.cs`):** `BuildEvents`에서 `player.NoteList` null/수집 여부를 확인하고 `EndTimeMicrosecond < TimeMicrosecond`인 손상 롱노트를 단노트로 처리합니다.
+
+### 검증
+- Release 빌드 경고 0 / 오류 0.
+- 오프라인 하네스(`tools/interop-harness`) 통과(종료 코드 `0`, `[PureLogic]` 실패 0건 — `MeterFraction`·`SecondsBetween`·비영숫자 채널·`#LNOBJ`·`TextSanitizer`·`RecoveredFromBackupUnreadable` 회귀 테스트 추가).
+- 인게임 실기 실행은 이번 패치에서 수행하지 않았습니다(`HudMotion.cs`, 판정·싱크 공식 및 보호 구역 미변경).
+
 ## [1.13.0] - 2026-12-26
 
 게임 빌드는 그대로 `27621406` (`GameAssembly.dll` 110,165,504바이트)입니다.

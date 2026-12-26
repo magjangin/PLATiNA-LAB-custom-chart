@@ -187,6 +187,21 @@ internal static class CustomCharts
     private static readonly char[] s_invalidFileNameCharsArray = Path.GetInvalidFileNameChars();
     private static readonly HashSet<char> s_invalidFileNameChars = new(s_invalidFileNameCharsArray);
 
+    private static void WriteAllBytesAtomic(string path, byte[] data)
+    {
+        var tmp = path + ".tmp";
+        try
+        {
+            File.WriteAllBytes(tmp, data);
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch
+        {
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            throw;
+        }
+    }
+
     private static string Sanitize(string s)
     {
         if (string.IsNullOrEmpty(s) || s.IndexOfAny(s_invalidFileNameCharsArray) < 0) return s;
@@ -322,7 +337,7 @@ internal static class CustomCharts
                     var template = CustomSongs.MakeFirstNoteChart(bytes);
                     if (template.Length > 0)
                     {
-                        File.WriteAllBytes(chartPath, template);
+                        WriteAllBytesAtomic(chartPath, template);
                         Core.Log.Msg($"[CustomCharts] 첫 노트 차트 생성: {chartPath}");
                     }
                 }
@@ -356,7 +371,7 @@ internal static class CustomCharts
             try
             {
                 Directory.CreateDirectory(DumpDir);
-                if (!File.Exists(dumpPath)) File.WriteAllBytes(dumpPath, bytes);
+                if (!File.Exists(dumpPath)) WriteAllBytesAtomic(dumpPath, bytes);
             }
             catch (Exception e) { Core.Log.Warning($"[CustomCharts] 덤프 실패: {e.Message}"); }
         }

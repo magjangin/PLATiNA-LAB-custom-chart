@@ -30,9 +30,10 @@ Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.3(`net6`) 기반이�
   ```
 - **릴리스:** `Core.cs`(`MelonInfo`)·`CHANGELOG.md` 커밋 후 `tools\release.ps1` → `tools\release.ps1 -Publish`
 
-## Do-Not-Touch 보호 구역 & 10회차 감사 요약 (v1.13.0, 2026-12-26)
+## Do-Not-Touch 보호 구역 & 10회차 감사 요약 (v1.13.1, 2026-12-26)
 
 - **보호 구역(임의 리팩토링 금지):** `ChartTiming`·`TimingProbe`의 게임 동일 박자 공식, `CustomCharts.Process` 원본 `CryptoStream` 끝까지 읽기, `CustomSongs.Inject` 카탈로그 주입 및 `CustomSections` `SectionCache` 채우기, `SongService.ApplyUserSongs`·`SongOwnershipStore` 온라인 보유 기록 재현(미보유 DLC 무조건 해금 금지), `SoundData.Dispose` 중복 해제 차단, `PersonalAgendaToastBoard.Init` 오프라인 알림판 숨김, `[OfflineOnly]` + 첫 호출 `Offline.Enabled`/`ShouldBlockQuit` 게이트, `PlayOverlay` 제로 할당 구조체(`Rgba`/`Vec2`/`Box`/`MathF`), `AutoPlay` 온라인 공식 곡 차단, `BGAPlayer.SetClip`의 `Path.GetFullPath(path)`(`SmokeTest.cs`의 `video.url` 대조와 결합 — `file://` URI 임의 전환 금지).
+- **`v1.13.1`:** 10회차 심층 풀코스 — `JsonMapFile.LoadResult.RecoveredFromBackupUnreadable` 분리(잠긴 본 파일+.bak 임시 복구 시 덮어쓰기 방지), `ChartTiming.MeterFraction` 비유한/비양수 가드·`SecondsBetween` 음수 클램프, `BmsConverter` 비영숫자 채널 무시·`#LNOBJ` `00` 무효화, `CustomCharts.WriteAllBytesAtomic`, `TextSanitizer`/`ModHealth` `RegexOptions.CultureInvariant`, `PlayOverlay` 평균 마커 변화 없을 시 `Place`/색상 IL2CPP 호출 생략, `PlayAssist.BuildEvents` `NoteList` 가드·손상 롱노트 방어. `HudMotion.cs` 및 보호 구역 미변경.
 - **`v1.13.0`:** 10회차 풀코스 및 마이크로 인터랙션 강화 — 5개 모드 공통 `HudMotion.cs` 확장(`TapSteps`/`TapSeconds`/`StepWhileHeld`/`KeyMix` 탭 강조, `OffsetTrend.Tightness` 밀집도, `OffsetTrend`/`SteadyGlow`/`KeyGlow` `Reset()`), 평균 마커 선명도 연동(틱 위치 불변), 키뷰어 `down = state >= HudMotion.KeySteps` 보정, `BmsConverter` `#STOPCMD`/`#STOPMAX` 등 지시어 오인 차단.
 - **`v1.12.0`:** 정확한 판정이 이어질 때 기준선 뒤에 깔리는 빛(`HudMotion.cs`의 `SteadyGlow`, 다섯 모드 공용). 최고 등급(PERFECT HIGH)은 흰색이라 기준선과 구분되게 PERFECT의 파랑을 쓴다. 색은 0.004 넘게 달라질 때만 다시 칠한다.
 - **`v1.11.0`:** 판정바 가장자리의 최근 판정 평균 표시(`HudMotion.cs`의 `OffsetTrend`, 다섯 모드가 같은 파일이라 한 곳만 고치지 말 것). 흰색만으로는 밝은 배경에서 안 보여 어두운 테두리(`s_trendEdge`)를 함께 그린다.

@@ -51,6 +51,7 @@ internal static class ChartTiming
     internal static double SecondsBetween(double from, double to, double initialBpm, JsonObject bpms, JsonObject bars = null)
     {
         if (!double.IsFinite(from) || !double.IsFinite(to) || to <= from) return 0;
+        if (from < 0) from = 0;
         var segments = Segments(initialBpm, bpms, bars);
         double seconds = 0;
         for (int i = 0; i < segments.Count; i++)
@@ -113,6 +114,7 @@ internal static class ChartTiming
     /// <summary>BMS 마디 길이(4/4 = 1)를 게임의 bars 값으로. 게임이 실제로 쓸 마디 시간과 가장 가까운 분수를 고른다.</summary>
     internal static (int numerator, int denominator) MeterFraction(double ratio, double bpm)
     {
+        if (!double.IsFinite(ratio) || ratio <= 0) return (4, 4);
         double whole = 240_000_000.0 / (double.IsFinite(bpm) && bpm > 0 ? bpm : 120); // 온음표(4박) 길이, 마이크로초
         var best = (numerator: 4, denominator: 4);
         double bestError = double.MaxValue;

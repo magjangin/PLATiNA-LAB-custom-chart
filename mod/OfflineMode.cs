@@ -205,8 +205,8 @@ internal static class SongOwnership
         {
             var map = JsonMapFile.LoadWithRecovery(FilePath, w => Core.Log.Warning($"[Ownership] {w}"), out var result, minValue: 1);
             s_store = new SongOwnershipStore(map);
-            // 62차: 잠겨서 못 읽었으면 그 파일을 덮어쓰지 않고, Tick에서 다시 읽어 합친 뒤에야 저장한다
-            if (result == JsonMapFile.LoadResult.Unreadable)
+            // 62차: 잠겨서 못 읽었으면(.bak 임시 복구 포함) 그 파일을 덮어쓰지 않고, Tick에서 다시 읽어 합친 뒤에야 저장한다
+            if (result is JsonMapFile.LoadResult.Unreadable or JsonMapFile.LoadResult.RecoveredFromBackupUnreadable)
             {
                 Volatile.Write(ref s_pendingMerge, 1);
                 Interlocked.Exchange(ref s_nextMergeTry, Environment.TickCount64 + MergeRetryMs);

@@ -714,6 +714,57 @@ internal static partial class PureLogicTests
         var stopDirChart = BmsConverter.Convert(stopDirBms, null, new[] { "11", "12", "13", "14" }, null);
         if (stopDirChart["bpms"]!.AsObject().Count < 2)
             Fail($"#STOP 지시어 혼합 차트에서 2자리 정지(09) 누락: {stopDirChart["bpms"]!.ToJsonString()}");
+
+        // v1.13.1 10회차 심층 풀코스 회귀 테스트
+        // 1) ChartTiming.MeterFraction 비유한/0 이하 ratio 방어 및 SecondsBetween 음수 from 클램프
+        if (ChartTiming.MeterFraction(double.NaN, 120) != (4, 4)
+            || ChartTiming.MeterFraction(double.PositiveInfinity, 120) != (4, 4)
+            || ChartTiming.MeterFraction(0, 120) != (4, 4)
+            || ChartTiming.MeterFraction(-0.5, 120) != (4, 4))
+            Fail("ChartTiming.MeterFraction 비유한/비양수 방어 실패");
+        if (Math.Abs(ChartTiming.SecondsBetween(-1, 1, 120, null) - ChartTiming.SecondsBetween(0, 1, 120, null)) > 1e-9)
+            Fail("ChartTiming.SecondsBetween 음수 from 클램프 실패");
+        // 2) BMS 비영숫자 채널 무시 및 잘린 결과/#LNOBJ 00 무시 (기존 28차 여분 길이 절단은 유지)
+        var badChBms = BmsConverter.ParseLines(new[]
+        {
+            "#BPM 120",
+            "#WAV01 ShortNote.wav",
+            "#LNOBJ 001",
+            "#001--:01",
+            "#00111:0100",
+        }, "bad_ch_lnobj.bms");
+        if (badChBms.LnObj != null || badChBms.Objects.Count != 1 || badChBms.Objects[0].Channel != "11")
+            Fail($"BMS 비영숫자 채널/00 LNOBJ 방어 실패: lnObj={badChBms.LnObj}, obj={badChBms.Objects.Count}");
+        var zeroLnObjBms = BmsConverter.ParseLines(new[]
+        {
+            "#BPM 120",
+            "#WAV01 ShortNote.wav",
+            "#LNOBJ 00",
+            "#00111:01",
+        }, "zero_lnobj.bms");
+        if (zeroLnObjBms.LnObj != null)
+            Fail($"BMS #LNOBJ 00 무효화 실패: lnObj={zeroLnObjBms.LnObj}");
+        // 3) TextSanitizer 문화권 무관 정규화 (대소문자 축약형)
+        if (TextSanitizer.Sanitize("don ' t   YOU '  RE   o ' clock") != "don't YOU'RE o'clock")
+            Fail("TextSanitizer 축약형 정규화 실패");
+        // 4) JsonMapFile: 본 파일 잠금(I/O 오류) + .bak 존재 시 RecoveredFromBackupUnreadable 반환 및 .corrupt 미생성
+        var lockBakDir = Path.Combine(Path.GetTempPath(), "platinalab_lockbak_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(lockBakDir);
+        try
+        {
+            var lbPath = Path.Combine(lockBakDir, "map.json");
+            JsonMapFile.Write(lbPath, new Dictionary<string, int> { ["old"] = 1 }, _ => { });
+            JsonMapFile.Write(lbPath, new Dictionary<string, int> { ["new"] = 2 }, _ => { });
+            using (new FileStream(lbPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                var lbLoaded = JsonMapFile.LoadWithRecovery(lbPath, _ => { }, out var lbResult, minValue: 1);
+                if (lbResult != JsonMapFile.LoadResult.RecoveredFromBackupUnreadable
+                    || lbLoaded.Count != 1 || !lbLoaded.ContainsKey("old")
+                    || File.Exists(lbPath + ".corrupt"))
+                    Fail($"잠긴 파일+.bak 임시 복구 실패: result={lbResult}, count={lbLoaded.Count}, corrupt={File.Exists(lbPath + ".corrupt")}");
+            }
+        }
+        finally { try { Directory.Delete(lockBakDir, true); } catch { } }
         return failed;
     }
 

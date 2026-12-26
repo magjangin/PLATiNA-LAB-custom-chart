@@ -206,16 +206,29 @@ internal static partial class PlayOverlay
         float trendAlpha = s_trend.Step(HudMotion.Now(), out float trendMs);
         if (trendAlpha > 0f)
         {
-            float along = Math.Clamp(trendMs, -maxMs, maxMs) * scale;
-            float length = OffsetTrend.MarkLength * k, width = OffsetTrend.MarkWidth * k, away = OffsetTrend.MarkGap * k;
-            float markX = vertical ? (right ? cx + barW / 2f + away : cx - barW / 2f - away - length) : cx + along - width / 2f;
-            float markY = vertical ? cy - along - width / 2f : cy + barH / 2f + away;
-            float w = vertical ? length : width, h = vertical ? width : length, rim = OffsetTrend.MarkEdge * k;
-            Place(s_trendEdge, new Box(markX - rim, markY - rim, w + 2f * rim, h + 2f * rim));
-            Place(s_trendMark, new Box(markX, markY, w, h));
             float tight = s_trend.Tightness;
-            s_trendEdge.color = Rgba(0f, 0f, 0f, trendAlpha * (0.45f + 0.25f * tight));
-            s_trendMark.color = Rgba(1f, 1f, 1f, trendAlpha * (0.6f + 0.35f * tight));
+            if (layoutChanged || !s_trendShown || MathF.Abs(trendMs - s_trendLastMs) > 0.01f)
+            {
+                float along = Math.Clamp(trendMs, -maxMs, maxMs) * scale;
+                float length = OffsetTrend.MarkLength * k, width = OffsetTrend.MarkWidth * k, away = OffsetTrend.MarkGap * k;
+                float markX = vertical ? (right ? cx + barW / 2f + away : cx - barW / 2f - away - length) : cx + along - width / 2f;
+                float markY = vertical ? cy - along - width / 2f : cy + barH / 2f + away;
+                float w = vertical ? length : width, h = vertical ? width : length, rim = OffsetTrend.MarkEdge * k;
+                Place(s_trendEdge, new Box(markX - rim, markY - rim, w + 2f * rim, h + 2f * rim));
+                Place(s_trendMark, new Box(markX, markY, w, h));
+                s_trendLastMs = trendMs;
+            }
+            if (!s_trendShown || MathF.Abs(trendAlpha - s_trendLastAlpha) > 0.004f || MathF.Abs(tight - s_trendLastTight) > 0.004f)
+            {
+                s_trendEdge.color = Rgba(0f, 0f, 0f, trendAlpha * (0.45f + 0.25f * tight));
+                s_trendMark.color = Rgba(1f, 1f, 1f, trendAlpha * (0.6f + 0.35f * tight));
+                s_trendLastAlpha = trendAlpha;
+                s_trendLastTight = tight;
+            }
+        }
+        else if (s_trendShown)
+        {
+            s_trendLastAlpha = -1f;
         }
         if (trendAlpha > 0f != s_trendShown) { s_trendShown = !s_trendShown; s_trendMark.enabled = s_trendEdge.enabled = s_trendShown; }
 
