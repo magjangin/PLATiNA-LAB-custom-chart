@@ -131,17 +131,6 @@ namespace PLATiNALAB.Mod
             _lastHitAt = now;
         }
 
-        internal void Reset()
-        {
-            _hits = 0;
-            _visible = false;
-            _mean = 0f;
-            _mad = 0f;
-            _shown = 0f;
-            _lastHitAt = 0d;
-            _lastStepAt = 0d;
-        }
-
         /// <summary>이번 프레임의 위치(ms)와 진하기(1 → 0). 0이면 그리지 않는다.</summary>
         internal float Step(double now, out float offsetMs)
         {
@@ -161,6 +150,17 @@ namespace PLATiNALAB.Mod
             _lastStepAt = now;
             offsetMs = _shown;
             return idle <= HoldSeconds ? 1f : (float)(1d - (idle - HoldSeconds) / FadeSeconds);
+        }
+
+        internal void Reset()
+        {
+            _hits = 0;
+            _visible = false;
+            _mean = 0f;
+            _mad = 0f;
+            _shown = 0f;
+            _lastHitAt = 0d;
+            _lastStepAt = 0d;
         }
     }
 
