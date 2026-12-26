@@ -183,10 +183,6 @@ internal static class CustomCharts
         return Process(key, original);
     }
 
-    // Path.GetInvalidFileNameChars()는 호출마다 새 배열을 만든다 → 한 번만 받아 둔다
-    private static readonly char[] s_invalidFileNameCharsArray = Path.GetInvalidFileNameChars();
-    private static readonly HashSet<char> s_invalidFileNameChars = new(s_invalidFileNameCharsArray);
-
     private static void WriteAllBytesAtomic(string path, byte[] data)
     {
         var tmp = path + ".tmp";
@@ -202,14 +198,7 @@ internal static class CustomCharts
         }
     }
 
-    private static string Sanitize(string s)
-    {
-        if (string.IsNullOrEmpty(s) || s.IndexOfAny(s_invalidFileNameCharsArray) < 0) return s;
-        var sb = new System.Text.StringBuilder(s.Length);
-        foreach (var c in s)
-            sb.Append(s_invalidFileNameChars.Contains(c) ? '_' : c);
-        return sb.ToString();
-    }
+    private static string Sanitize(string s) => TextSanitizer.SanitizeFileName(s);
 
     /// <summary>스트림 전체를 관리 배열로 읽는다. 실패하면 null (호출부가 원본 되감기로 처리).</summary>
     private static byte[] ReadAll(Il2CppSystem.IO.Stream stream)
@@ -294,7 +283,8 @@ internal static class CustomCharts
     private static Il2CppSystem.IO.Stream ProcessCore(string key, Il2CppSystem.IO.Stream original, ref byte[] bytes, ref bool attempted)
     {
         var song = CustomSongs.ByKey(key);
-        var customPath = key != null ? Path.Combine(CustomDir, key + ".json") : null;
+        var safeKey = !string.IsNullOrEmpty(key) ? Sanitize(key) : null;
+        var customPath = !string.IsNullOrEmpty(safeKey) ? Path.Combine(CustomDir, safeKey + ".json") : null;
 
         // 일반 곡: 덤프도 꺼져 있고 교체할 커스텀 차트도 없으면 원본 스트림을 그대로 돌려준다.
         if (song == null && !DumpEnabled && (customPath == null || !File.Exists(customPath)))
@@ -366,7 +356,7 @@ internal static class CustomCharts
         else if (DumpEnabled)
         {
             if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
-            var dumpName = key ?? $"unknown_{bytes.Length}";
+            var dumpName = !string.IsNullOrEmpty(safeKey) ? safeKey : $"unknown_{bytes.Length}";
             var dumpPath = Path.Combine(DumpDir, dumpName + ".json");
             try
             {

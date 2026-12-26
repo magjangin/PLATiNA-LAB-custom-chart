@@ -40,25 +40,26 @@ internal static class InteropNames
     }
 
     private const RegexOptions Opts = RegexOptions.Compiled | RegexOptions.CultureInvariant;
+    private static readonly TimeSpan s_regexTimeout = TimeSpan.FromMilliseconds(250);
 
     /// <summary>인터롭이 바꾼 컴파일러 생성 타입 이름 (중첩 타입 이름 하나 기준).</summary>
     private static readonly Regex[] s_typePatterns =
     {
-        new(@"^__c(__\d+)?(`\d+)?$", Opts),                    // <>c, <>c__N`1 (람다 캐시)
-        new(@"^__c__DisplayClass\d+_\d+(`\d+)?$", Opts),        // <>c__DisplayClassN_M (클로저)
-        new(@"^_.+_d__\d+(`\d+)?$", Opts),                      // <Method>d__N (async/iterator 상태 머신)
-        new(@"^__.+_[bg]__.+_d(`\d+)?$", Opts),                 // <<Method>b__N_M>d (async 람다/로컬 함수의 상태 머신)
-        new(@"^(ValueType|Object|Class)CompilerGenerated", Opts), // 인터롭이 이름을 새로 합성한 컴파일러 생성 타입
+        new(@"^__c(__\d+)?(`\d+)?$", Opts, s_regexTimeout),                    // <>c, <>c__N`1 (람다 캐시)
+        new(@"^__c__DisplayClass\d+_\d+(`\d+)?$", Opts, s_regexTimeout),        // <>c__DisplayClassN_M (클로저)
+        new(@"^_.+_d__\d+(`\d+)?$", Opts, s_regexTimeout),                      // <Method>d__N (async/iterator 상태 머신)
+        new(@"^__.+_[bg]__.+_d(`\d+)?$", Opts, s_regexTimeout),                 // <<Method>b__N_M>d (async 람다/로컬 함수의 상태 머신)
+        new(@"^(ValueType|Object|Class)CompilerGenerated", Opts, s_regexTimeout), // 인터롭이 이름을 새로 합성한 컴파일러 생성 타입
                                                                   // (실측: <<Awake>g__PreloadLazyObjects|14_0>d → ValueTypeCompilerGeneratedNPrivateSealed…Unique)
-        new(@"^__f__AnonymousType\d*(`\d+)?$", Opts),           // <>f__AnonymousTypeN (익명 타입)
-        new(@"^__o__\d+", Opts),                                // <>o__N (dynamic 호출 사이트)
-        new(@"^__O(`\d+)?$", Opts),                             // <>O (정적 메서드 그룹 대리자 캐시)
-        new(@"^__z__", Opts),                                   // <>z__ReadOnly… (컬렉션 식 지원 타입)
-        new(@"_e__FixedBuffer$", Opts),                         // <field>e__FixedBuffer (fixed 배열 필드)
-        new(@"PrivateImplementationDetails", Opts),             // <PrivateImplementationDetails>
-        new(@"^__StaticArrayInitTypeSize", Opts),
-        new(@"^MethodInfoStoreGeneric_", Opts),                 // 인터롭이 만든 제네릭 메서드 정보 저장소
-        new(@"^_.+_[0-9A-Fa-f]{64,}__", Opts),                  // <FileName>HEX64+__Type (C# file-scoped 타입, 예: Il2CppR3 _LiveList_<65hex>__...)
+        new(@"^__f__AnonymousType\d*(`\d+)?$", Opts, s_regexTimeout),           // <>f__AnonymousTypeN (익명 타입)
+        new(@"^__o__\d+", Opts, s_regexTimeout),                                // <>o__N (dynamic 호출 사이트)
+        new(@"^__O(`\d+)?$", Opts, s_regexTimeout),                             // <>O (정적 메서드 그룹 대리자 캐시)
+        new(@"^__z__", Opts, s_regexTimeout),                                   // <>z__ReadOnly… (컬렉션 식 지원 타입)
+        new(@"_e__FixedBuffer$", Opts, s_regexTimeout),                         // <field>e__FixedBuffer (fixed 배열 필드)
+        new(@"PrivateImplementationDetails", Opts, s_regexTimeout),             // <PrivateImplementationDetails>
+        new(@"^__StaticArrayInitTypeSize", Opts, s_regexTimeout),
+        new(@"^MethodInfoStoreGeneric_", Opts, s_regexTimeout),                 // 인터롭이 만든 제네릭 메서드 정보 저장소
+        new(@"^_.+_[0-9A-Fa-f]{64,}__", Opts, s_regexTimeout),                  // <FileName>HEX64+__Type (C# file-scoped 타입, 예: Il2CppR3 _LiveList_<65hex>__...)
     };
 
     /// <summary>
@@ -66,15 +67,15 @@ internal static class InteropNames
     /// </summary>
     private static readonly Regex[] s_methodPatterns =
     {
-        new(@"_b__\d+(_\d+)*$", Opts),                          // <Method>b__N_M (람다 본문)
-        new(@"_g__.+_\d+(_\d+)*$", Opts),                       // <Method>g__Local|N_M (로컬 함수)
+        new(@"_b__\d+(_\d+)*$", Opts, s_regexTimeout),                          // <Method>b__N_M (람다 본문)
+        new(@"_g__.+_\d+(_\d+)*$", Opts, s_regexTimeout),                       // <Method>g__Local|N_M (로컬 함수)
     };
 
     /// <summary>
     /// 컴파일러 생성 필드의 인터롭 이름 (&lt;&gt;1__state → __1__state, &lt;&gt;t__builder, &lt;&gt;4__this, &lt;&gt;9__8_0, &lt;&gt;u__1, &lt;&gt;l__initialThreadId)
     /// 과 람다 캐시 싱글턴 &lt;&gt;9 → __9. 일반 타입에서 이 모양의 멤버는 하네스 실측으로 0건.
     /// </summary>
-    private static readonly Regex s_memberPattern = new(@"^__([0-9]|[a-z])__[A-Za-z0-9_]+$|^__9$", Opts);
+    private static readonly Regex s_memberPattern = new(@"^__([0-9]|[a-z])__[A-Za-z0-9_]+$|^__9$", Opts, s_regexTimeout);
 
     private const BindingFlags AllDeclared =
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;

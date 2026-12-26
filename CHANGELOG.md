@@ -5,6 +5,21 @@
 
 ## [Unreleased]
 
+## [1.13.2] - 2026-12-26
+
+게임 빌드는 그대로 `27621406` (`GameAssembly.dll` 110,165,504바이트)입니다.
+
+### 수정
+- **경로·파일명 안전화 강화 (`mod/TextSanitizer.cs`, `mod/CustomCharts.cs`, `mod/CustomSongModel.cs`):** 공용 `TextSanitizer.SanitizeFileName`을 추가해 경로 구분자(`/`, `\`)·금지 문자 치환, 끝 점/공백 제거, Windows 예약 장치명(`CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM1..9`, `LPT1..9`, 확장자 앞 공백 변형 포함) 접두사 방어를 적용했습니다(정상 파일명은 무할당 그대로 반환). `CustomCharts`의 빈 키 경로(`CustomDir\.json`)·덤프 파일명과 `CustomSongModel`의 `info.txt` `difficulty` 값(경로 이탈·금지 문자 방지)에 연결했습니다.
+- **정규식 타임아웃 방어 (`mod/TextSanitizer.cs`, `mod/ModHealth.cs`, `mod/InteropNames.cs`):** 모든 컴파일 정규식에 `matchTimeout`(250ms)을 부여하고 `TextSanitizer.Sanitize`에서 타임아웃 시 현재 문자열을 반환하도록 안전 처리했습니다.
+- **BMS 롱노트 틱 경계값 방어 (`mod/BmsConverter.Convert.cs`):** `Ticks`에서 비유한 `start`/`end`, `int` 범위를 벗어나는 `head`, 비유한/비양수 `meters` 값을 방어해 4/4(`1.0`)로 안전 폴백합니다.
+- **판정바 오버플로 및 기록 상한 (`mod/PlayOverlay.cs`, `mod/PlayOverlay.JudgmentBar.cs`):** `RegisterHit`에서 `double` → `float` 변환 후 `!float.IsFinite(offsetMs)`를 걸러 `±Infinity` 표시를 차단하고, 표시 최대치(`MaxVisibleTicks = 32`)를 넘는 오래된 `s_history` 항목을 정리해 메모리 상한을 보장합니다.
+
+### 검증
+- Release 빌드(`-p:SkipDeploy=true`) 경고 0 / 오류 0.
+- 오프라인 하네스(`tools/interop-harness`) 통과(종료 코드 `0`, `[PureLogic]` 실패 0건 — `SanitizeFileName`·비정상 `MeterChanges` 회귀 테스트 추가, 115 `[Guarded]` · 68 `[HarmonyPatch]` · 71 `[PatchArgs]` · 572 `[Layout]` · 684 `[Body]` · 45 `[OfflineOnly]` 실패 0개).
+- 인게임 실기 실행은 이번 패치에서 수행하지 않았습니다(`HudMotion.cs`, 판정·싱크 공식 및 보호 구역 미변경).
+
 ## [1.13.1] - 2026-12-26
 
 게임 빌드는 그대로 `27621406` (`GameAssembly.dll` 110,165,504바이트)입니다.

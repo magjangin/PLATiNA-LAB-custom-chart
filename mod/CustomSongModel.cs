@@ -144,11 +144,14 @@ internal sealed class CustomSong
                     case "난이도": case "difficulty": case "difficulties":
                     case "难度":
                         foreach (var rawDiff in value.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                            difficulties.Add(NormalizeDifficulty(rawDiff));
+                        {
+                            var safeDiff = TextSanitizer.SanitizeFileName(NormalizeDifficulty(rawDiff));
+                            if (!string.IsNullOrEmpty(safeDiff)) difficulties.Add(safeDiff);
+                        }
                         break;
                     default:
-                        var normKey = NormalizeDifficulty(key);
-                        if (BmsConverter.TryPlayLevel(value, out var lv)) levels[normKey] = lv;
+                        var normKey = TextSanitizer.SanitizeFileName(NormalizeDifficulty(key));
+                        if (!string.IsNullOrEmpty(normKey) && BmsConverter.TryPlayLevel(value, out var lv)) levels[normKey] = lv;
                         break;
                 }
             }

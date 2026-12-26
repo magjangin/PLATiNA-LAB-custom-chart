@@ -765,6 +765,41 @@ internal static partial class PureLogicTests
             }
         }
         finally { try { Directory.Delete(lockBakDir, true); } catch { } }
+
+        // v1.13.2 10회차 심층 풀코스 회귀 테스트
+        // 1) TextSanitizer.SanitizeFileName: 경로 구분자·금지 문자·끝 점/공백·Windows 예약 장치명 방어
+        foreach (var (raw, want) in new[]
+        {
+            (null, ""), ("", ""), (".", ""), ("..", ""), ("...", ""), ("   ", ""),
+            ("easy", "easy"), ("song1__FourLines_Easy", "song1__FourLines_Easy"),
+            ("CONSOLE", "CONSOLE"), ("CON1", "CON1"),
+            ("../../evil", ".._.._evil"),
+            ("a/b\\c:d*e?f\"g<h>i|j", "a_b_c_d_e_f_g_h_i_j"),
+            ("song. ", "song"),
+            ("CON", "_CON"), ("CON.", "_CON"), ("con.json", "_con.json"), ("CON .json", "_CON .json"),
+            ("PRN", "_PRN"), ("AUX", "_AUX"), ("NUL", "_NUL"), ("CONIN$", "_CONIN$"), ("CONOUT$", "_CONOUT$"),
+            ("COM1.txt", "_COM1.txt"), ("lpt9", "_lpt9"),
+        })
+        {
+            var got = TextSanitizer.SanitizeFileName(raw);
+            if (got != want) Fail($"SanitizeFileName('{raw}') = '{got}' (기대 '{want}')");
+        }
+        // 정상 파일명은 추가 할당 없이 동일 참조 반환
+        const string normalName = "song1__FourLines_Easy";
+        if (!ReferenceEquals(TextSanitizer.SanitizeFileName(normalName), normalName))
+            Fail("SanitizeFileName 정상 파일명 무할당 반환 실패");
+        // 2) BmsConverter.Convert: 비정상 MeterChanges(0/NaN)가 들어와도 Ticks 계산이 폭주·예외 없이 4/4(1.0)로 폴백
+        var badMeterChart = new BmsConverter.BmsChart { Path = "bad_meter.bms", Bpm = 120 };
+        badMeterChart.Wav["01"] = "HoldStart.wav";
+        badMeterChart.Wav["02"] = "HoldEnd.wav";
+        badMeterChart.MeterChanges[0] = 0;
+        badMeterChart.MeterChanges[1] = double.NaN;
+        badMeterChart.Objects.Add(new BmsConverter.BmsObject(0, "11", 0.0, "01", 0));
+        badMeterChart.Objects.Add(new BmsConverter.BmsObject(1, "11", 0.5, "02", 1));
+        var badMeterPpp = BmsConverter.Convert(badMeterChart, null, new[] { "11" }, null);
+        var badMeterTicks = badMeterPpp["notes"]?[0]?["ticks"]?.AsArray();
+        if (badMeterTicks == null || badMeterTicks.Count != 24)
+            Fail($"비정상 MeterChanges 롱노트 Ticks 방어 실패: count={badMeterTicks?.Count}");
         return failed;
     }
 

@@ -347,7 +347,7 @@ internal static partial class BmsConverter
     private static JsonArray Ticks(double start, double end, Dictionary<int, double> meters)
     {
         var ticks = new JsonArray();
-        if (end <= start) return ticks;
+        if (!double.IsFinite(start) || !double.IsFinite(end) || end <= start) return ticks;
         if (meters.Count == 0)
         {
             for (int i = 0; i < MaxTicksPerNote && start + i / 16.0 < end - 1e-9; i++)
@@ -359,7 +359,8 @@ internal static partial class BmsConverter
         while (from < end - 1e-9 && ticks.Count < MaxTicksPerNote)
         {
             double head = Math.Floor(from + 1e-9);
-            double length = meters.TryGetValue((int)head - 1, out var m) ? m : 1;
+            if (head < int.MinValue + 1.0 || head > int.MaxValue - 1.0) break;
+            double length = meters.TryGetValue((int)head - 1, out var m) && double.IsFinite(m) && m > 0 ? m : 1;
             double left = (head + 1 - from) * length; // 이 마디에 남은 길이
             int i = 0;
             for (; ticks.Count < MaxTicksPerNote && carry + i / 16.0 < left - 1e-9; i++)

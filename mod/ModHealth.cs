@@ -78,7 +78,7 @@ internal static class ModHealth
         CheckRequiredPatches();
     }
 
-    private static readonly Regex s_buildIdRegex = new("\"buildid\"\\s+\"(\\d+)\"", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex s_buildIdRegex = new("\"buildid\"\\s+\"(\\d+)\"", RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250));
 
     private static void LogBuildId()
     {

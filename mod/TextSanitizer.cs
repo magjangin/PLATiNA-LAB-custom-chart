@@ -10,25 +10,86 @@ namespace PLATiNALAB.Mod;
 /// </summary>
 internal static class TextSanitizer
 {
+    private static readonly TimeSpan s_regexTimeout = TimeSpan.FromMilliseconds(250);
+
     // 영문 아포스트로피 전후의 비정상 공백을 탐지하는 정규식
     // 1. 단어 + 공백 + 아포스트로피 + 공백 + 축약형 접미사 (re, t, s, m, ll, ve, d).
     //    1단계 치환으로 특수 따옴표가 모두 표준 아포스트로피(')로 통일된 뒤 실행된다.
     //    접미사 뒤에 또 따옴표가 오면 축약형이 아니라 따옴표로 감싼 글자다 ("the 'S' rank") → 건드리지 않는다.
     private static readonly Regex s_contractionRegex = new(
         @"\b([a-zA-Z]+)\s*'\s*(re|t|s|m|ll|ve|d)\b(?!')",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        s_regexTimeout);
 
     // 일반 영단어 사이의 아포스트로피 공백 교정 (예: o ' clock -> o'clock).
     // 아포스트로피 양쪽이 모두 띄어진 경우만 붙인다. 한쪽만 띄어진 것은 따옴표일 수 있다:
     //   "Rock 'n' Roll", "said 'hello'"(여는 따옴표), "'hello' world"(닫는 따옴표). 예전에는 "Rock'n' Roll"처럼 붙였다.
     private static readonly Regex s_generalApostropheRegex = new(
         @"\b([a-zA-Z]+)\s+'\s+([a-zA-Z]+)\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        s_regexTimeout);
 
     // 2개 이상의 연속된 공백 및 유니코드 특수 공백(NBSP \u00A0, 전각 공백 \u3000 등)
     private static readonly Regex s_multipleSpacesRegex = new(
         @"[\u00A0\u1680\u2000-\u200B\u202F\u205F\u3000\s]+",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        s_regexTimeout);
+
+    private static readonly char[] s_invalidFileNameChars = BuildInvalidFileNameChars();
+    private static readonly HashSet<string> s_reservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    };
+
+    private static char[] BuildInvalidFileNameChars()
+    {
+        var list = new List<char>(Path.GetInvalidFileNameChars());
+        if (!list.Contains('/')) list.Add('/');
+        if (!list.Contains('\\')) list.Add('\\');
+        return list.ToArray();
+    }
+
+    /// <summary>
+    /// 파일명 단일 세그먼트 안전화: 경로 구분자·금지 문자 치환, 끝 점/공백 제거, Windows 예약 장치명(CON·NUL·COM1..9 등) 접두사 방어.
+    /// 정상 파일명은 추가 할당 없이 그대로 돌려준다.
+    /// </summary>
+    public static string SanitizeFileName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return string.Empty;
+        bool hasInvalid = name.IndexOfAny(s_invalidFileNameChars) >= 0;
+        bool hasTrailing = name[^1] is '.' or ' ';
+        string result;
+        if (!hasInvalid && !hasTrailing)
+        {
+            result = name;
+        }
+        else
+        {
+            if (hasInvalid)
+            {
+                var buf = name.ToCharArray();
+                for (int i = 0; i < buf.Length; i++)
+                {
+                    if (Array.IndexOf(s_invalidFileNameChars, buf[i]) >= 0)
+                        buf[i] = '_';
+                }
+                result = new string(buf);
+            }
+            else
+            {
+                result = name;
+            }
+            result = result.TrimEnd('.', ' ');
+        }
+        if (result.Length == 0) return string.Empty;
+        int dot = result.IndexOf('.');
+        var stem = (dot >= 0 ? result[..dot] : result).TrimEnd(' ');
+        if (s_reservedDeviceNames.Contains(stem))
+            return "_" + result;
+        return result;
+    }
 
     private static bool IsSpaceOrZwsp(char c) => char.IsWhiteSpace(c) || c == '\u200B';
 
@@ -132,14 +193,21 @@ internal static class TextSanitizer
         }
 
         // 2. 앞뒤·연속·특수 공백(\u200B 포함)을 먼저 단일 공백으로 정규화해 \u200B 인접 아포스트로피도 축약형 교정 대상이 되게 한다
-        if (needsSpaceNorm)
-            text = s_multipleSpacesRegex.Replace(text, " ").Trim();
-
-        // 3. 아포스트로피 주변에 공백이 있을 때만 영문 축약형/단어 사이 공백 교정
-        if (hasSpaceAroundQuote)
+        try
         {
-            text = s_contractionRegex.Replace(text, "$1'$2");
-            text = s_generalApostropheRegex.Replace(text, "$1'$2");
+            if (needsSpaceNorm)
+                text = s_multipleSpacesRegex.Replace(text, " ").Trim();
+
+            // 3. 아포스트로피 주변에 공백이 있을 때만 영문 축약형/단어 사이 공백 교정
+            if (hasSpaceAroundQuote)
+            {
+                text = s_contractionRegex.Replace(text, "$1'$2");
+                text = s_generalApostropheRegex.Replace(text, "$1'$2");
+            }
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            // 정규식 시간 초과 시 현재까지 정리된 문자열을 그대로 반환
         }
 
         return text;

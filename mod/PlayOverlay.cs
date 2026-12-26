@@ -175,12 +175,14 @@ internal static partial class PlayOverlay
     /// <summary>게임 루프 스레드에서 호출. error = 게임 단위(ms), 음수 = FAST.</summary>
     public static void RegisterHit(double error, JudgmentType judgment)
     {
-        if (double.IsNaN(error) || double.IsInfinity(error)) return;
+        if (!double.IsFinite(error)) return;
+        float offsetMs = (float)-error;
+        if (!float.IsFinite(offsetMs)) return;
         lock (s_lock)
         {
             // 메인 스레드가 비우지 못하는 상황(창 비활성 등)에서도 무한히 쌓이지 않게 오래된 것부터 버린다
             if (s_pending.Count >= MaxPending) s_pending.Dequeue();
-            s_pending.Enqueue(new HitTick { OffsetMs = (float)-error, Judgment = (int)judgment, Time = -1f });
+            s_pending.Enqueue(new HitTick { OffsetMs = offsetMs, Judgment = (int)judgment, Time = -1f });
             s_hasPending = true;
         }
     }

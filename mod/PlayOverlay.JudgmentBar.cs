@@ -151,7 +151,12 @@ internal static partial class PlayOverlay
         }
 
         const int MaxVisibleTicks = 32;
-        int activeCount = Math.Min(s_history.Count, MaxVisibleTicks);
+        if (s_history.Count > MaxVisibleTicks)
+        {
+            s_history.RemoveRange(0, s_history.Count - MaxVisibleTicks);
+            s_historyVersion++;
+        }
+        int activeCount = s_history.Count;
         if (s_ticks.Count < activeCount)
         {
             while (s_ticks.Count < activeCount)
