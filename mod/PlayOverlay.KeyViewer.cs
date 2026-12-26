@@ -161,7 +161,7 @@ internal static partial class PlayOverlay
             s_keyLayoutValid = true;
             if (s_keyDrawn.Length != s_keys.Count) s_keyDrawn = new int[s_keys.Count];
             if (s_keyGlow.Length != s_keys.Count) s_keyGlow = new KeyGlow[s_keys.Count];
-            else Array.Clear(s_keyGlow);
+            else for (int i = 0; i < s_keyGlow.Length; i++) s_keyGlow[i].Reset();
             Array.Fill(s_keyDrawn, -1);
             float totalW = 0;
             for (int i = 0; i < labels.Length; i++) totalW += (i == pitchIndex ? pitchW : boxW) + (i > 0 ? gap : 0);
@@ -191,11 +191,11 @@ internal static partial class PlayOverlay
             if (before == state) continue;
             s_keyDrawn[i] = state;
             var (bg, border, text) = s_keys[i];
-            bool down = state == HudMotion.KeySteps;
+            bool down = state >= HudMotion.KeySteps;
             Color normal = ModConfig.KeyViewerNormalColor, pressed = i == pitchIndex ? ModConfig.KeyViewerPitchPressedColor : ModConfig.KeyViewerPressedColor;
             bg.color = Rgba(HudMotion.KeyMix(normal.r, pressed.r, state), HudMotion.KeyMix(normal.g, pressed.g, state),
                 HudMotion.KeyMix(normal.b, pressed.b, state), HudMotion.KeyMix(normal.a, pressed.a, state));
-            if (before >= 0 && down == (before == HudMotion.KeySteps)) continue; // 테두리·글자는 누름/뗌이 바뀔 때만
+            if (before >= 0 && down == (before >= HudMotion.KeySteps)) continue; // 테두리·글자는 누름/뗌이 바뀔 때만
             border.effectColor = down ? Rgba(1f, 1f, 1f, 0.95f) : Rgba(1f, 1f, 1f, 0.35f);
             text.color = down ? Rgba(0.05f, 0.05f, 0.05f, 1f) : Rgba(1f, 1f, 1f, 0.9f);
         }

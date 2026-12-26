@@ -28,6 +28,12 @@ namespace PLATiNALAB.Mod
         /// <summary>키를 뗀 순간의 단계.</summary>
         internal const int ReleaseStep = 5;
 
+        /// <summary>누른 첫 순간의 키 밝기 단계. 홀드 유지 단계(KeySteps)보다 한 단계 더 선명하게 뜬다.</summary>
+        internal const int TapSteps = 10;
+
+        /// <summary>누른 첫 순간의 하이라이트가 홀드 단계(KeySteps)로 가라앉는 시간(초).</summary>
+        internal const float TapSeconds = 0.05f;
+
         /// <summary>앱 시작 기준이 아닌 단조 시계(초). 관리 코드라 매 프레임 불러도 IL2CPP 호출이 없다.</summary>
         internal static double Now()
         {
@@ -49,12 +55,25 @@ namespace PLATiNALAB.Mod
             return component + (1f - component) * pop * PopWhite;
         }
 
-        /// <summary>키 색 성분: 단계 0이면 평소 색, KeySteps면 눌린 색.</summary>
+        /// <summary>키 색 성분: 단계 0이면 평소 색, KeySteps면 눌린 색, TapSteps면 눌린 색에 흰빛 강조.</summary>
         internal static float KeyMix(float normal, float pressed, int step)
         {
             if (step <= 0)
                 return normal;
-            return step >= KeySteps ? pressed : normal + (pressed - normal) * step / KeySteps;
+            if (step <= KeySteps)
+                return normal + (pressed - normal) * step / KeySteps;
+            int tap = step > TapSteps ? TapSteps : step;
+            float accent = (tap - KeySteps) / (float)(TapSteps - KeySteps) * 0.35f;
+            return pressed + (1f - pressed) * accent;
+        }
+
+        /// <summary>키를 누른 뒤 heldAge초의 단계(TapSteps → KeySteps). 음수·NaN·시간이 지난 값은 KeySteps.</summary>
+        internal static int StepWhileHeld(double heldAge)
+        {
+            if (!(heldAge >= 0d) || heldAge >= TapSeconds)
+                return KeySteps;
+            int step = KeySteps + (int)((1d - heldAge / TapSeconds) * (TapSteps - KeySteps));
+            return step > TapSteps ? TapSteps : (step < KeySteps ? KeySteps : step);
         }
 
         /// <summary>키를 뗀 뒤 age초의 단계(ReleaseStep → 0).</summary>
@@ -91,9 +110,13 @@ namespace PLATiNALAB.Mod
         private int _hits;
         private bool _visible;
         private float _mean;
+        private float _mad;
         private float _shown;
         private double _lastHitAt;
         private double _lastStepAt;
+
+        /// <summary>최근 판정 오차의 흔들림이 적을수록 1에 가깝다(0..1). MinHits 미만이면 0.</summary>
+        internal float Tightness => _hits < MinHits ? 0f : System.Math.Max(0f, 1f - _mad / 25f);
 
         internal void Add(float offsetMs, double now)
         {
@@ -103,7 +126,20 @@ namespace PLATiNALAB.Mod
                 _hits++;
             float share = 1f / _hits;
             _mean += (offsetMs - _mean) * (share > Weight ? share : Weight);
+            float dev = System.Math.Abs(offsetMs - _mean);
+            _mad += (dev - _mad) * (share > Weight ? share : Weight);
             _lastHitAt = now;
+        }
+
+        internal void Reset()
+        {
+            _hits = 0;
+            _visible = false;
+            _mean = 0f;
+            _mad = 0f;
+            _shown = 0f;
+            _lastHitAt = 0d;
+            _lastStepAt = 0d;
         }
 
         /// <summary>이번 프레임의 위치(ms)와 진하기(1 → 0). 0이면 그리지 않는다.</summary>
@@ -182,6 +218,15 @@ namespace PLATiNALAB.Mod
             float fade = idle <= OffsetTrend.HoldSeconds ? 1f : (float)(1d - (idle - OffsetTrend.HoldSeconds) / OffsetTrend.FadeSeconds);
             return (_shown - Threshold) / (1f - Threshold) * MaxAlpha * fade;
         }
+
+        internal void Reset()
+        {
+            _visible = false;
+            _level = 0f;
+            _shown = 0f;
+            _lastHitAt = 0d;
+            _lastStepAt = 0d;
+        }
     }
 
     /// <summary>키 한 칸의 밝기 단계. 누르는 동안 KeySteps, 떼면 잠깐 남았다가 0.</summary>
@@ -189,14 +234,20 @@ namespace PLATiNALAB.Mod
     {
         private bool _down;
         private bool _fading;
+        private double _pressedAt;
         private double _releasedAt;
 
         internal int Step(bool down, double now)
         {
             if (down)
             {
-                _down = true;
-                return HudMotion.KeySteps;
+                if (!_down)
+                {
+                    _down = true;
+                    _fading = false;
+                    _pressedAt = now;
+                }
+                return HudMotion.StepWhileHeld(now - _pressedAt);
             }
             if (_down)
             {
@@ -210,6 +261,14 @@ namespace PLATiNALAB.Mod
             if (step == 0)
                 _fading = false;
             return step;
+        }
+
+        internal void Reset()
+        {
+            _down = false;
+            _fading = false;
+            _pressedAt = 0d;
+            _releasedAt = 0d;
         }
     }
 }

@@ -85,22 +85,36 @@ internal static partial class PureLogicTests
         Check("강조 시작·끝", HudMotion.Pop(0f) == 1f && HudMotion.Pop(HudMotion.PopSeconds) == 0f && HudMotion.Pop(-1f) == 0f && HudMotion.Pop(float.NaN) == 0f);
         Check("흰빛 범위", HudMotion.Whiten(0.3f, 0f) == 0.3f && HudMotion.Whiten(0.3f, 1f) is > 0.3f and < 1f && HudMotion.Whiten(1f, 1f) == 1f);
         Check("키 색 양끝", HudMotion.KeyMix(0.2f, 0.9f, 0) == 0.2f && HudMotion.KeyMix(0.2f, 0.9f, HudMotion.KeySteps) == 0.9f);
+        Check("키 탭 강조", HudMotion.KeyMix(0.2f, 0.6f, HudMotion.TapSteps) is > 0.6f and < 1f
+            && HudMotion.KeyMix(0.2f, 0.6f, HudMotion.TapSteps + 5) == HudMotion.KeyMix(0.2f, 0.6f, HudMotion.TapSteps));
+        Check("누름 단계", HudMotion.StepWhileHeld(0d) == HudMotion.TapSteps
+            && HudMotion.StepWhileHeld(HudMotion.TapSeconds / 2d) is >= HudMotion.KeySteps and <= HudMotion.TapSteps
+            && HudMotion.StepWhileHeld(HudMotion.TapSeconds) == HudMotion.KeySteps
+            && HudMotion.StepWhileHeld(-0.1d) == HudMotion.KeySteps
+            && HudMotion.StepWhileHeld(double.NaN) == HudMotion.KeySteps);
         var glow = new KeyGlow();
         Check("누르기 전", glow.Step(false, 1d) == 0);
-        Check("누른 순간", glow.Step(true, 1.01d) == HudMotion.KeySteps && glow.Step(true, 2d) == HudMotion.KeySteps);
+        Check("누른 순간", glow.Step(true, 1.01d) == HudMotion.TapSteps
+            && glow.Step(true, 1.01d + HudMotion.TapSeconds) == HudMotion.KeySteps
+            && glow.Step(true, 2d) == HudMotion.KeySteps);
         Check("뗀 순간", glow.Step(false, 2.01d) == HudMotion.ReleaseStep && HudMotion.ReleaseStep < HudMotion.KeySteps);
         Check("빠지는 중", glow.Step(false, 2.01d + HudMotion.ReleaseSeconds / 2) is > 0 and < HudMotion.ReleaseStep);
-        Check("다시 누름", glow.Step(true, 2.08d) == HudMotion.KeySteps);
+        Check("다시 누름", glow.Step(true, 2.08d) == HudMotion.TapSteps);
         Check("끝", glow.Step(false, 2.09d) > 0 && glow.Step(false, 2.09d + HudMotion.ReleaseSeconds) == 0 && glow.Step(false, 2.1d) == 0);
+        glow.Step(true, 3d);
+        glow.Reset();
+        Check("키뷰어 초기화", glow.Step(false, 3.01d) == 0 && glow.Step(true, 3.02d) == HudMotion.TapSteps);
 
         // 최근 판정 평균 표시: 몇 개 쌓인 뒤 평균 자리에서 나타나고, 지나치지 않고 따라가며, 판정이 끊기면 사라진다
         var trend = new OffsetTrend();
+        Check("밀집도 초기", trend.Tightness == 0f);
         for (int i = 0; i < OffsetTrend.MinHits; i++)
         {
             Check("평균 표시 전", trend.Step(10d, out _) == 0f);
             trend.Add(20f, 10d);
         }
         Check("평균 첫 자리", trend.Step(10d, out float at) == 1f && Math.Abs(at - 20f) < 0.001f);
+        Check("밀집도 높음", trend.Tightness > 0.99f);
         trend.Add(float.NaN, 10d);
         for (int i = 0; i < 200; i++) trend.Add(-30f, 10d);
         float previous = at;
@@ -112,6 +126,11 @@ internal static partial class PureLogicTests
         }
         Check("평균 따라가기", smooth && at < -29f);
         Check("평균 사라짐", trend.Step(10d + OffsetTrend.HoldSeconds + OffsetTrend.FadeSeconds, out _) == 0f);
+        var spread = new OffsetTrend();
+        for (int i = 0; i < 40; i++) spread.Add(i % 2 == 0 ? 40f : -40f, 10d);
+        Check("밀집도 낮음", spread.Tightness >= 0f && spread.Tightness < 0.2f);
+        spread.Reset();
+        Check("평균 초기화", spread.Tightness == 0f && spread.Step(10d, out _) == 0f);
 
         // 기준선 빛: 정확한 판정이 이어질 때만 서서히 밝아지고, 빗나가면 줄며, 판정이 끊기면 사라진다
         var steady = new SteadyGlow();
@@ -130,6 +149,8 @@ internal static partial class PureLogicTests
         steady.Add(false, beat);
         Check("빛 줄어듦", steady.Step(beat + 0.3d) < lit * 0.4f);
         Check("빛 사라짐", steady.Step(beat + OffsetTrend.HoldSeconds + OffsetTrend.FadeSeconds) == 0f);
+        steady.Reset();
+        Check("빛 초기화", steady.Step(beat) == 0f);
         return failed;
     }
 
@@ -673,6 +694,26 @@ internal static partial class PureLogicTests
             Fail($"ChartTiming.AddStop 비정상 입력 차단 실패: {stopMap.ToJsonString()}");
         if (!ChartTiming.AddStop(stopMap, 1, 2, 0.5, 120, 1) || stopMap.Count != 2)
             Fail($"ChartTiming.AddStop 정상 정지 추가 실패: {stopMap.ToJsonString()}");
+        // 10회차 강화: #STOPMAX/#STOPCMD/#STOPMIN/#STOPVOL/#STOPPAN/#STOPINFO 지시어를 3자리 STOP 슬롯으로 오인하지 않아야 한다
+        var stopDirBms = BmsConverter.ParseLines(new[]
+        {
+            "#BPM 120",
+            "#STOPMAX 192",
+            "#STOPCMD 96",
+            "#STOPMIN 48",
+            "#STOPVOL 100",
+            "#STOPPAN 0",
+            "#STOPINFO test",
+            "#STOP01 96",
+            "#WAV01 ShortNote.wav",
+            "#00109:000001",
+            "#00111:01",
+        }, "stop_directives.bms");
+        if (stopDirBms.StopTable.Count != 1 || !stopDirBms.StopTable.ContainsKey("01"))
+            Fail($"#STOP 지시어 필터링 실패: keys={string.Join(',', stopDirBms.StopTable.Keys)}");
+        var stopDirChart = BmsConverter.Convert(stopDirBms, null, new[] { "11", "12", "13", "14" }, null);
+        if (stopDirChart["bpms"]!.AsObject().Count < 2)
+            Fail($"#STOP 지시어 혼합 차트에서 2자리 정지(09) 누락: {stopDirChart["bpms"]!.ToJsonString()}");
         return failed;
     }
 

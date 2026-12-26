@@ -213,8 +213,9 @@ internal static partial class PlayOverlay
             float w = vertical ? length : width, h = vertical ? width : length, rim = OffsetTrend.MarkEdge * k;
             Place(s_trendEdge, new Box(markX - rim, markY - rim, w + 2f * rim, h + 2f * rim));
             Place(s_trendMark, new Box(markX, markY, w, h));
-            s_trendEdge.color = Rgba(0f, 0f, 0f, trendAlpha * 0.6f);
-            s_trendMark.color = Rgba(1f, 1f, 1f, trendAlpha * 0.9f);
+            float tight = s_trend.Tightness;
+            s_trendEdge.color = Rgba(0f, 0f, 0f, trendAlpha * (0.45f + 0.25f * tight));
+            s_trendMark.color = Rgba(1f, 1f, 1f, trendAlpha * (0.6f + 0.35f * tight));
         }
         if (trendAlpha > 0f != s_trendShown) { s_trendShown = !s_trendShown; s_trendMark.enabled = s_trendEdge.enabled = s_trendShown; }
 

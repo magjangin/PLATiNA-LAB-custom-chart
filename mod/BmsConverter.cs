@@ -307,9 +307,11 @@ internal static partial class BmsConverter
                 if (IsValidWavSlotId(bpmKey) && bpmKey is not ("CMD" or "MAX" or "MIN" or "INFO"))
                     chart.BpmTable[bpmKey] = b;
             }
-            else if (key.StartsWith("STOP", StringComparison.Ordinal) && IsValidWavSlotId(key[4..]) && TryDouble(arg, out var stop))
+            else if (key.StartsWith("STOP", StringComparison.Ordinal) && key.Length > 4 && TryDouble(arg, out var stop))
             {
-                if (stop > 0 && stop <= MaxStopValue) chart.StopTable[key[4..]] = stop;
+                var stopKey = key[4..].Trim();
+                if (!IsValidWavSlotId(stopKey) || stopKey is "CMD" or "MAX" or "MIN" or "VOL" or "PAN" or "INFO") continue;
+                if (stop > 0 && stop <= MaxStopValue) chart.StopTable[stopKey] = stop;
                 else if (stop > MaxStopValue) Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: #{key} 값 {arg}이(가) 상한({MaxStopValue})을 넘어 무시합니다");
             }
         }

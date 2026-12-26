@@ -5,6 +5,23 @@
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-26
+
+게임 빌드는 그대로 `27621406` (`GameAssembly.dll` 110,165,504바이트)입니다.
+
+### 추가 · 개선
+- **키뷰어 탭 강조 마이크로 인터랙션 (`mod/HudMotion.cs`, `mod/PlayOverlay.KeyViewer.cs`):** 키를 누른 첫 순간 `TapSteps`(10) 흰빛 강조로 더 선명하게 뜨고 `TapSeconds`(0.05초) 동안 홀드 단계(`KeySteps`=8)로 부드럽게 가라앉습니다. `StepWhileHeld`/`KeyMix` 확장은 5개 리듬게임 모드 공통 규격(네임스페이스 제외 해시 일치)이며, 탭 강조 구간에서도 테두리·글자가 눌린 상태를 유지하도록 `state >= HudMotion.KeySteps`로 보정했습니다.
+- **최근 판정 평균 마커 밀집도 연동 (`mod/HudMotion.cs`, `mod/PlayOverlay.JudgmentBar.cs`):** `OffsetTrend.Tightness`(최근 오차 흔들림 기반 0..1)를 평균 마커(`s_trendMark`/`s_trendEdge`)의 선명도/불투명도에 은은하게 반영합니다. 판정 틱 위치와 판정 자체는 건드리지 않습니다.
+- **곡 전환/초기화 정리 (`mod/PlayOverlay.cs`, `mod/PlayOverlay.KeyViewer.cs`):** `OffsetTrend.Reset()`, `SteadyGlow.Reset()`, `KeyGlow.Reset()`을 추가하고 `Reset()`·`DestroyRoot()`·레이아웃 재초기화 경로에서 명시적으로 비웁니다.
+
+### 수정
+- **BMS `#STOP` 지시어 필터링 (`mod/BmsConverter.cs`):** `#STOPCMD`/`#STOPMAX`/`#STOPMIN`/`#STOPVOL`/`#STOPPAN`/`#STOPINFO` 지시어를 3자리 `#STOPxxx` 슬롯 키로 오인하지 않도록 `#BPM`과 동일하게 제외했습니다.
+
+### 검증
+- Release 빌드(`-p:SkipDeploy=true`) 경고 0 / 오류 0.
+- 오프라인 하네스(`tools/interop-harness`) 통과(종료 코드 `0`, `[PureLogic]` 실패 0건, 115 `[Guarded]` · 68 `[HarmonyPatch]` · 71 `[PatchArgs]` 실패 0개). `TapSteps`/`StepWhileHeld`/`KeyMix`/`OffsetTrend.Tightness`/`Reset` 및 `#STOP` 지시어 회귀 테스트 추가.
+- 인게임 실기 실행은 이번 패치에서 수행하지 않았습니다(판정·싱크 공식 및 보호 구역 미변경).
+
 ## [1.12.0] - 2026-12-25
 
 게임 빌드는 그대로 `27621406`입니다.

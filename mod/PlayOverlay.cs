@@ -95,7 +95,7 @@ internal static partial class PlayOverlay
     private static float s_screenW, s_screenH; // 프레임마다 한 번만 읽는다 (Screen.width/height는 IL2CPP 호출)
     private static (float screenW, float screenH, string[] labels, int pitchIndex, float scale) s_keyLayout; // labels는 참조 비교 (BindKeys마다 새 배열)
     private static bool s_keyLayoutValid;
-    private static int[] s_keyDrawn = Array.Empty<int>(); // 칸별로 마지막에 그린 밝기 단계 (-1 = 미정, 0 = 뗌, HudMotion.KeySteps = 누름)
+    private static int[] s_keyDrawn = Array.Empty<int>(); // 칸별로 마지막에 그린 밝기 단계 (-1 = 미정, 0 = 뗌, HudMotion.KeySteps 이상 = 누름)
     private static KeyGlow[] s_keyGlow = Array.Empty<KeyGlow>();
     private const int MaxPending = 256;
 
@@ -132,8 +132,9 @@ internal static partial class PlayOverlay
     public static void Reset()
     {
         lock (s_lock) { s_pending.Clear(); s_hasPending = false; s_history.Clear(); s_last = null; }
-        s_trend = default; // 표시는 다음 UpdateJudgmentBar가 끈다(s_trendShown 유지)
-        s_glow = default; // 위와 같다(s_glowShown 유지)
+        s_trend.Reset(); // 표시는 다음 UpdateJudgmentBar가 끈다(s_trendShown 유지)
+        s_glow.Reset(); // 위와 같다(s_glowShown 유지)
+        for (int i = 0; i < s_keyGlow.Length; i++) s_keyGlow[i].Reset();
         lock (s_keyLock) { s_laneOfKey = null; s_boundPlayer = IntPtr.Zero; s_mode = (int)LineModeType.None; s_pressed = Array.Empty<bool>(); s_labels = Array.Empty<string>(); }
         // 곡 시작마다 설정 파일을 다시 읽으므로(색·모양·위치) 그리기 캐시도 비운다
         s_barLayoutValid = false;
@@ -273,7 +274,10 @@ internal static partial class PlayOverlay
         s_center = null;
         s_trendMark = null;
         s_trendEdge = null;
+        s_trend.Reset();
         s_trendShown = false;
+        s_glow.Reset();
+        for (int i = 0; i < s_keyGlow.Length; i++) s_keyGlow[i].Reset();
         s_label = null;
         s_labelShadow = null;
         Array.Clear(s_ranges);
