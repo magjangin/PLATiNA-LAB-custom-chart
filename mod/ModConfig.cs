@@ -185,7 +185,7 @@ SmokeTest=0
         }
     }
 
-    private static readonly char[] Separators = { '=', '＝' };
+    private static readonly char[] Separators = { '=', ':', '＝', '：' };
 
     /// <summary>
     /// 무인 점검은 서버로 아무것도 보내지 않고 사람 손 없이 돌아야 한다. 올 퍼펙트는 오토 플레이가 놓친 노트를 가리므로 끈다.
@@ -287,14 +287,9 @@ SmokeTest=0
 
     private static bool Bool(string key, string v, bool fallback)
     {
-        switch (v.ToLowerInvariant())
-        {
-            case "1" or "true" or "on" or "켜짐" or "켬" or "yes" or "开" or "开启" or "是" or "对": return true;
-            case "0" or "false" or "off" or "꺼짐" or "끔" or "no" or "关" or "关闭" or "否" or "错": return false;
-            default:
-                WarnOnce($"val:{key}={v}", $"'{key}'의 값 '{v}'을(를) 켜기/끄기로 해석할 수 없어 기본값({fallback})을 사용합니다.");
-                return fallback;
-        }
+        if (TextSanitizer.TryParseSwitch(v, out bool on)) return on;
+        WarnOnce($"val:{key}={v}", $"'{key}'의 값 '{v}'을(를) 켜기/끄기로 해석할 수 없어 기본값({fallback})을 사용합니다.");
+        return fallback;
     }
 
     private static int Int(string key, string v, int fallback, int min, int max)

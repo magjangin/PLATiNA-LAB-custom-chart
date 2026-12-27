@@ -135,6 +135,25 @@ internal static class TextSanitizer
         return value;
     }
 
+    /// <summary>커스텀 모드들이 같은 뜻으로 읽는 낱말. 한 모드의 config.txt에서 되던 낱말이 다른 모드에서 "알 수 없는 값"이 되지 않게 목록을 맞춘다.</summary>
+    private static readonly HashSet<string> s_onWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "1", "true", "t", "on", "yes", "y", "enable", "enabled", "켜기", "켜짐", "켬", "사용", "활성", "활성화", "참", "트루", "예", "是", "开", "开启", "启用", "对", "オン", "有効"
+    };
+
+    private static readonly HashSet<string> s_offWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "0", "false", "f", "off", "no", "n", "disable", "disabled", "끄기", "꺼짐", "끔", "미사용", "사용안함", "사용 안함", "사용 안 함", "비활성", "비활성화", "거짓", "폴스", "아니오", "아니요", "否", "关", "关闭", "禁用", "错", "オフ", "無効"
+    };
+
+    /// <summary>config.txt의 켜기/끄기 값. 안내문이 "켜기/끄기"라고 하면서 정작 그 두 낱말을 못 읽었다. 모르는 낱말이면 false.</summary>
+    public static bool TryParseSwitch(string value, out bool on)
+    {
+        string word = (value ?? string.Empty).Trim();
+        on = s_onWords.Contains(word);
+        return on || s_offWords.Contains(word);
+    }
+
     /// <summary>
     /// 문자열의 공백 및 따옴표를 정규화한다. 정상 문자열은 단일 패스 검사 후 추가 할당 없이 그대로 돌려준다 (30차).
     /// </summary>
