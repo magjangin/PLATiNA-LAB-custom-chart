@@ -114,6 +114,8 @@ internal static partial class BmsConverter
     /// </summary>
     private static bool HasBmsExtension(string path)
     {
+        // macOS가 USB·네트워크 폴더에 남기는 부속 파일(._song_hard.bms)은 채보가 아니다. 이름순 맨 앞이라 진짜 대신 골라졌다.
+        if (System.IO.Path.GetFileName(path.AsSpan()).StartsWith("._", StringComparison.Ordinal)) return false;
         var ext = System.IO.Path.GetExtension(path.AsSpan());
         foreach (var candidate in Extensions)
             if (ext.Equals(candidate, StringComparison.OrdinalIgnoreCase)) return true;

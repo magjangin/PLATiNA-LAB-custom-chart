@@ -294,7 +294,7 @@ SmokeTest=0
 
     private static int Int(string key, string v, int fallback, int min, int max)
     {
-        if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n))
+        if (int.TryParse(TextNormalizer.ToHalfWidth(v).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n))
         {
             if (n < min || n > max)
                 WarnOnce($"range:{key}={v}", $"'{key}'의 값 {n}이(가) 범위({min}~{max})를 벗어나 {Math.Clamp(n, min, max)}(으)로 조정합니다.");
@@ -306,8 +306,7 @@ SmokeTest=0
 
     private static float Float(string key, string v, float fallback, float min, float max)
     {
-        if (v.IndexOf('.') < 0 && v.IndexOf(',') >= 0) v = v.Replace(',', '.');
-        if (float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && !float.IsNaN(n) && !float.IsInfinity(n))
+        if (float.TryParse(TextNormalizer.ToNumberText(v), NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && !float.IsNaN(n) && !float.IsInfinity(n))
         {
             if (n < min || n > max)
                 WarnOnce($"range:{key}={v}", $"'{key}'의 값 {n}이(가) 범위({min}~{max})를 벗어나 {Math.Clamp(n, min, max)}(으)로 조정합니다.");
