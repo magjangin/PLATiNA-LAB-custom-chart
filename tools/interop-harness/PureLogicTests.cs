@@ -587,6 +587,13 @@ internal static partial class PureLogicTests
         foreach (var (raw, want) in new[] { ("1 # 켜기", "1 "), ("1\u3000# 켜기", "1\u3000"), ("1\t// on", "1\t"), ("#26BFD9D9", "#26BFD9D9"), ("a#b", "a#b"), ("http://x", "http://x"), ("", "") })
             if (TextSanitizer.StripInlineComment(raw) != want) Fail($"StripInlineComment('{raw}') = '{TextSanitizer.StripInlineComment(raw)}' (기대 '{want}')");
         if (TextSanitizer.NormalizeKey("Auto Play") != "autoplay" || TextSanitizer.NormalizeKey("OfflineMode\u3000") != "offlinemode") Fail("설정 키 정규화 실패");
+        // 다른 커스텀 모드의 config.txt에서 되던 켜기/끄기 낱말 (안내문의 "켜기/끄기" 자체를 못 읽었다)
+        foreach (var word in new[] { "1", "ON", "켜기", "켬", "사용", "활성", "예", "开", "启用", "有効", "t" })
+            if (!TextSanitizer.TryParseSwitch(word, out var on) || !on) Fail($"TryParseSwitch('{word}')가 켜기가 아님");
+        foreach (var word in new[] { "0", "Off", "끄기", "끔", "사용안함", "사용 안 함", "미사용", "아니오", "关", "禁用", "無効", "f" })
+            if (!TextSanitizer.TryParseSwitch(word, out var on) || on) Fail($"TryParseSwitch('{word}')가 끄기가 아님");
+        foreach (var word in new[] { "", "2", "켜 기" })
+            if (TextSanitizer.TryParseSwitch(word, out _)) Fail($"TryParseSwitch('{word}')를 받아들임");
         // 58차: BGA 레이어2(0A)·지뢰(D1) 오브젝트가 #WAV01 music.ogg로 해석돼 BGM 시작 위치를 당기던 문제
         foreach (var ch in new[] { "04", "06", "07", "0A", "0B", "0E", "D1", "E9", "SC", "03", "08", "09" })
             if (!BmsConverter.IsNonAudioChannel(ch)) Fail($"IsNonAudioChannel({ch}) = false (비오디오 기대)");
