@@ -29,7 +29,7 @@ internal static class MediaDuration
         try
         {
             Span<byte> magic = stackalloc byte[4];
-            using var fs = File.OpenRead(path);
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             bool isRiff = fs.Read(magic) == 4 && magic.SequenceEqual("RIFF"u8);
             fs.Position = 0;
             return isRiff ? ReadWav(fs) : ReadOgg(fs);
@@ -117,7 +117,7 @@ internal static class MediaDuration
     {
         try
         {
-            using var fs = File.OpenRead(path);
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             return ReadOgg(fs);
         }
         catch (Exception e) { Core.Log.Warning($"[MediaDuration] ogg 길이 읽기 실패: {e.Message}"); return null; }
@@ -176,7 +176,7 @@ internal static class MediaDuration
     {
         try
         {
-            using var fs = File.OpenRead(path);
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             var moov = FindBox(fs, 0, fs.Length, "moov"u8);
             if (moov == null) return null;
             var mvhd = FindBox(fs, moov.Value.start, moov.Value.end, "mvhd"u8);

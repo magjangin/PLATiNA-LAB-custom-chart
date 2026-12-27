@@ -227,6 +227,17 @@ internal static partial class PureLogicTests
                 failed++;
             }
         }
+        // 편집기가 쓰기로 열어 둔 파일: 곡 파일은 읽고, config.txt(TryReadAllLines)는 일부러 실패해 이전 값을 지킨다
+        using (new FileStream(lockedPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+        {
+            var openLines = EncodingHelper.ReadAllLinesSafe(lockedPath);
+            if (openLines.Length != 1 || openLines[0] != "AutoPlay=1" || EncodingHelper.ReadAllBytesShared(lockedPath).Length != 10
+                || EncodingHelper.TryReadAllLines(lockedPath, out _, out _))
+            {
+                Console.WriteLine($"   [FAIL Encoding:open] 열려 있는 파일 처리 실패 (줄 {openLines.Length})");
+                failed++;
+            }
+        }
         return failed;
     }
 

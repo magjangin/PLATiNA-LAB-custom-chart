@@ -119,7 +119,7 @@ internal static class CustomMedia
         }
 
         byte[] bytes;
-        try { bytes = File.ReadAllBytes(path); }
+        try { bytes = EncodingHelper.ReadAllBytesShared(path); }
         catch (Exception e)
         {
             Core.Log.Warning($"[CustomMedia] 음원 파일 읽기 실패 ({path}): {e.Message}");
@@ -389,7 +389,7 @@ internal static class CustomMedia
         }
 
         byte[] bytes;
-        try { bytes = File.ReadAllBytes(path); }
+        try { bytes = EncodingHelper.ReadAllBytesShared(path); }
         catch (Exception e)
         {
             // 59차: 읽기 실패(권한 없음·다른 프로그램이 잠금)는 실패 목록에 넣지 않아, 배너를 그릴 때마다 stat + 전체 읽기 + 경고가
