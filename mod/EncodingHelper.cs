@@ -25,14 +25,30 @@ internal static class EncodingHelper
     /// 파일 바이트를 분석하여 적절한 인코딩으로 모든 줄을 읽어온다.
     /// I/O 오류 시 false와 오류 메시지를 돌려주고, 디코딩 예외 시에만 메모리 UTF-8 폴백을 수행한다.
     /// </summary>
-    public static bool TryReadAllLines(string path, out string[] lines, out string error)
+    public static bool TryReadAllLines(string path, out string[] lines, out string error) => TryReadAllLines(path, File.ReadAllBytes, out lines, out error);
+
+    /// <summary>
+    /// 곡 파일(채보·이미지·info.txt)을 읽는다. File.ReadAllBytes는 쓰기 공유를 허용하지 않아, 편집기나 변환기가 파일을 열어 둔 동안
+    /// 곡을 고르면 "다른 프로세스에서 사용 중"으로 실패했다. 설정 파일에는 쓰지 말 것: 저장하는 중에 반쯤 읽으면 값이 기본값으로 돌아간다.
+    /// </summary>
+    public static byte[] ReadAllBytesShared(string path)
+    {
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using (var buffer = new MemoryStream((int)Math.Min(stream.Length, int.MaxValue)))
+        {
+            stream.CopyTo(buffer);
+            return buffer.Length == buffer.Capacity ? buffer.GetBuffer() : buffer.ToArray();
+        }
+    }
+
+    private static bool TryReadAllLines(string path, Func<string, byte[]> read, out string[] lines, out string error)
     {
         error = null;
         if (string.IsNullOrEmpty(path) || !File.Exists(path)) { lines = Array.Empty<string>(); return true; }
         byte[] bytes;
         try
         {
-            bytes = File.ReadAllBytes(path);
+            bytes = read(path);
         }
         catch (Exception e)
         {
@@ -64,13 +80,13 @@ internal static class EncodingHelper
     }
 
     /// <summary>
-    /// 파일 바이트를 분석하여 적절한 인코딩으로 모든 줄을 읽어온다.
+    /// 곡 파일(BMS·info.txt)을 적절한 인코딩으로 모든 줄을 읽어온다. 다른 프로그램이 열어 둔 파일도 읽는다.
     /// 1. UTF-8 BOM 또는 유효한 UTF-8 바이트 시퀀스 검사
     /// 2. 실패 시 Shift-JIS(CP932) / 한국어 CP949 / 중국어 GBK(CP936) / Big5(CP950) 중 점수가 가장 높은 것 (DetectEncoding)
     /// </summary>
     public static string[] ReadAllLinesSafe(string path)
     {
-        if (TryReadAllLines(path, out var lines, out var error)) return lines;
+        if (TryReadAllLines(path, ReadAllBytesShared, out var lines, out var error)) return lines;
         Core.Log.Warning($"[EncodingHelper] {path} 읽기 실패: {error}");
         return Array.Empty<string>();
     }

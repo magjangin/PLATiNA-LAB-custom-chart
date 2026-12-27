@@ -341,7 +341,7 @@ internal static class CustomCharts
                 if (TryGetCache(s_jsonCache, jsonKey, stamp, out var cachedData)) return ToStream(cachedData);
                 if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
 
-                var chart = CustomSongs.PrepareChart(File.ReadAllBytes(chartPath), bytes, song);
+                var chart = CustomSongs.PrepareChart(EncodingHelper.ReadAllBytesShared(chartPath), bytes, song);
                 StoreCache(s_jsonCache, jsonKey, stamp, chart);
                 Core.Log.Msg($"[CustomCharts] 커스텀 곡 차트 적용: {song.Key} '{song.Song.Title}' ({chart.Length} bytes)");
                 return ToStream(chart);
@@ -373,7 +373,7 @@ internal static class CustomCharts
                 var stamp = StampOf(customPath);
                 if (TryGetCache(s_jsonCache, customPath, stamp, out var cachedData)) return ToStream(cachedData);
 
-                var custom = File.ReadAllBytes(customPath);
+                var custom = EncodingHelper.ReadAllBytesShared(customPath);
                 StoreCache(s_jsonCache, customPath, stamp, custom);
                 Core.Log.Msg($"[CustomCharts] 커스텀 차트 적용: {key} ({custom.Length} bytes)");
                 return ToStream(custom);
