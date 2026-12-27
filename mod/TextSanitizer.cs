@@ -149,7 +149,7 @@ internal static class TextSanitizer
     /// <summary>config.txt의 켜기/끄기 값. 안내문이 "켜기/끄기"라고 하면서 정작 그 두 낱말을 못 읽었다. 모르는 낱말이면 false.</summary>
     public static bool TryParseSwitch(string value, out bool on)
     {
-        string word = (value ?? string.Empty).Trim();
+        string word = TextNormalizer.ToHalfWidth(value ?? string.Empty).Trim();
         on = s_onWords.Contains(word);
         return on || s_offWords.Contains(word);
     }

@@ -96,7 +96,7 @@ internal static class EncodingHelper
         using var ms = new MemoryStream(bytes, writable: false);
         using var reader = new StreamReader(ms, encoding, detectEncodingFromByteOrderMarks: true);
         var lines = new List<string>(Math.Clamp(bytes.Length / 40, 8, 4096));
-        while (reader.ReadLine() is { } line) lines.Add(line);
+        while (reader.ReadLine() is { } line) lines.Add(TextNormalizer.Compose(line)); // 맥에서 만든 파일의 자모 분리
         return lines.ToArray();
     }
 

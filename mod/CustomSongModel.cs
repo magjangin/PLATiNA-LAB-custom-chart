@@ -85,7 +85,7 @@ internal sealed class CustomSong
             Id = $"{CustomSongs.IdPrefix}{number:D3}",
             Number = number,
             Folder = folder,
-            Title = Path.GetFileName(folder),
+            Title = TextNormalizer.Compose(Path.GetFileName(folder)), // 맥에서 압축한 폴더는 한글 이름이 자모로 풀려 있다
         };
         var difficulties = new List<string>();
         var levels = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

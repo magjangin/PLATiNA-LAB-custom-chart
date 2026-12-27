@@ -152,6 +152,8 @@ static partial class P
             (new[] { "song_hard2.bme", "song_easy2.bme" }, "hard", "song_hard2.bme"),     // 숫자에서 낱말을 끊음
             (new[] { "曲_简单.bms", "曲_困难.bms" }, "hard", "曲_困难.bms"),                 // 중국어 별칭은 부분 문자열
             (new[] { "곡 하드.bms", "곡 이지.bms" }, "easy", "곡 이지.bms"),
+            (new[] { "._song_hard.bms", "song_hard.bms" }, "hard", "song_hard.bms"),       // macOS 부속 파일은 채보가 아님
+            (new[] { "._hwa2.bms", "hwa2.bms" }, "easy", "hwa2.bms"),
         };
         int failed = 0;
         foreach (var (files, difficulty, expected) in cases)

@@ -109,7 +109,9 @@ internal static partial class CustomSongs
         for (int i = 0; i < rawDirs.Length; i++)
         {
             var dir = rawDirs[i];
-            if (!Path.GetFileName(dir).StartsWith(".", StringComparison.Ordinal))
+            var dirName = Path.GetFileName(dir);
+            // __MACOSX: 맥에서 만든 zip을 풀면 생기는 부속 폴더(진짜 곡 없음)
+            if (!dirName.StartsWith(".", StringComparison.Ordinal) && !dirName.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase))
                 folders.Add(dir);
         }
         folders.Sort(StringComparer.OrdinalIgnoreCase);

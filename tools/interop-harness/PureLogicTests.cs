@@ -594,6 +594,12 @@ internal static partial class PureLogicTests
         // 56차: info.txt 키의 탭·전각 공백·NBSP·ZWSP 제거
         foreach (var (raw, want) in new[] { ("곡 제목", "곡제목"), ("曲\t名", "曲名"), ("곡\u3000제목", "곡제목"), (" Title\u00A0", "title"), ("BPM\u200B", "bpm") })
             if (TextSanitizer.NormalizeKey(raw) != want) Fail($"NormalizeKey('{raw}') = '{TextSanitizer.NormalizeKey(raw)}' (기대 '{want}')");
+        // 전각 숫자·쉼표 소수점·맥에서 풀어 쓴 한글 (게임 안의 .NET에서는 string.Normalize가 아무것도 바꾸지 않아 직접 처리한다)
+        foreach (var (raw, want) in new[] { ("１．５", "1.5"), ("1,5", "1.5"), ("－３", "-3"), ("\u22123", "-3"), ("1,000.5", "1,000.5"), ("\u300030\u3000", "30") })
+            if (TextNormalizer.ToNumberText(raw) != want) Fail($"ToNumberText('{raw}') = '{TextNormalizer.ToNumberText(raw)}' (기대 '{want}')");
+        foreach (var (raw, want) in new[] { ("\u1112\u1169\u11AF\u1103\u1173\u1101\u1173\u11C0", "홀드끝"), ("\u110C\u1166\u1106\u1169\u11A8", "제목"), ("か\u3099", "が"), ("제목 abc", "제목 abc") })
+            if (TextNormalizer.Compose(raw) != want) Fail($"Compose('{raw}') = '{TextNormalizer.Compose(raw)}' (기대 '{want}')");
+        if (!TextSanitizer.TryParseSwitch("１", out var fullOn) || !fullOn || !TextSanitizer.TryParseSwitch("ＯＦＦ", out var fullOff) || fullOff) Fail("전각 켜기/끄기");
         // 57차: config.txt 줄 끝 주석 (52차 규칙 + 전각 공백 앞 주석), 색 값 #RRGGBB 보존
         foreach (var (raw, want) in new[] { ("1 # 켜기", "1 "), ("1\u3000# 켜기", "1\u3000"), ("1\t// on", "1\t"), ("#26BFD9D9", "#26BFD9D9"), ("a#b", "a#b"), ("http://x", "http://x"), ("", "") })
             if (TextSanitizer.StripInlineComment(raw) != want) Fail($"StripInlineComment('{raw}') = '{TextSanitizer.StripInlineComment(raw)}' (기대 '{want}')");
