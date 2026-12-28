@@ -33,7 +33,7 @@ Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.3(`net6`) 기반이�
 ## Do-Not-Touch 보호 구역 & 10회차 감사 요약 (v1.13.6, 2026-12-28)
 
 - **보호 구역(임의 리팩토링 금지):** `ChartTiming`·`TimingProbe`의 게임 동일 박자 공식, `CustomCharts.Process` 원본 `CryptoStream` 끝까지 읽기, `CustomSongs.Inject` 카탈로그 주입 및 `CustomSections` `SectionCache` 채우기, `SongService.ApplyUserSongs`·`SongOwnershipStore` 온라인 보유 기록 재현(미보유 DLC 무조건 해금 금지), `SoundData.Dispose` 중복 해제 차단, `PersonalAgendaToastBoard.Init` 오프라인 알림판 숨김, `[OfflineOnly]` + 첫 호출 `Offline.Enabled`/`ShouldBlockQuit` 게이트, `PlayOverlay` 제로 할당 구조체(`Rgba`/`Vec2`/`Box`/`MathF`), `AutoPlay` 온라인 공식 곡 차단, `BGAPlayer.SetClip`의 `Path.GetFullPath(path)`(`SmokeTest.cs`의 `video.url` 대조와 결합 — `file://` URI 임의 전환 금지).
-- **`v1.13.6`:** STARGAZER 차트의 롱노트 이름(`hold 시작`·`hold 끝`)을 읽음. 롱노트 이름 목록은 DEFLATE·PIU·STARGAZER와 함께 고칠 것. 게시 전 `tools\smoke.ps1` PASS(커스텀 552노트·다시 하기·공식 233노트, 놓침 0).
+- **`v1.13.6`:** STARGAZER 차트의 롱노트 이름(`hold 시작`·`hold 끝`)을 읽음. 롱노트 이름 목록은 DEFLATE·PIU·STARGAZER와 함께 고칠 것. 게시 전 `tools\smoke.ps1` PASS(커스텀 552노트·다시 하기·공식 233노트, 놓침 0). `hold 시작`·`hold 끝`으로만 적은 시험 곡도 게임 안에서 롱노트 20개로 확인. 시험 곡을 `hwa`에 넣으면 `UserData\PLATiNALAB\song_ids.json`에 번호가 남으니 끝나고 되돌릴 것.
 - **`v1.13.5`:** 맥에서 온 곡(`._*` 부속 파일·`__MACOSX`·풀어 쓴 한글)과 전각 설정값을 읽음. 게임 안의 .NET은 Invariant라 `string.Normalize`가 원문을 그대로 돌려주므로 `TextNormalizer`를 쓸 것.
 - **`v1.13.4`:** 다른 프로그램이 쓰기로 연 곡 파일(채보·`info.txt`·음원·커버)도 `EncodingHelper.ReadAllBytesShared`로 읽음. `config.txt`는 저장이 끝난 뒤에만 읽도록 일부러 그대로 둠.
 - **`v1.13.3`:** `config.txt`의 켜기/끄기 낱말과 구분자를 다른 커스텀 모드와 같은 목록으로 맞춤(`TextSanitizer.TryParseSwitch`, 하네스가 확인).
