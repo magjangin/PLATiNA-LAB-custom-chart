@@ -6,7 +6,7 @@
 
 실제 게임에서 확인한 것은 [CHANGELOG.md](../../CHANGELOG.md) 1.8.0·1.9.0 항목에 있다.
 
-- **게임을 켜지 않고 새 인터롭 만드는 법 (다음 업데이트 때 재사용):** 게임의 `Cpp2IL.exe --game-path <게임> --exe-name "PLATiNA LAB" --output-as dummydll --use-processor attributeanalyzer,attributeinjector,callanalyzer --output-to <임시>` → `OneMoreMix-unity-il2cpp`의 `tools/InteropGen`(커밋 `3172467` 시점 소스, MelonLoader 0.7.3용. 이후 고친 것은 0.7.5용이라 빌드되지 않는다)으로 생성. 두 단계 합쳐 1분 남짓이다. 결과 폴더를 `-p:GameRoot=`와 `PLATINALAB_GAME`으로 넘기면 빌드와 하네스를 돌릴 수 있다. 메서드 본문은 `--output-as isil`로 본다.
+- **게임을 켜지 않고 새 인터롭 만드는 법 (다음 업데이트 때 재사용):** 게임의 `Cpp2IL.exe --game-path <게임> --exe-name "PLATiNA LAB" --output-as dummydll --use-processor attributeanalyzer,attributeinjector,callanalyzer --output-to <임시>` → 로컬에만 보관하는 interop 생성 도구(MelonLoader 0.7.3용)로 생성. 두 단계 합쳐 1분 남짓이다. 결과 폴더를 `-p:GameRoot=`와 `PLATINALAB_GAME`으로 넘기면 빌드와 하네스를 돌릴 수 있다. 메서드 본문은 `--output-as isil`로 본다.
 - **업데이트 뒤 점검:** 빌드 → 하네스 → `tools\smoke.ps1`. 이식할 때 컴파일·하네스는 통과하고 실기에서만 드러난 멈춤이 셋(구간 표, 암호화 스트림, 오프라인 장착 항목), 멈추지는 않지만 기능이 빠진 것이 하나(오프라인 미리듣기) 있었다. 점검이 통과하면 7번의 "사람이 봐야 하는 것"만 남는다.
 
 ## 7. 남은 확인과 할 일
