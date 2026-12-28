@@ -15,6 +15,7 @@
     <Compile Include="..\..\mod\TextSanitizer.cs" Link="TextSanitizer.cs" />
     <Compile Include="..\..\mod\TextNormalizer.cs" Link="TextNormalizer.cs" />
     <Compile Include="..\..\mod\EncodingHelper.cs" Link="EncodingHelper.cs" />
+    <Compile Include="..\..\mod\BmsControlFlow.cs" Link="BmsControlFlow.cs" />
     <Compile Include="..\..\mod\BmsConverter.cs" Link="BmsConverter.cs" />
     <Compile Include="..\..\mod\BmsConverter.Convert.cs" Link="BmsConverter.Convert.cs" />
     <Compile Include="..\..\mod\ChartTiming.cs" Link="ChartTiming.cs" />

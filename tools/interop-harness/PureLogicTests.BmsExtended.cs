@@ -200,6 +200,36 @@ internal static partial class PureLogicTests
             failed++;
         }
 
+        // #SWITCH도 맞는 CASE 하나만 (예전에는 모든 CASE의 노트가 겹쳐 들어갔다, v1.13.7)
+        var switchPath = Path.Combine(tmp, "switch.bms");
+        File.WriteAllText(switchPath, string.Join('\n',
+            "#BPM 120",
+            "#WAV01 ShortNote.wav",
+            "#RANDOM 2",
+            "#IF 1",
+            "#00111:0100",
+            "#ENDIF",
+            "#IF 2",
+            "#00112:0100",
+            "#ENDIF",
+            "#ENDRANDOM",
+            "#SWITCH 2",
+            "#CASE 2",
+            "#00112:0100",
+            "#SKIP",
+            "#CASE 1",
+            "#00113:0100",
+            "#SKIP",
+            "#DEF",
+            "#00112:0100",
+            "#ENDSW"));
+        var switchCh = string.Join(",", BmsConverter.Parse(switchPath).Objects.Select(o => o.Channel).OrderBy(c => c));
+        if (switchCh != "11,13")
+        {
+            Console.WriteLine($"   [FAIL BmsSwitch] channels={switchCh} (기대 11,13)");
+            failed++;
+        }
+
         var bomSpacePath = Path.Combine(tmp, "bom_space.bms");
         File.WriteAllBytes(bomSpacePath, new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes("   #TITLE BOM   Song\n#BPM 120\n#WAV01 ShortNote.wav\n   #00111:0100\n")).ToArray());
         var bomSpaceChart = BmsConverter.Parse(bomSpacePath);

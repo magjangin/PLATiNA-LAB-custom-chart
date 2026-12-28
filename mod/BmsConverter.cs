@@ -194,92 +194,13 @@ internal static partial class BmsConverter
         var chart = new BmsChart { Path = path };
         var dataLines = headerOnly ? null : new List<(int measure, string channel, string data)>();
 
-        // #RANDOM n / #IF k / #ELSEIF / #ELSE / #ENDIF(#IFEND) / #ENDRANDOM: 중첩 분기를 스택으로 추적한다.
-        var randomStack = new Stack<int>();
-        var ifStack = new Stack<(bool outerSkip, bool branchTaken, bool active, int randomDepth)>();
-        int loggedRoll = 1;
-        bool skipping = false, sawRandom = false;
+        // 갈래(#RANDOM/#IF·#SWITCH)는 늘 같은 하나만 남긴다. 풀지 않으면 모든 갈래의 노트가 겹친다.
+        var activeLines = BmsControlFlow.Apply(lines as string[] ?? new List<string>(lines).ToArray(), out var branches);
 
-        foreach (var raw in lines)
+        foreach (var raw in activeLines)
         {
             var line = raw.Trim().TrimStart('\uFEFF').Trim();
             if (!line.StartsWith("#", StringComparison.Ordinal)) continue;
-
-            if (IsDirective(line, "#ENDIF") || IsDirective(line, "#IFEND"))
-            {
-                if (ifStack.Count > 0)
-                {
-                    var popped = ifStack.Pop();
-                    while (randomStack.Count > popped.randomDepth) randomStack.Pop();
-                }
-                skipping = ifStack.Count > 0 && !ifStack.Peek().active;
-                continue;
-            }
-            if (IsDirective(line, "#ENDRANDOM"))
-            {
-                int minDepth = ifStack.Count > 0 ? ifStack.Peek().randomDepth : 0;
-                if (randomStack.Count > minDepth) randomStack.Pop();
-                continue;
-            }
-            if (IsDirective(line, "#RANDOM"))
-            {
-                sawRandom = true;
-                if (!skipping)
-                {
-                    loggedRoll = 1;
-                    randomStack.Push(1);
-                }
-                continue;
-            }
-            if (IsDirective(line, "#SETRANDOM"))
-            {
-                sawRandom = true;
-                if (!skipping)
-                {
-                    int fixedRoll = int.TryParse(line[10..].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var r) && r > 0 ? r : 1;
-                    loggedRoll = fixedRoll;
-                    randomStack.Push(fixedRoll);
-                }
-                continue;
-            }
-            if (IsDirective(line, "#ELSEIF"))
-            {
-                sawRandom = true;
-                if (ifStack.Count > 0)
-                {
-                    var (outerSkip, taken, _, randomDepth) = ifStack.Pop();
-                    while (randomStack.Count > randomDepth) randomStack.Pop();
-                    int roll = randomStack.Count > 0 ? randomStack.Peek() : 1;
-                    bool matched = !outerSkip && !taken && IsRolledBranch(line[7..], roll);
-                    ifStack.Push((outerSkip, taken || matched, matched, randomDepth));
-                    skipping = !matched;
-                }
-                continue;
-            }
-            if (IsDirective(line, "#ELSE"))
-            {
-                sawRandom = true;
-                if (ifStack.Count > 0)
-                {
-                    var (outerSkip, taken, _, randomDepth) = ifStack.Pop();
-                    while (randomStack.Count > randomDepth) randomStack.Pop();
-                    bool active = !outerSkip && !taken;
-                    ifStack.Push((outerSkip, true, active, randomDepth));
-                    skipping = !active;
-                }
-                continue;
-            }
-            if (IsDirective(line, "#IF"))
-            {
-                sawRandom = true;
-                bool outerSkip = skipping;
-                int roll = randomStack.Count > 0 ? randomStack.Peek() : 1;
-                bool matched = !outerSkip && IsRolledBranch(line[3..], roll);
-                ifStack.Push((outerSkip, matched, matched, randomStack.Count));
-                skipping = !matched;
-                continue;
-            }
-            if (skipping) continue;
 
             // #mmmcc:data — 채널 데이터 (오브젝트 폭은 헤더를 다 읽은 뒤 정한다)
             if (line.Length > 7 && line[6] == ':'
@@ -320,8 +241,8 @@ internal static partial class BmsConverter
             }
         }
 
-        if (sawRandom && !headerOnly)
-            Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: #RANDOM/#IF가 있어 고정 분기({loggedRoll}번)만 변환합니다 (다른 분기의 노트는 무시)");
+        if (branches.HasControlFlow && !headerOnly)
+            Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: {branches.Describe()}");
         if (headerOnly) return chart;
 
         int width = 2;
@@ -403,9 +324,6 @@ internal static partial class BmsConverter
             if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z'))) return false;
         return true;
     }
-
-    private static bool IsRolledBranch(string arg, int roll) =>
-        int.TryParse(arg.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var branch) && branch == roll;
 
     /// <summary>
     /// 값이 #WAV 번호가 아닌 채널. 오디오 채널은 01(BGM)과 1x·2x(노트)·3x·4x(투명 노트)·5x·6x(롱노트)뿐이다.
