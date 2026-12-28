@@ -119,7 +119,7 @@ Other names (`normal`, `简单`, `困难`, `专家`, `进阶`, etc.) are normali
   - Files per difficulty: A BMS whose file name contains a difficulty name (`song_hard.bms`, `song[HD].bms`, `曲_困难.bms`, etc.) is used; if there is none, the first BMS in name order is used. English names and aliases (`ez`, `hd`, `ex`, `sp`, etc.) must match a **whole word** separated by `_`, `[`, spaces, digits and so on (the `ex` in `next.bms` does not count). Exact difficulty names take priority over aliases.
   - Note roles are assigned by the `#WAV` keysound name:
     - Short note: `ShortNote.wav`, `단노트`, `单点`
-    - Long note start: `LongNote 홀드 시작.wav`, `HoldStart`, `长条开始`, `长按开始`
+    - Long note start: `LongNote 홀드 시작.wav`, `hold 시작.wav`, `HoldStart`, `长条开始`, `长按开始`
     - Long note end: `LongNote 홀드 끝.wav`, `HoldEnd`, `长条结束`, `长按结束`
     - Pitch note: `PitchNote.wav`, `피치`, `滑音`, `音高`
   - `#RANDOM`/`#IF`/`#ELSEIF`/`#ELSE`/`#ENDIF` (`#IFEND`)/`#ENDRANDOM`: Nested branches are supported, and `#RANDOM` converts only **branch 1** (branch `N` when `#SETRANDOM N` is specified).

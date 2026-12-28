@@ -227,6 +227,20 @@ internal static partial class PureLogicTests
             failed++;
         }
 
+        // STARGAZER 차트의 홀드 표기(hold 시작 / hold 끝)
+        var sgHoldPath = Path.Combine(tmp, "stargazer_hold.bms");
+        File.WriteAllText(sgHoldPath, string.Join('\n',
+            "#BPM 120",
+            "#WAV001 hold 시작.wav",
+            "#WAV002 hold 끝.wav",
+            "#00111:001002"));
+        var sgHoldNotes = BmsConverter.Convert(BmsConverter.Parse(sgHoldPath), null, new[] { "11" }, null)["notes"]!.AsArray();
+        if (sgHoldNotes.Count != 1 || sgHoldNotes[0]!["endPosition"] == null)
+        {
+            Console.WriteLine($"   [FAIL BmsStargazerHoldName] hold 시작/hold 끝 롱노트 인식 실패: count={sgHoldNotes.Count}");
+            failed++;
+        }
+
         // 28차: #LNOBJ 소문자/여분 길이 정규화 + 대문자 채널 데이터 매칭
         var lnObjCasePath = Path.Combine(tmp, "lnobj_case.bms");
         File.WriteAllText(lnObjCasePath, string.Join('\n',
