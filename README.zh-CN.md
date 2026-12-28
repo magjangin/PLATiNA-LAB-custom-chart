@@ -119,7 +119,7 @@ patterner : me
   - 各难度的文件：使用文件名中包含难度名（`song_hard.bms`、`song[HD].bms`、`曲_困难.bms` 等）的 BMS，没有时使用按名称排序的第一个 BMS。英文名称和别名（`ez`、`hd`、`ex`、`sp` 等）必须与以 `_`、`[`、空格、数字等分隔的**整个单词**一致（`next.bms` 中的 `ex` 不算）。准确的难度名优先于别名。
   - 通过 `#WAV` 键音名称指定音符的作用：
     - 单键：`ShortNote.wav`、`단노트`、`单点`
-    - 长条开始：`LongNote 홀드 시작.wav`、`HoldStart`、`长条开始`、`长按开始`
+    - 长条开始：`LongNote 홀드 시작.wav`、`hold 시작.wav`、`HoldStart`、`长条开始`、`长按开始`
     - 长条结束：`LongNote 홀드 끝.wav`、`HoldEnd`、`长条结束`、`长按结束`
     - 滑音音符：`PitchNote.wav`、`피치`、`滑音`、`音高`
   - `#RANDOM`/`#IF`/`#ELSEIF`/`#ELSE`/`#ENDIF`（`#IFEND`）/`#ENDRANDOM`：支持嵌套分支，`#RANDOM` 只转换**第 1 个分支**（指定 `#SETRANDOM N` 时为第 `N` 个分支）。

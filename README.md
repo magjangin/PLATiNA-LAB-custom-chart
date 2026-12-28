@@ -117,7 +117,7 @@ patterner : me
   - 난이도별 파일: 파일명에 난이도 이름(`song_hard.bms`, `song[HD].bms`, `曲_困难.bms` 등)이 든 BMS를 쓰고, 없으면 이름순 첫 BMS를 씁니다. 영문 이름·별칭(`ez`, `hd`, `ex`, `sp` 등)은 `_`, `[`, 공백, 숫자 등으로 나뉜 **낱말 전체**가 같아야 합니다(`next.bms`의 `ex`는 해당 없음). 정확한 난이도 이름이 별칭보다 우선합니다.
   - `#WAV` 키음 이름으로 노트 역할을 지정합니다:
     - 단노트: `ShortNote.wav`, `단노트`, `单点`
-    - 롱노트 시작: `LongNote 홀드 시작.wav`, `HoldStart`, `长条开始`, `长按开始`
+    - 롱노트 시작: `LongNote 홀드 시작.wav`, `hold 시작.wav`, `HoldStart`, `长条开始`, `长按开始`
     - 롱노트 끝: `LongNote 홀드 끝.wav`, `HoldEnd`, `长条结束`, `长按结束`
     - 피치 노트: `PitchNote.wav`, `피치`, `滑音`, `音高`
   - `#RANDOM`/`#IF`/`#ELSEIF`/`#ELSE`/`#ENDIF`(`#IFEND`)/`#ENDRANDOM`: 중첩 분기를 지원하며 `#RANDOM`은 **1번 분기**(`#SETRANDOM N` 지정 시 `N`번 분기)만 변환합니다.

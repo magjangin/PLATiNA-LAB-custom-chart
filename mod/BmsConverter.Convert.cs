@@ -403,11 +403,12 @@ internal static partial class BmsConverter
         if (normalized.Contains("pitch", StringComparison.Ordinal) || normalized.Contains("피치", StringComparison.Ordinal) ||
             normalized.Contains("滑音", StringComparison.Ordinal) || normalized.Contains("音高", StringComparison.Ordinal))
             return Role.Pitch;
-        if (normalized.Contains("홀드시작", StringComparison.Ordinal) || normalized.Contains("holdstart", StringComparison.Ordinal) ||
+        // "hold 시작"은 STARGAZER 차트의 표기다. 차트를 옮겨 와도 롱노트로 읽는다(커스텀 모드 네 곳이 같은 이름을 받는다).
+        if (normalized.Contains("홀드시작", StringComparison.Ordinal) || normalized.Contains("hold시작", StringComparison.Ordinal) || normalized.Contains("holdstart", StringComparison.Ordinal) ||
             normalized.Contains("longstart", StringComparison.Ordinal) || normalized.Contains("长条开始", StringComparison.Ordinal) ||
             normalized.Contains("长按开始", StringComparison.Ordinal) || normalized.Contains("ホールド開始", StringComparison.Ordinal))
             return Role.HoldStart;
-        if (normalized.Contains("홀드끝", StringComparison.Ordinal) || normalized.Contains("holdend", StringComparison.Ordinal) ||
+        if (normalized.Contains("홀드끝", StringComparison.Ordinal) || normalized.Contains("hold끝", StringComparison.Ordinal) || normalized.Contains("holdend", StringComparison.Ordinal) ||
             normalized.Contains("longend", StringComparison.Ordinal) || normalized.Contains("长条结束", StringComparison.Ordinal) ||
             normalized.Contains("长按结束", StringComparison.Ordinal) || normalized.Contains("ホールド終了", StringComparison.Ordinal))
             return Role.HoldEnd;

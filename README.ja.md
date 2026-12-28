@@ -119,7 +119,7 @@ patterner : me
   - 難易度ごとのファイル: ファイル名に難易度名（`song_hard.bms`、`song[HD].bms`、`曲_困难.bms` など）を含む BMS を使い、なければ名前順で最初の BMS を使います。英語名・別名（`ez`、`hd`、`ex`、`sp` など）は、`_`、`[`、空白、数字などで区切られた**単語全体**が一致する必要があります（`next.bms` の `ex` は該当しません）。正確な難易度名が別名より優先されます。
   - `#WAV` のキー音の名前でノーツの役割を指定します:
     - 単ノーツ: `ShortNote.wav`、`단노트`、`单点`
-    - ロングノーツ開始: `LongNote 홀드 시작.wav`、`HoldStart`、`长条开始`、`长按开始`
+    - ロングノーツ開始: `LongNote 홀드 시작.wav`、`hold 시작.wav`、`HoldStart`、`长条开始`、`长按开始`
     - ロングノーツ終了: `LongNote 홀드 끝.wav`、`HoldEnd`、`长条结束`、`长按结束`
     - ピッチノーツ: `PitchNote.wav`、`피치`、`滑音`、`音高`
   - `#RANDOM`/`#IF`/`#ELSEIF`/`#ELSE`/`#ENDIF`（`#IFEND`）/`#ENDRANDOM`: 入れ子の分岐に対応しており、`#RANDOM` は **1 番の分岐**（`#SETRANDOM N` を指定した場合は `N` 番の分岐）のみを変換します。
