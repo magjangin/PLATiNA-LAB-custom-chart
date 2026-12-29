@@ -12,188 +12,36 @@ internal static partial class BmsConverter
     public static JsonObject Convert(BmsChart bms, string musicFileName, IList<string> laneChannels, JsonObject baseChart)
     {
         var log = System.IO.Path.GetFileName(bms.Path);
-
-        // #WAV 테이블의 각 키에 대해 역할과 BGM 음원 여부를 한 번만 판정해 캐시한다.
-        // 예전에는 수천 개 오브젝트 루프마다 RoleOf(ToLowerInvariant + Replace 3회)와 Path.GetFileName을 호출해 임시 문자열을 대량 할당했다 (29차).
-        var wavRoles = new Dictionary<string, (Role role, bool isMusic)>(bms.Wav.Count, StringComparer.OrdinalIgnoreCase);
-        foreach (var kv in bms.Wav)
-        {
-            bool isMus = musicFileName != null && string.Equals(System.IO.Path.GetFileName(kv.Value), musicFileName, StringComparison.OrdinalIgnoreCase);
-            wavRoles[kv.Key] = (ClassifyFileRole(kv.Value), isMus);
-        }
+        var wavRoles = ReadWavRoles(bms, musicFileName);
 
         // BGM 시작 위치: 곡 음원을 가리키는 가장 앞선 오브젝트 (Parse에서 이미 위치순 정렬됨)
         double bgmPosition = 1;
         foreach (var o in bms.Objects)
         {
             if (IsNonAudioChannel(o.Channel)) continue;
-            if (wavRoles.TryGetValue(o.Value, out var winfo) && winfo.isMusic) { bgmPosition = o.Position; break; }
+            if (wavRoles.TryGetValue(o.Value, out var wav) && wav.isMusic) { bgmPosition = o.Position; break; }
         }
 
-        // 레인 채널
-        List<string> lanes = null;
-        if (laneChannels != null)
-        {
-            lanes = new List<string>(4);
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            int totalValid = 0;
-            for (int i = 0; i < laneChannels.Count; i++)
-            {
-                var ch = laneChannels[i];
-                if (ch == null || ch.Length != 2) continue;
-                string upper = ch.ToUpperInvariant();
-                if (!seen.Add(upper)) continue;
-                totalValid++;
-                if (lanes.Count < 4) lanes.Add(upper);
-            }
-            if (totalValid > 4)
-            {
-                // 게임은 4라인(FourLines) 패턴이라 key 5 이상은 유효하지 않다
-                Core.Log.Warning($"[BMS] {log}: info.txt lanes가 {totalValid}개 → 앞 4개만 사용");
-            }
-        }
-        if (lanes == null || lanes.Count == 0)
-        {
-            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < bms.Objects.Count; i++)
-            {
-                var o = bms.Objects[i];
-                if (IsNonAudioChannel(o.Channel)) continue;
-                if (wavRoles.TryGetValue(o.Value, out var wi) && (wi.isMusic || wi.role == Role.Pitch)) continue;
-                used.Add(NoteChannel(o.Channel));
-            }
-            lanes = CollectMatchedChannels(DefaultChannelOrder, used);
-            if (lanes.Count == 0)
-            {
-                lanes = CollectMatchedChannels(DefaultChannelOrder2P, used);
-                if (lanes.Count > 0)
-                    Core.Log.Warning($"[BMS] {log}: 1P 노트 채널이 없어 2P 채널({string.Join(",", lanes)})을 레인으로 씁니다");
-            }
-            if (lanes.Count > 4)
-            {
-                Core.Log.Warning($"[BMS] {log}: 노트 채널 {lanes.Count}개 ({string.Join(",", lanes)}) → 앞 4개만 사용. info.txt `lanes = ..`로 지정 가능");
-                lanes.RemoveRange(4, lanes.Count - 4);
-            }
-        }
-        var laneOf = new Dictionary<string, int>();
-        for (int i = 0; i < lanes.Count; i++) laneOf[lanes[i]] = i + 1;
+        var lanes = ChooseLanes(bms, laneChannels, wavRoles, log);
+        var placer = new NotePlacer(bms.LnObj, lanes, wavRoles);
+        foreach (var o in bms.Objects) placer.Place(o);
+        placer.CloseOpenNotes();
+        var notes = MergeOverlaps(placer.Notes, log);
 
-        var notes = new List<(double start, double? end, int key)>();
-        var openHold = new Dictionary<string, (double pos, int lane)>();   // 채널 → 홀드 시작 (WAV 이름 규칙)
-        var openLnType = new Dictionary<string, (double pos, int lane)>(); // LN 채널 → 시작 (LNTYPE 1)
-        var lastShort = new Dictionary<string, int>();        // 채널 → 마지막 단노트 인덱스 (LNOBJ)
-        int ignored = 0, unpaired = 0;
+        double initialBpm = double.IsFinite(bms.Bpm) && bms.Bpm > 0 ? bms.Bpm : 130;
+        var stops = ReadStops(bms, out int unknownStops);
+        var bpmChanges = ReadBpmChanges(bms, initialBpm);
+        var bpms = new JsonObject();
+        foreach (var (pos, bpm) in bpmChanges) bpms[ChartTiming.Key(pos)] = bpm;
+        var bars = Bars(bms, initialBpm, bpmChanges);
+        int tightStops = AddStops(bms, initialBpm, bpms, bpmChanges, stops, notes, bgmPosition);
 
-        foreach (var o in bms.Objects)
-        {
-            if (IsNonAudioChannel(o.Channel)) continue;
-            var hasWav = wavRoles.TryGetValue(o.Value, out var wavInfo);
-            if (hasWav && wavInfo.isMusic) continue;
-            var channel = NoteChannel(o.Channel);
-            double pos = o.Position;
-            bool inLane = laneOf.TryGetValue(channel, out var lane);
-
-            if (channel != o.Channel) // 51~59 / 61~69: LNTYPE 1 시작·끝 쌍
-            {
-                if (!inLane) { ignored++; continue; }
-                // 122차: 이 채널의 직전 노트가 롱노트가 됐으므로 뒤따르는 #LNOBJ가 그 앞의 단노트를 롱노트 너머로 늘리지 않게 한다
-                lastShort.Remove(channel);
-                if (openLnType.Remove(channel, out var s))
-                {
-                    if (pos > s.pos) notes.Add((s.pos, pos, lane));
-                    else { notes.Add((s.pos, null, s.lane)); unpaired++; }
-                }
-                else openLnType[channel] = (pos, lane);
-                continue;
-            }
-            if (bms.LnObj != null && string.Equals(o.Value, bms.LnObj, StringComparison.OrdinalIgnoreCase))
-            {
-                if (!inLane) { ignored++; continue; }
-                if (lastShort.Remove(channel, out var idx))
-                {
-                    var prev = notes[idx];
-                    if (pos > prev.start)
-                    {
-                        notes[idx] = (prev.start, pos, prev.key);
-                        if (openHold.TryGetValue(channel, out var held) && held.pos >= prev.start && held.pos <= pos)
-                        {
-                            openHold.Remove(channel);
-                            unpaired++;
-                        }
-                    }
-                    else unpaired++;
-                }
-                else unpaired++; // 122차: 앞선 단노트가 없는 #LNOBJ 끝도 짝 안 맞는 오브젝트로 센다 (경고 집계 누락)
-                continue;
-            }
-
-            var role = hasWav ? wavInfo.role : Role.Short;
-            if (role == Role.Pitch)
-            {
-                notes.Add((pos, null, PitchKey));
-                continue;
-            }
-            if (!inLane) { ignored++; continue; }
-
-            // 122차: 홀드 시작·끝도 이 채널의 "직전 노트"다 → #LNOBJ가 홀드 앞 단노트를 홀드를 가로질러 늘리던 문제 방지
-            if (role is Role.HoldStart or Role.HoldEnd) lastShort.Remove(channel);
-            switch (role)
-            {
-                case Role.HoldStart:
-                    if (openHold.TryGetValue(channel, out var prevHold))
-                    {
-                        notes.Add((prevHold.pos, null, prevHold.lane));
-                        unpaired++;
-                    }
-                    openHold[channel] = (pos, lane);
-                    break;
-                case Role.HoldEnd:
-                    if (openHold.Remove(channel, out var start))
-                    {
-                        if (pos > start.pos) notes.Add((start.pos, pos, lane));
-                        else { notes.Add((start.pos, null, start.lane)); unpaired++; }
-                    }
-                    else unpaired++;
-                    break;
-                default:
-                    lastShort[channel] = notes.Count;
-                    notes.Add((pos, null, lane));
-                    break;
-            }
-        }
-
-        // 끝이 없는 홀드는 단노트로
-        foreach (var s in openHold.Values) { notes.Add((s.pos, null, s.lane)); unpaired++; }
-        foreach (var s in openLnType.Values) { notes.Add((s.pos, null, s.lane)); unpaired++; }
-
-        notes.Sort((a, b) =>
-        {
-            int cmp = a.start.CompareTo(b.start);
-            return cmp != 0 ? cmp : a.key.CompareTo(b.key);
-        });
-
-        // 같은 위치·같은 레인의 노트가 겹치면 게임에서 한 노트가 두 번 판정 대상이 된다
-        // (BGM 채널에 키음을 겹쳐 쓰거나 같은 마디를 두 번 적은 BMS) → 하나만 남긴다.
-        // 정렬된 순서에서 레인별 마지막 인덱스만 비교해 O(5) 및 1e-9 허용 오차로 1-ULP 차이도 안전하게 병합한다.
-        int duplicates = 0;
-        var lastIndexByKey = new Dictionary<int, int>(8);
-        var unique = new List<(double start, double? end, int key)>(notes.Count);
-        foreach (var n in notes)
-        {
-            if (!lastIndexByKey.TryGetValue(n.key, out var at) || Math.Abs(n.start - unique[at].start) >= 1e-9)
-            {
-                lastIndexByKey[n.key] = unique.Count;
-                unique.Add(n);
-                continue;
-            }
-            duplicates++;
-            if ((n.end ?? n.start) > (unique[at].end ?? unique[at].start)) unique[at] = n;
-        }
-        if (duplicates > 0)
-        {
-            Core.Log.Warning($"[BMS] {log}: 같은 위치·레인에 겹친 노트 {duplicates}개를 하나로 합쳤습니다");
-            notes = unique;
-        }
+        if (unknownStops > 0)
+            Core.Log.Warning($"[BMS] {log}: #STOPxx 정의가 없는 정지(09) {unknownStops}개 → 무시");
+        if (tightStops > 0)
+            Core.Log.Warning($"[BMS] {log}: 정지(09) {tightStops}개는 너무 길거나 바로 뒤에 노트가 붙어 있어 그 노트 시각이 조금 어긋날 수 있습니다");
+        if (placer.Unpaired > 0)
+            Core.Log.Warning($"[BMS] {log}: 짝이 맞지 않는 롱노트 오브젝트 {placer.Unpaired}개 (끝 없는 시작은 단노트로, 시작 없는 끝은 무시)");
 
         var noteArray = new JsonArray();
         double last = bgmPosition;
@@ -215,63 +63,9 @@ internal static partial class BmsConverter
             });
         }
 
-        double initialBpm = double.IsFinite(bms.Bpm) && bms.Bpm > 0 ? bms.Bpm : 130;
-
-        // BPM 변경: 03(16진 정수), 08(#BPMxx/#BPMxxx 참조). 0 이하 비정상 BPM은 무시(0으로 나누기 방지).
-        // 실제 BPM 변화가 없는(초기 BPM과 동일한 값만 반복하는) 비변속 곡은 bpms를 비워 기존 고정 BPM 경로를 유지한다.
-        var rawBpmChanges = new List<(double pos, double bpm)>();
-        var stops = new List<(double pos, double length)>();
-        int unknownStops = 0;
-        foreach (var o in bms.Objects)
-        {
-            if (o.Channel == "09")
-            {
-                if (!bms.StopTable.TryGetValue(o.Value, out var length)) unknownStops++;
-                else if (stops.Count > 0 && Math.Abs(stops[^1].pos - o.Position) < 1e-9) stops[^1] = (o.Position, length); // 겹쳐 적으면 뒤엣것
-                else stops.Add((o.Position, length));
-                continue;
-            }
-            double? bpm = o.Channel == "03" && int.TryParse(o.Value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex) ? hex
-                : o.Channel == "08" && bms.BpmTable.TryGetValue(o.Value, out var t) ? t : null;
-            if (bpm is { } bv && double.IsFinite(bv) && bv > 0)
-            {
-                if (rawBpmChanges.Count > 0 && Math.Abs(rawBpmChanges[^1].pos - o.Position) < 1e-9)
-                    rawBpmChanges[^1] = (o.Position, bv);
-                else
-                    rawBpmChanges.Add((o.Position, bv));
-            }
-        }
-
-        var bpms = new JsonObject();
-        var bpmChanges = new List<(double pos, double bpm)>();
-        double activeBpm = initialBpm;
-        foreach (var (pos, bpm) in rawBpmChanges)
-        {
-            if (Math.Abs(bpm - activeBpm) > 1e-9)
-            {
-                bpms[ChartTiming.Key(pos)] = bpm;
-                bpmChanges.Add((pos, bpm));
-                activeBpm = bpm;
-            }
-        }
-        var bars = Bars(bms, initialBpm, bpmChanges);
-        int tightStops = AddStops(bms, initialBpm, bpms, bpmChanges, stops, notes, bgmPosition);
-
-        if (unknownStops > 0)
-            Core.Log.Warning($"[BMS] {log}: #STOPxx 정의가 없는 정지(09) {unknownStops}개 → 무시");
-        if (tightStops > 0)
-            Core.Log.Warning($"[BMS] {log}: 정지(09) {tightStops}개는 너무 길거나 바로 뒤에 노트가 붙어 있어 그 노트 시각이 조금 어긋날 수 있습니다");
-        if (unpaired > 0)
-            Core.Log.Warning($"[BMS] {log}: 짝이 맞지 않는 롱노트 오브젝트 {unpaired}개 (끝 없는 시작은 단노트로, 시작 없는 끝은 무시)");
-
-        var lanesSb = new System.Text.StringBuilder(32);
-        for (int i = 0; i < lanes.Count; i++)
-        {
-            if (i > 0) lanesSb.Append(',');
-            lanesSb.Append(i + 1).Append('=').Append(lanes[i]);
-        }
-        Core.Log.Msg($"[BMS] {log}: 노트 {notes.Count} (롱 {holds}, 피치 {pitches}), 레인 [{lanesSb}], " +
-                     $"bpm {initialBpm} (변속 {bpmChanges.Count}, 박자 변경 {bars.Count}마디, 정지 {stops.Count}), BGM 시작 {bgmPosition}, 무시한 오브젝트 {ignored}");
+        var laneText = string.Join(",", lanes.Select((channel, i) => $"{i + 1}={channel}"));
+        Core.Log.Msg($"[BMS] {log}: 노트 {notes.Count} (롱 {holds}, 피치 {pitches}), 레인 [{laneText}], " +
+                     $"bpm {initialBpm} (변속 {bpmChanges.Count}, 박자 변경 {bars.Count}마디, 정지 {stops.Count}), BGM 시작 {bgmPosition}, 무시한 오브젝트 {placer.Ignored}");
 
         return new JsonObject
         {
@@ -288,6 +82,52 @@ internal static partial class BmsConverter
             ["endPosition"] = Math.Ceiling(last) + 1,
             ["timeTriggeredEvents"] = new JsonArray(),
         };
+    }
+
+    /// <summary>위치순 (자리, 값) 목록에 더한다. 같은 자리에 겹쳐 적으면 뒤엣것이 이긴다.</summary>
+    private static void AddLastWins(List<(double pos, double value)> list, double pos, double value)
+    {
+        if (list.Count > 0 && Math.Abs(list[^1].pos - pos) < 1e-9) list[^1] = (pos, value);
+        else list.Add((pos, value));
+    }
+
+    private static List<(double pos, double length)> ReadStops(BmsChart bms, out int unknown)
+    {
+        var stops = new List<(double pos, double length)>();
+        unknown = 0;
+        foreach (var o in bms.Objects)
+        {
+            if (o.Channel != "09") continue;
+            if (bms.StopTable.TryGetValue(o.Value, out var length)) AddLastWins(stops, o.Position, length);
+            else unknown++;
+        }
+        return stops;
+    }
+
+    /// <summary>
+    /// BPM 변경: 03(16진 정수), 08(#BPMxx/#BPMxxx 참조). 0 이하 비정상 BPM은 무시(0으로 나누기 방지).
+    /// 실제 BPM 변화가 없는(초기 BPM과 동일한 값만 반복하는) 비변속 곡은 비워서 기존 고정 BPM 경로를 유지한다.
+    /// </summary>
+    private static List<(double pos, double bpm)> ReadBpmChanges(BmsChart bms, double initialBpm)
+    {
+        var written = new List<(double pos, double bpm)>();
+        foreach (var o in bms.Objects)
+        {
+            double bpm;
+            if (o.Channel == "03" && int.TryParse(o.Value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex)) bpm = hex;
+            else if (o.Channel != "08" || !bms.BpmTable.TryGetValue(o.Value, out bpm)) continue;
+            if (double.IsFinite(bpm) && bpm > 0) AddLastWins(written, o.Position, bpm);
+        }
+
+        double active = initialBpm;
+        var changes = new List<(double pos, double bpm)>();
+        foreach (var change in written)
+        {
+            if (Math.Abs(change.bpm - active) <= 1e-9) continue;
+            changes.Add(change);
+            active = change.bpm;
+        }
+        return changes;
     }
 
     /// <summary>#mmm02 → PPP bars. 게임이 한 박을 마이크로초로 잘라 쓰므로 그 마디의 BPM에 맞는 분수를 고른다.</summary>

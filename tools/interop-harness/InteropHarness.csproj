@@ -18,6 +18,7 @@
     <Compile Include="..\..\mod\BmsControlFlow.cs" Link="BmsControlFlow.cs" />
     <Compile Include="..\..\mod\BmsConverter.cs" Link="BmsConverter.cs" />
     <Compile Include="..\..\mod\BmsConverter.Convert.cs" Link="BmsConverter.Convert.cs" />
+    <Compile Include="..\..\mod\BmsConverter.Notes.cs" Link="BmsConverter.Notes.cs" />
     <Compile Include="..\..\mod\ChartTiming.cs" Link="ChartTiming.cs" />
     <Compile Include="..\..\mod\TimingProbe.cs" Link="TimingProbe.cs" />
     <Compile Include="..\..\mod\SectionLayout.cs" Link="SectionLayout.cs" />
