@@ -3,11 +3,16 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/Core.cs`의 `MelonInfo`와 같습니다.
 검증 기준 게임: PLATiNA LAB Build `27621406` (`GameAssembly.dll` 110,165,504바이트), MelonLoader 0.7.3. (v1.7.4까지는 Build `26909943`)
 
-## [Unreleased]
+## [1.13.9] - 2026-12-29
+
+플레이 동작은 그대로이고, 코드 구조만 정리한 버전입니다.
 
 ### 리팩토링
 - 280줄짜리 변환 함수에서 레인 고르기·노트 놓기·겹침 합치기를 `mod/BmsConverter.Notes.cs`로 나눴습니다. 무작위 채보 3,000개, 일부러 망가뜨린 채보 1,500개, 설치된 실제 채보 29개에서 고치기 전과 결과가 모두 같습니다.
 - 파일 변경 확인 코드 두 벌을 `CustomCharts.FileStamp` 하나로 합쳤습니다.
+
+### 검증
+- **게임에서 확인(2026-12-29):** `tools\smoke.ps1` PASS(커스텀 552노트·다시 하기·공식 233노트, 놓침 0).
 
 ## [1.13.8] - 2026-12-29
 
