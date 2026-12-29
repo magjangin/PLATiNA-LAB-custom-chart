@@ -22,14 +22,6 @@ internal static class NativeStrings
         return new ReadOnlySpan<char>(chars, prefix.Length).SequenceEqual(prefix.AsSpan());
     }
 
-    /// <summary>IL2CPP 문자열과 관리 문자열이 같은지 (null은 IntPtr.Zero와 같다고 본다). 자체 검증용.</summary>
-    public static unsafe bool EqualsManaged(IntPtr il2cppString, string managed)
-    {
-        if (il2cppString == IntPtr.Zero || managed == null) return il2cppString == IntPtr.Zero && managed == null;
-        if (!TryGetChars(il2cppString, out var chars, out int length) || length != managed.Length) return false;
-        return new ReadOnlySpan<char>(chars, length).SequenceEqual(managed.AsSpan());
-    }
-
     private static unsafe bool TryGetChars(IntPtr il2cppString, out char* chars, out int length)
     {
         chars = null;

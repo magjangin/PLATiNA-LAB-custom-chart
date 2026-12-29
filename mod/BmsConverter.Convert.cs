@@ -304,15 +304,17 @@ internal static partial class BmsConverter
         return bars;
     }
 
+    /// <summary>그 자리에서 쓰는 BPM. bpmChanges는 위치순이라 이분 탐색한다(정지마다 앞에서부터 훑으면 정지 수 × 변속 수만큼 걸렸다).</summary>
     private static double BpmAt(double position, double initialBpm, List<(double pos, double bpm)> bpmChanges)
     {
-        double bpm = initialBpm;
-        foreach (var change in bpmChanges)
+        int low = 0, high = bpmChanges.Count;
+        while (low < high)
         {
-            if (change.pos > position + 1e-9) break;
-            bpm = change.bpm;
+            int middle = (low + high) / 2;
+            if (bpmChanges[middle].pos > position + 1e-9) high = middle;
+            else low = middle + 1;
         }
-        return bpm;
+        return low == 0 ? initialBpm : bpmChanges[low - 1].bpm;
     }
 
     /// <summary>정지마다 뒤에서 가장 가까운 오브젝트 앞까지의 빈틈에 저속 구간을 넣는다. 같은 자리의 변속은 정지보다 먼저 적용된다(BMS 규칙).</summary>
