@@ -56,16 +56,6 @@ internal static class CustomMedia
     private static volatile bool s_standardLoadImageBroken;
     private static volatile bool s_standardSetUrlBroken;
 
-    private static (long Ticks, long Length) GetFileStamp(string path)
-    {
-        try
-        {
-            var fi = new FileInfo(path);
-            return fi.Exists ? (fi.LastWriteTimeUtc.Ticks, fi.Length) : (0, -1);
-        }
-        catch { return (0, -1); }
-    }
-
     private static void TouchLru(LinkedList<string> lru, LinkedListNode<string> node)
     {
         if (node == null || node.List != lru) return;
@@ -102,7 +92,7 @@ internal static class CustomMedia
     public static HEAudioClip GetClip(string path)
     {
         if (string.IsNullOrEmpty(path) || HookGuard.IsDisabled(CreateAudioClipHook)) return null;
-        var stamp = GetFileStamp(path);
+        var stamp = CustomCharts.FileStamp(path);
         if (stamp.Length < 0) return null;
         lock (s_clipLock)
         {
@@ -365,7 +355,7 @@ internal static class CustomMedia
             if (s_failedCovers.TryGetValue(path, out var failHot) && now - failHot.CheckedAt < CoverStatIntervalMs)
                 return null;
         }
-        var stamp = GetFileStamp(path);
+        var stamp = CustomCharts.FileStamp(path);
         if (stamp.Length < 0) return null;
         lock (s_coverLock)
         {

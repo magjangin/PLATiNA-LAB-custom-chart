@@ -78,7 +78,8 @@ internal static class CustomCharts
     /// </summary>
     private static string CacheKey(string path, CustomChart chart) => $"{path}|{chart.GameDifficulty}";
 
-    private static (long Ticks, long Length) FileStamp(string path)
+    /// <summary>파일이 바뀌었는지 보는 도장(수정 시각·크기). 없거나 못 읽으면 (0, -1).</summary>
+    internal static (long Ticks, long Length) FileStamp(string path)
     {
         if (string.IsNullOrEmpty(path)) return (0, -1);
         try
