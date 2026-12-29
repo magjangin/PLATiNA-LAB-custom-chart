@@ -30,9 +30,10 @@ Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.3(`net6`) 기반이�
   ```
 - **릴리스:** `Core.cs`(`MelonInfo`)·`CHANGELOG.md` 커밋 후 `tools\release.ps1` → `tools\release.ps1 -Publish`
 
-## Do-Not-Touch 보호 구역 & 10회차 감사 요약 (v1.13.7, 2026-12-28)
+## Do-Not-Touch 보호 구역 & 10회차 감사 요약 (v1.13.8, 2026-12-29)
 
 - **보호 구역(임의 리팩토링 금지):** `ChartTiming`·`TimingProbe`의 게임 동일 박자 공식, `CustomCharts.Process` 원본 `CryptoStream` 끝까지 읽기, `CustomSongs.Inject` 카탈로그 주입 및 `CustomSections` `SectionCache` 채우기, `SongService.ApplyUserSongs`·`SongOwnershipStore` 온라인 보유 기록 재현(미보유 DLC 무조건 해금 금지), `SoundData.Dispose` 중복 해제 차단, `PersonalAgendaToastBoard.Init` 오프라인 알림판 숨김, `[OfflineOnly]` + 첫 호출 `Offline.Enabled`/`ShouldBlockQuit` 게이트, `PlayOverlay` 제로 할당 구조체(`Rgba`/`Vec2`/`Box`/`MathF`), `AutoPlay` 온라인 공식 곡 차단, `BGAPlayer.SetClip`의 `Path.GetFullPath(path)`(`SmokeTest.cs`의 `video.url` 대조와 결합 — `file://` URI 임의 전환 금지).
+- **`v1.13.8`:** 변속·정지가 많은 채보의 변환 속도만 개선(`BpmAt` 이분 탐색 — `bpmChanges`가 위치순으로 정렬돼 있어야 함). 결과는 고치기 전과 같다(무작위 6,000개·실제 44개). 게시 전 `tools\smoke.ps1` PASS(171초).
 - **`v1.13.7`:** `#SWITCH`의 모든 `#CASE`를 겹쳐 읽던 것 수정. 게시 전 `tools\smoke.ps1` PASS(커스텀 552노트·다시 하기·공식 233노트, 놓침 0), 분기가 있는 채보는 단위 시험으로만 확인. `BmsControlFlow.cs`(분기 풀기)는 리듬게임 모드 여덟 곳이 namespace만 다른 같은 파일이다. 한 곳만 고치지 말고, 고치면 GRC2의 `AuditRound26Tests`·`AuditRound35Tests`로 먼저 확인할 것.
 - **`v1.13.6`:** STARGAZER 차트의 롱노트 이름(`hold 시작`·`hold 끝`)을 읽음. 롱노트 이름 목록은 DEFLATE·PIU·STARGAZER와 함께 고칠 것. 게시 전 `tools\smoke.ps1` PASS(커스텀 552노트·다시 하기·공식 233노트, 놓침 0). `hold 시작`·`hold 끝`으로만 적은 시험 곡도 게임 안에서 롱노트 20개로 확인. 시험 곡을 `hwa`에 넣으면 `UserData\PLATiNALAB\song_ids.json`에 번호가 남으니 끝나고 되돌릴 것.
 - **`v1.13.5`:** 맥에서 온 곡(`._*` 부속 파일·`__MACOSX`·풀어 쓴 한글)과 전각 설정값을 읽음. 게임 안의 .NET은 Invariant라 `string.Normalize`가 원문을 그대로 돌려주므로 `TextNormalizer`를 쓸 것.

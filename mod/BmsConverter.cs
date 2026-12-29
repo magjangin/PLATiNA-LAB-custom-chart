@@ -310,10 +310,6 @@ internal static partial class BmsConverter
         return match3 > match2 ? 3 : 2;
     }
 
-    private static bool IsDirective(string line, string directive) =>
-        line.StartsWith(directive, StringComparison.OrdinalIgnoreCase)
-        && (line.Length == directive.Length || line[directive.Length] is ' ' or '\t');
-
     private static bool IsAsciiAlphaNumeric(char c) =>
         (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 
