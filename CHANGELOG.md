@@ -1,7 +1,18 @@
 # Changelog
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/Core.cs`의 `MelonInfo`와 같습니다.
-검증 기준 게임: PLATiNA LAB Build `27621406` (`GameAssembly.dll` 110,165,504바이트), MelonLoader 0.7.3. (v1.7.4까지는 Build `26909943`)
+검증 기준 게임: PLATiNA LAB Build `27621406` (`GameAssembly.dll` 110,165,504바이트), MelonLoader 0.7.5(0.7.3도 확인됨). (v1.7.4까지는 Build `26909943`)
+
+## [1.13.10] - 2026-12-30
+
+플레이 동작은 그대로이고, 코드 구조만 정리한 버전입니다.
+
+### 리팩토링
+- 133줄짜리 곡 정보 읽기를 `info.txt` 읽기·난이도 정리·BMS 헤더로 채우기로 나눴습니다(`mod/CustomSongModel.cs`). 무작위 곡 폴더 700개에서 고치기 전과 결과가 모두 같습니다.
+- 오프라인 점검 도구가 MelonLoader 0.7.5로 만든 게임 목록에서 유니티 기본 형식을 오류로 세던 것을 고쳤습니다. 게임에 들어가는 파일과는 관계없습니다.
+
+### 검증
+- **게임에서 확인(2026-12-30, MelonLoader 0.7.5):** `tools\smoke.ps1` PASS(커스텀 552노트·다시 하기·공식 233노트, 놓침 0).
 
 ## [1.13.9] - 2026-12-29
 

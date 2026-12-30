@@ -29,11 +29,11 @@
 | --- | --- |
 | 게임 | PLATiNA LAB (Steam App ID `3430470`, Build ID `27621406`) |
 | 엔진 | Unity `6000.3.28f1`, IL2CPP |
-| 모드 로더 | MelonLoader `0.7.3` (net6) |
+| 모드 로더 | MelonLoader `0.7.5` 또는 `0.7.3` (net6) |
 
 ## 설치
 
-1. 게임에 [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases)을 설치하고 게임을 한 번 실행합니다(Il2Cpp 어셈블리 생성).
+1. 게임에 [MelonLoader 0.7.5](https://github.com/LavaGang/MelonLoader/releases)를 설치하고 게임을 한 번 실행합니다(Il2Cpp 어셈블리 생성).
 2. [Releases](https://github.com/magjangin/PLATiNA-LAB-custom-chart/releases)에서 최신 `PLATiNALAB.Mod.dll`을 받아 `<게임 폴더>\Mods\`에 넣습니다. (직접 빌드하려면 아래 [빌드](#빌드) 참고)
 3. 게임을 실행하면 `<게임 폴더>\hwa\` 폴더와 샘플 곡이 생성됩니다.
 

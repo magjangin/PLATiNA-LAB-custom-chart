@@ -31,11 +31,11 @@
 | --- | --- |
 | ゲーム | PLATiNA LAB（Steam App ID `3430470`、Build ID `27621406`） |
 | エンジン | Unity `6000.3.28f1`、IL2CPP |
-| MOD ローダー | MelonLoader `0.7.3`（net6） |
+| MOD ローダー | MelonLoader `0.7.5` または `0.7.3`（net6） |
 
 ## インストール
 
-1. ゲームに [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases) をインストールし、ゲームを一度起動します（Il2Cpp アセンブリが生成されます）。
+1. ゲームに [MelonLoader 0.7.5](https://github.com/LavaGang/MelonLoader/releases) をインストールし、ゲームを一度起動します（Il2Cpp アセンブリが生成されます）。
 2. [Releases](https://github.com/magjangin/PLATiNA-LAB-custom-chart/releases) から最新の `PLATiNALAB.Mod.dll` をダウンロードし、`<ゲームフォルダ>\Mods\` に入れます。（自分でビルドする場合は下の [ビルド](#ビルド) を参照してください）
 3. ゲームを起動すると、`<ゲームフォルダ>\hwa\` フォルダとサンプル曲が作成されます。
 
