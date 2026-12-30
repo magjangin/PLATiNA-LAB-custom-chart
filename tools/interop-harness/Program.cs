@@ -97,6 +97,8 @@ static partial class P
         foreach (var kv in memberNames.OrderByDescending(k => k.Value).Take(40)) Console.WriteLine($"{kv.Value,6} {kv.Key}");
     }
 
+    static bool IsUnityModule(Type t) => t.Assembly.GetName().Name.StartsWith("UnityEngine.", StringComparison.Ordinal);
+
     static bool Evaluate(List<Assembly> asms)
     {
         var sets = new (string, InteropNames.Signals)[] {
@@ -106,7 +108,7 @@ static partial class P
             ("전체", InteropNames.Signals.All),
         };
         var types = asms.SelectMany(a => InteropNames.SafeGetTypes(a)).ToList();
-        int positives = 0, total = types.Count;
+        int positives = 0, total = types.Count, unnamed = 0;
         var kinds = new SortedDictionary<string, int>();
         var miss = sets.ToDictionary(s => s.Item1, s => new List<string>());
         var fp = sets.ToDictionary(s => s.Item1, s => new List<string>());
@@ -114,6 +116,14 @@ static partial class P
         {
             var orig = InteropNames.OriginalName(t);
             bool truth = (orig != null && Last(orig).IndexOf('<') >= 0) || t.Name.IndexOf('<') >= 0 || t.Name.StartsWith("__StaticArrayInitTypeSize");
+            // MelonLoader 0.7.5의 인터롭 생성기(Il2CppInterop 1.6.0)는 게임에서 빠졌다가 되살린 유니티 타입에 [ObfuscatedName]을 붙이지 않는다.
+            // 정답을 알 수 없으니 채점에서 뺀다. 유니티 모듈만 빼고, 게임 어셈블리에서 특성이 사라지면 그대로 오탐으로 잡힌다.
+            if (!truth && orig == null && IsUnityModule(t) && InteropNames.ReasonSelf(t, InteropNames.Signals.NamePattern) != InteropNames.Signals.None
+                && !t.Name.StartsWith("MethodInfoStoreGeneric_"))
+            {
+                unnamed++;
+                continue;
+            }
             if (truth)
             {
                 var o = Last(orig ?? t.Name);
@@ -132,7 +142,7 @@ static partial class P
             }
         }
         Console.WriteLine("멤버 모양 신호 종류별(O=판별): " + string.Join(", ", kinds.Select(k => $"{k.Key} {k.Value}")));
-        Console.WriteLine($"어셈블리 {asms.Count}개, 타입 {total}개, 컴파일러 생성 타입(정답) {positives}개");
+        Console.WriteLine($"어셈블리 {asms.Count}개, 타입 {total}개, 컴파일러 생성 타입(정답) {positives}개, 원래 이름이 없어 뺀 유니티 타입 {unnamed}개");
         bool ok = asms.Count > 0 && positives > 0;
         foreach (var (label, sig) in sets)
         {
