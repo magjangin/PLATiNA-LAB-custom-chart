@@ -87,103 +87,14 @@ internal sealed class CustomSong
             Folder = folder,
             Title = TextNormalizer.Compose(Path.GetFileName(folder)), // 맥에서 압축한 폴더는 한글 이름이 자모로 풀려 있다
         };
-        var difficulties = new List<string>();
-        var levels = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        bool hasTitle = false, hasArtist = false;
+        var info = new SongInfo();
+        var infoPath = Path.Combine(folder, "info.txt");
+        if (File.Exists(infoPath))
+            foreach (var raw in EncodingHelper.ReadAllLinesSafe(infoPath)) song.ApplyInfoLine(raw, info);
 
-        var info = Path.Combine(folder, "info.txt");
-        if (File.Exists(info))
-        {
-            foreach (var raw in EncodingHelper.ReadAllLinesSafe(info))
-            {
-                var line = raw.Trim();
-                if (line.Length > 0 && line[0] == '\uFEFF') line = line.TrimStart('\uFEFF').TrimStart();
-                int sep = line.IndexOfAny(KeyValueSeparators);
-                if (line.StartsWith("#", StringComparison.Ordinal) || sep <= 0) continue;
-                var key = TextSanitizer.NormalizeKey(line[..sep]);
-                var value = line[(sep + 1)..].Trim();
-                switch (key)
-                {
-                    case "곡제목": case "제목": case "title":
-                    case "歌名": case "曲名": case "标题":
-                        if (!string.IsNullOrWhiteSpace(value))
-                        {
-                            var sanitized = TextSanitizer.Sanitize(value);
-                            if (!string.IsNullOrWhiteSpace(sanitized)) { song.Title = sanitized; hasTitle = true; }
-                        }
-                        break;
-                    case "아티스트": case "artist":
-                    case "曲师": case "作曲": case "艺术家": case "作者":
-                        if (!string.IsNullOrWhiteSpace(value))
-                        {
-                            var sanitized = TextSanitizer.Sanitize(value);
-                            if (!string.IsNullOrWhiteSpace(sanitized)) { song.Artist = sanitized; hasArtist = true; }
-                        }
-                        break;
-                    case "bpm":
-                        if (!string.IsNullOrWhiteSpace(value)) song.Bpm = value;
-                        break;
-                    case "패턴제작자": case "채보": case "patterner":
-                    case "谱师": case "谱面": case "谱面制作者": case "作谱":
-                        if (!string.IsNullOrWhiteSpace(value))
-                        {
-                            var sanitized = TextSanitizer.Sanitize(value);
-                            if (!string.IsNullOrWhiteSpace(sanitized)) song.Patterner = sanitized;
-                        }
-                        break;
-                    case "레인": case "lanes":
-                    case "轨道": case "键位": case "按键":
-                        song.Lanes.Clear();
-                        foreach (var rawLane in value.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                        {
-                            var lane = rawLane.ToUpperInvariant();
-                            if (lane.Length == 2 && !song.Lanes.Contains(lane))
-                                song.Lanes.Add(lane);
-                        }
-                        break;
-                    case "난이도": case "difficulty": case "difficulties":
-                    case "难度":
-                        foreach (var rawDiff in value.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                        {
-                            var safeDiff = TextSanitizer.SanitizeFileName(NormalizeDifficulty(rawDiff));
-                            if (!string.IsNullOrEmpty(safeDiff)) difficulties.Add(safeDiff);
-                        }
-                        break;
-                    default:
-                        var normKey = TextSanitizer.SanitizeFileName(NormalizeDifficulty(key));
-                        if (!string.IsNullOrEmpty(normKey) && BmsConverter.TryPlayLevel(value, out var lv)) levels[normKey] = lv;
-                        break;
-                }
-            }
-        }
-
-        if (difficulties.Count == 0) difficulties.Add("easy");
-        else if (difficulties.Count > 1)
-        {
-            var seenDiffs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var uniqueDiffs = new List<string>(difficulties.Count);
-            foreach (var d in difficulties)
-            {
-                if (seenDiffs.Add(d)) uniqueDiffs.Add(d);
-                else Core.Log.Warning($"[CustomSongs] {song.Id} info.txt에 중복된 난이도 '{d}'가 있어 하나만 사용합니다.");
-            }
-            difficulties = uniqueDiffs;
-        }
-
-        // info.txt에 없는 메타(#TITLE, #ARTIST, #BPM, #PLAYLEVEL)는 같은 폴더 BMS 헤더에서 한 번에 채운다.
+        var difficulties = song.DistinctDifficulties(info.Difficulties);
         var firstBms = BmsConverter.FindFor(folder, difficulties[0]);
-        BmsConverter.BmsChart firstHeader = null;
-        if (firstBms != null && (!hasTitle || !hasArtist || string.IsNullOrWhiteSpace(song.Bpm) || (!levels.ContainsKey(difficulties[0]) && !levels.ContainsKey("level"))))
-        {
-            firstHeader = TryParseHeader(firstBms);
-            if (firstHeader != null)
-            {
-                if (!hasTitle && !string.IsNullOrWhiteSpace(firstHeader.Title)) song.Title = firstHeader.Title;
-                if (!hasArtist && !string.IsNullOrWhiteSpace(firstHeader.Artist)) song.Artist = firstHeader.Artist;
-                if (string.IsNullOrWhiteSpace(song.Bpm) && firstHeader.Bpm > 0)
-                    song.Bpm = firstHeader.Bpm.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            }
-        }
+        var firstHeader = song.FillFromHeader(info, firstBms, difficulties[0]);
 
         // PatternIndex = 990000 + 곡번호*10 + i 이므로 곡당 10개까지. 예전에는 11번째부터 경고 없이 사라졌다 (47차)
         if (difficulties.Count > 10)
@@ -191,28 +102,127 @@ internal sealed class CustomSong
         for (int i = 0; i < difficulties.Count && i < 10; i++)
         {
             var d = difficulties[i];
-            int lv;
-            if (levels.TryGetValue(d, out var explicitLv))
-                lv = explicitLv;
-            else if (levels.TryGetValue("level", out var defaultLv))
-                lv = defaultLv;
-            else
-            {
-                var bmsPath = BmsConverter.FindFor(folder, d);
-                var hdr = bmsPath == null ? null :
-                    string.Equals(bmsPath, firstBms, StringComparison.OrdinalIgnoreCase) && firstHeader != null ? firstHeader :
-                    TryParseHeader(bmsPath);
-                lv = hdr != null && hdr.PlayLevel > 0 ? hdr.PlayLevel : 1;
-            }
+            if (!info.Levels.TryGetValue(d, out int level) && !info.Levels.TryGetValue("level", out level))
+                level = LevelFromHeader(folder, d, firstBms, firstHeader);
             song.Charts.Add(new CustomChart
             {
                 Song = song,
                 Difficulty = d,
-                Level = lv,
+                Level = level,
                 PatternIndex = CustomSongs.PatternIndexBase + number * 10 + i,
             });
         }
         return song;
+    }
+
+    /// <summary>info.txt를 읽는 동안만 쓰는 값.</summary>
+    private sealed class SongInfo
+    {
+        public readonly List<string> Difficulties = new();
+        public readonly Dictionary<string, int> Levels = new(StringComparer.OrdinalIgnoreCase);
+        public bool HasTitle, HasArtist;
+    }
+
+    private void ApplyInfoLine(string raw, SongInfo info)
+    {
+        var line = raw.Trim();
+        if (line.Length > 0 && line[0] == '\uFEFF') line = line.TrimStart('\uFEFF').TrimStart();
+        int sep = line.IndexOfAny(KeyValueSeparators);
+        if (line.StartsWith("#", StringComparison.Ordinal) || sep <= 0) return;
+        var key = TextSanitizer.NormalizeKey(line[..sep]);
+        var value = line[(sep + 1)..].Trim();
+        switch (key)
+        {
+            case "곡제목": case "제목": case "title":
+            case "歌名": case "曲名": case "标题":
+                info.HasTitle |= TrySetText(ref Title, value);
+                break;
+            case "아티스트": case "artist":
+            case "曲师": case "作曲": case "艺术家": case "作者":
+                info.HasArtist |= TrySetText(ref Artist, value);
+                break;
+            case "bpm":
+                if (!string.IsNullOrWhiteSpace(value)) Bpm = value;
+                break;
+            case "패턴제작자": case "채보": case "patterner":
+            case "谱师": case "谱面": case "谱面制作者": case "作谱":
+                TrySetText(ref Patterner, value);
+                break;
+            case "레인": case "lanes":
+            case "轨道": case "键位": case "按键":
+                Lanes.Clear();
+                foreach (var item in SplitList(value))
+                {
+                    var lane = item.ToUpperInvariant();
+                    if (lane.Length == 2 && !Lanes.Contains(lane)) Lanes.Add(lane);
+                }
+                break;
+            case "난이도": case "difficulty": case "difficulties":
+            case "难度":
+                foreach (var item in SplitList(value))
+                {
+                    var name = TextSanitizer.SanitizeFileName(NormalizeDifficulty(item));
+                    if (!string.IsNullOrEmpty(name)) info.Difficulties.Add(name);
+                }
+                break;
+            default: // "easy = 8" 같은 난이도별 레벨
+                var difficulty = TextSanitizer.SanitizeFileName(NormalizeDifficulty(key));
+                if (!string.IsNullOrEmpty(difficulty) && BmsConverter.TryPlayLevel(value, out var level)) info.Levels[difficulty] = level;
+                break;
+        }
+    }
+
+    private static string[] SplitList(string value) =>
+        value.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>쓸 수 있는 글자가 남을 때만 바꾸고 true.</summary>
+    private static bool TrySetText(ref string field, string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        var text = TextSanitizer.Sanitize(value);
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        field = text;
+        return true;
+    }
+
+    /// <summary>적힌 순서대로 중복을 뺀 난이도 목록. 하나도 없으면 easy.</summary>
+    private List<string> DistinctDifficulties(List<string> listed)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<string>(listed.Count);
+        foreach (var d in listed)
+        {
+            if (seen.Add(d)) result.Add(d);
+            else Core.Log.Warning($"[CustomSongs] {Id} info.txt에 중복된 난이도 '{d}'가 있어 하나만 사용합니다.");
+        }
+        if (result.Count == 0) result.Add("easy");
+        return result;
+    }
+
+    /// <summary>info.txt에 없는 메타(#TITLE, #ARTIST, #BPM)를 첫 BMS 헤더에서 한 번에 채운다. 읽은 헤더(없으면 null)를 돌려준다.</summary>
+    private BmsConverter.BmsChart FillFromHeader(SongInfo info, string bmsPath, string firstDifficulty)
+    {
+        bool complete = info.HasTitle && info.HasArtist && !string.IsNullOrWhiteSpace(Bpm)
+            && (info.Levels.ContainsKey(firstDifficulty) || info.Levels.ContainsKey("level"));
+        if (bmsPath == null || complete) return null;
+
+        var header = TryParseHeader(bmsPath);
+        if (header == null) return null;
+        if (!info.HasTitle && !string.IsNullOrWhiteSpace(header.Title)) Title = header.Title;
+        if (!info.HasArtist && !string.IsNullOrWhiteSpace(header.Artist)) Artist = header.Artist;
+        if (string.IsNullOrWhiteSpace(Bpm) && header.Bpm > 0)
+            Bpm = header.Bpm.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return header;
+    }
+
+    /// <summary>info.txt에 레벨이 없을 때 그 난이도 BMS의 #PLAYLEVEL을 쓴다. 없으면 1.</summary>
+    private static int LevelFromHeader(string folder, string difficulty, string firstBms, BmsConverter.BmsChart firstHeader)
+    {
+        var path = BmsConverter.FindFor(folder, difficulty);
+        if (path == null) return 1;
+        bool alreadyRead = firstHeader != null && string.Equals(path, firstBms, StringComparison.OrdinalIgnoreCase);
+        var header = alreadyRead ? firstHeader : TryParseHeader(path);
+        return header != null && header.PlayLevel > 0 ? header.PlayLevel : 1;
     }
 
     private static BmsConverter.BmsChart TryParseHeader(string path)

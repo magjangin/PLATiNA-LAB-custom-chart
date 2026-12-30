@@ -31,11 +31,11 @@ Put song folders into the `hwa\` folder in the game folder, and a **CUSTOM** cat
 | --- | --- |
 | Game | PLATiNA LAB (Steam App ID `3430470`, Build ID `27621406`) |
 | Engine | Unity `6000.3.28f1`, IL2CPP |
-| Mod loader | MelonLoader `0.7.3` (net6) |
+| Mod loader | MelonLoader `0.7.5` or `0.7.3` (net6) |
 
 ## Installation
 
-1. Install [MelonLoader 0.7.3](https://github.com/LavaGang/MelonLoader/releases) in the game and run the game once (this generates the Il2Cpp assemblies).
+1. Install [MelonLoader 0.7.5](https://github.com/LavaGang/MelonLoader/releases) in the game and run the game once (this generates the Il2Cpp assemblies).
 2. Download the latest `PLATiNALAB.Mod.dll` from [Releases](https://github.com/magjangin/PLATiNA-LAB-custom-chart/releases) and put it into `<game folder>\Mods\`. (To build it yourself, see [Build](#build) below.)
 3. When you launch the game, the `<game folder>\hwa\` folder and a sample song are created.
 
