@@ -225,15 +225,7 @@ internal static partial class CustomSongs
         for (int ci = 0; ci < custom.Charts.Count; ci++)
         {
             var chart = custom.Charts[ci];
-            string match = null;
-            for (int vi = 0; vi < validDifficulties.Count; vi++)
-            {
-                if (string.Equals(validDifficulties[vi], chart.Difficulty, StringComparison.OrdinalIgnoreCase))
-                {
-                    match = validDifficulties[vi];
-                    break;
-                }
-            }
+            string match = FindExactDifficulty(validDifficulties, chart.Difficulty);
             if (match != null && used.Add(match))
                 chart.GameDifficulty = match;
             else
@@ -244,18 +236,29 @@ internal static partial class CustomSongs
         for (int ui = 0; ui < unmatched.Count; ui++)
         {
             var chart = unmatched[ui];
-            string replacement = null;
-            for (int vi = 0; vi < validDifficulties.Count; vi++)
-            {
-                if (!used.Contains(validDifficulties[vi]))
-                {
-                    replacement = validDifficulties[vi];
-                    break;
-                }
-            }
+            string replacement = FindFirstUnusedDifficulty(validDifficulties, used);
             Core.Log.Warning($"[CustomSongs] {custom.Id} 난이도 '{chart.Difficulty}'(Lv{chart.Level})는 게임에 없거나 중복 → '{replacement ?? "없음"}'");
             if (replacement != null) { chart.GameDifficulty = replacement; used.Add(replacement); }
         }
+    }
+
+    private static string FindExactDifficulty(List<string> validDifficulties, string target)
+    {
+        for (int i = 0; i < validDifficulties.Count; i++)
+        {
+            if (string.Equals(validDifficulties[i], target, StringComparison.OrdinalIgnoreCase))
+                return validDifficulties[i];
+        }
+        return null;
+    }
+
+    private static string FindFirstUnusedDifficulty(List<string> validDifficulties, HashSet<string> used)
+    {
+        for (int i = 0; i < validDifficulties.Count; i++)
+        {
+            if (!used.Contains(validDifficulties[i])) return validDifficulties[i];
+        }
+        return null;
     }
 
     private const string DifficultyKeysHook = "CustomSongs.ReadDifficultyKeys";
