@@ -3,9 +3,9 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/Core.cs`의 `MelonInfo`와 같습니다.
 검증 기준 게임: PLATiNA LAB Build `27621406` (`GameAssembly.dll` 110,165,504바이트), MelonLoader 0.7.5(0.7.3도 확인됨). (v1.7.4까지는 Build `26909943`)
 
-## [Unreleased]
+## [1.13.11] - 2026-12-31
 
-플레이 동작은 그대로 유지하면서 구조·안정성·동시성·파일 I/O·단위 테스트를 1~9회차로 정리했습니다(버전은 `1.13.10` 유지).
+플레이 동작은 그대로 유지하면서 구조·안정성·동시성·파일 I/O·단위 테스트를 10회차 풀코스로 정리한 버전입니다.
 
 ### 리팩토링
 - **긴 메서드 분리:** `BmsConverter.ParseLines`, `ModConfig.ColorOf`, `CustomCharts.ProcessCore`, `PlayOverlay.UpdateJudgmentBar`/`UpdateKeyViewer`, `CustomMedia.GetClip`/`GetCover`를 역할별 도우미 메서드로 나눴습니다.
