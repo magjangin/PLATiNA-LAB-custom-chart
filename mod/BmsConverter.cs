@@ -213,32 +213,7 @@ internal static partial class BmsConverter
 
             int space = line.IndexOfAny(HeaderSeparators);
             if (space < 0) continue;
-            var key = line[1..space].ToUpperInvariant();
-            var arg = line[(space + 1)..].Trim();
-            if (key == "TITLE") chart.Title = TextSanitizer.Sanitize(arg);
-            else if (key == "ARTIST") chart.Artist = TextSanitizer.Sanitize(arg);
-            else if (key == "BPM" && TryDouble(arg, out var bpm) && bpm >= 0.1 && bpm <= 100000) chart.Bpm = bpm; // 비정상 BPM(0 이하·초저속·초고속)은 기본값 유지
-            else if (key == "PLAYLEVEL" && TryPlayLevel(arg, out var lv)) chart.PlayLevel = lv;
-            else if (headerOnly) continue;
-            else if (key == "LNOBJ") chart.LnObj = arg.Trim('"').Trim().ToUpperInvariant();
-            else if (key.StartsWith("WAV", StringComparison.Ordinal) && key.Length > 3 && key is not ("WAVCMD" or "WAVVOL" or "WAVPAN"))
-            {
-                var wavKey = key[3..].Trim();
-                if (IsValidWavSlotId(wavKey)) chart.Wav[wavKey] = arg.Trim('"').Trim();
-            }
-            else if (key.StartsWith("BPM", StringComparison.Ordinal) && key.Length > 3 && TryDouble(arg, out var b) && b >= 0.1 && b <= 100000)
-            {
-                var bpmKey = key[3..].Trim();
-                if (IsValidWavSlotId(bpmKey) && bpmKey is not ("CMD" or "MAX" or "MIN" or "INFO"))
-                    chart.BpmTable[bpmKey] = b;
-            }
-            else if (key.StartsWith("STOP", StringComparison.Ordinal) && key.Length > 4 && TryDouble(arg, out var stop))
-            {
-                var stopKey = key[4..].Trim();
-                if (!IsValidWavSlotId(stopKey) || stopKey is "CMD" or "MAX" or "MIN" or "VOL" or "PAN" or "INFO") continue;
-                if (stop > 0 && stop <= MaxStopValue) chart.StopTable[stopKey] = stop;
-                else if (stop > MaxStopValue) Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: #{key} 값 {arg}이(가) 상한({MaxStopValue})을 넘어 무시합니다");
-            }
+            ParseHeaderEntry(chart, line[1..space].ToUpperInvariant(), line[(space + 1)..].Trim(), path, headerOnly);
         }
 
         if (branches.HasControlFlow && !headerOnly)
@@ -248,12 +223,8 @@ internal static partial class BmsConverter
         int width = 2;
         foreach (var k in chart.Wav.Keys)
             if (k.Length > width) width = k.Length;
-        bool has3CharBpmKey = false;
-        foreach (var k in chart.BpmTable.Keys)
-            if (k.Length == 3) { has3CharBpmKey = true; break; }
-        bool has3CharStopKey = false;
-        foreach (var k in chart.StopTable.Keys)
-            if (k.Length == 3) { has3CharStopKey = true; break; }
+        bool has3CharBpmKey = HasKeyOfLength(chart.BpmTable, 3);
+        bool has3CharStopKey = HasKeyOfLength(chart.StopTable, 3);
         if (chart.LnObj != null)
         {
             if (chart.LnObj.Length > width) chart.LnObj = chart.LnObj[..width];
@@ -264,11 +235,7 @@ internal static partial class BmsConverter
         {
             if (channel == "02")
             {
-                // 4/4 기본 박자(#mmm02:1 또는 1.0)는 적지 않는다 (32차). 같은 마디를 여러 번 적으면 마지막 값을 쓴다.
-                if (!TryDouble(data, out var meter) || meter < MinMeter || meter > MaxMeter)
-                    Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: 마디 {measure}의 길이(#{measure:000}02:{data})를 읽을 수 없거나 범위를 벗어나 4/4로 둡니다");
-                else if (Math.Abs(meter - 1.0) < 1e-6) chart.MeterChanges.Remove(measure);
-                else chart.MeterChanges[measure] = meter;
+                AddMeterChange(chart, path, measure, data);
                 continue;
             }
             // 03(16진)은 항상 2자리. 08(#BPMxx)·09(#STOPxx)는 3자리 키가 정의돼 있으면 3자리도 읽는다
@@ -277,18 +244,67 @@ internal static partial class BmsConverter
                 : channel == "08" ? ResolveIndexChannelWidth(data, has3CharBpmKey, chart.BpmTable)
                 : channel == "09" ? ResolveIndexChannelWidth(data, has3CharStopKey, chart.StopTable)
                 : width;
-            int count = data.Length / w;
-            for (int i = 0; i < count; i++)
-            {
-                // BMS 채널의 90% 이상을 차지하는 "00" 빈 슬롯을 스팬으로 먼저 걸러 문자열 할당을 0으로 만든다 (31차)
-                var slice = data.AsSpan(i * w, w);
-                if (IsAllZero(slice)) continue;
-                var value = SliceUpper(slice);
-                chart.Objects.Add(new BmsObject(measure, channel, (double)i / count, value, objectIndex++));
-            }
+            AddChannelObjects(chart, measure, channel, data, w, ref objectIndex);
         }
         chart.Objects.Sort(CompareObjects);
         return chart;
+    }
+
+    private static void ParseHeaderEntry(BmsChart chart, string key, string arg, string path, bool headerOnly)
+    {
+        if (key == "TITLE") chart.Title = TextSanitizer.Sanitize(arg);
+        else if (key == "ARTIST") chart.Artist = TextSanitizer.Sanitize(arg);
+        else if (key == "BPM" && TryDouble(arg, out var bpm) && bpm >= 0.1 && bpm <= 100000) chart.Bpm = bpm; // 비정상 BPM(0 이하·초저속·초고속)은 기본값 유지
+        else if (key == "PLAYLEVEL" && TryPlayLevel(arg, out var lv)) chart.PlayLevel = lv;
+        else if (headerOnly) return;
+        else if (key == "LNOBJ") chart.LnObj = arg.Trim('"').Trim().ToUpperInvariant();
+        else if (key.StartsWith("WAV", StringComparison.Ordinal) && key.Length > 3 && key is not ("WAVCMD" or "WAVVOL" or "WAVPAN"))
+        {
+            var wavKey = key[3..].Trim();
+            if (IsValidWavSlotId(wavKey)) chart.Wav[wavKey] = arg.Trim('"').Trim();
+        }
+        else if (key.StartsWith("BPM", StringComparison.Ordinal) && key.Length > 3 && TryDouble(arg, out var b) && b >= 0.1 && b <= 100000)
+        {
+            var bpmKey = key[3..].Trim();
+            if (IsValidWavSlotId(bpmKey) && bpmKey is not ("CMD" or "MAX" or "MIN" or "INFO"))
+                chart.BpmTable[bpmKey] = b;
+        }
+        else if (key.StartsWith("STOP", StringComparison.Ordinal) && key.Length > 4 && TryDouble(arg, out var stop))
+        {
+            var stopKey = key[4..].Trim();
+            if (!IsValidWavSlotId(stopKey) || stopKey is "CMD" or "MAX" or "MIN" or "VOL" or "PAN" or "INFO") return;
+            if (stop > 0 && stop <= MaxStopValue) chart.StopTable[stopKey] = stop;
+            else if (stop > MaxStopValue) Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: #{key} 값 {arg}이(가) 상한({MaxStopValue})을 넘어 무시합니다");
+        }
+    }
+
+    private static bool HasKeyOfLength(Dictionary<string, double> table, int length)
+    {
+        foreach (var k in table.Keys)
+            if (k.Length == length) return true;
+        return false;
+    }
+
+    private static void AddMeterChange(BmsChart chart, string path, int measure, string data)
+    {
+        // 4/4 기본 박자(#mmm02:1 또는 1.0)는 적지 않는다 (32차). 같은 마디를 여러 번 적으면 마지막 값을 쓴다.
+        if (!TryDouble(data, out var meter) || meter < MinMeter || meter > MaxMeter)
+            Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: 마디 {measure}의 길이(#{measure:000}02:{data})를 읽을 수 없거나 범위를 벗어나 4/4로 둡니다");
+        else if (Math.Abs(meter - 1.0) < 1e-6) chart.MeterChanges.Remove(measure);
+        else chart.MeterChanges[measure] = meter;
+    }
+
+    private static void AddChannelObjects(BmsChart chart, int measure, string channel, string data, int w, ref int objectIndex)
+    {
+        int count = data.Length / w;
+        for (int i = 0; i < count; i++)
+        {
+            // BMS 채널의 90% 이상을 차지하는 "00" 빈 슬롯을 스팬으로 먼저 걸러 문자열 할당을 0으로 만든다 (31차)
+            var slice = data.AsSpan(i * w, w);
+            if (IsAllZero(slice)) continue;
+            var value = SliceUpper(slice);
+            chart.Objects.Add(new BmsObject(measure, channel, (double)i / count, value, objectIndex++));
+        }
     }
 
     private static int ResolveIndexChannelWidth(string data, bool has3CharKey, Dictionary<string, double> table)

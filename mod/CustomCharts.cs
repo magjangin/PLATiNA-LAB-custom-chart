@@ -292,96 +292,153 @@ internal static class CustomCharts
             return original;
 
         if (song != null)
-        {
-            // hwa\ 곡 폴더: BMS가 있으면 변환(핫리로드 지원 + 캐싱), JSON보다 우선
-            var bms = song.BmsPath;
-            if (bms != null && File.Exists(bms))
-            {
-                try
-                {
-                    var stamp = StampOf(bms, song.Song.MusicPath, song.Song.VideoPath);
-                    var bmsKey = CacheKey(bms, song);
-                    if (TryGetCache(s_bmsCache, bmsKey, stamp, out var cachedData)) return ToStream(cachedData);
-                    if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
+            return ProcessCustomSongChart(song, original, ref bytes, ref attempted);
 
-                    var music = song.Song.MusicPath != null ? Path.GetFileName(song.Song.MusicPath) : "music.ogg";
-                    var baseObj = bytes.Length > 0 ? JsonNode.Parse(JsonMapFile.StripUtf8Bom(bytes)) as JsonObject : null;
-                    var converted = BmsConverter.Convert(BmsConverter.Parse(bms), music, song.Song.Lanes, baseObj);
-                    var chart = CustomSongs.PrepareChart(converted, baseObj, song);
-                    StoreCache(s_bmsCache, bmsKey, stamp, chart);
-                    Core.Log.Msg($"[CustomCharts] 커스텀 곡 BMS 적용: {song.Key} '{song.Song.Title}' ← {Path.GetFileName(bms)} ({chart.Length} bytes)");
-                    return ToStream(chart);
-                }
-                catch (Exception e)
-                {
-                    Core.Log.Error($"[CustomCharts] {bms} 변환 실패, JSON 차트로 진행: {e}");
-                }
-            }
-
-            // chart.json이 없으면 기반 차트에서 첫 노트만 남긴 템플릿을 만들어 둔다
-            var chartPath = song.ChartPath;
-            if (!File.Exists(chartPath))
-            {
-                if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
-                try
-                {
-                    var template = CustomSongs.MakeFirstNoteChart(bytes);
-                    if (template.Length > 0)
-                    {
-                        WriteAllBytesAtomic(chartPath, template);
-                        Core.Log.Msg($"[CustomCharts] 첫 노트 차트 생성: {chartPath}");
-                    }
-                }
-                catch (Exception e) { Core.Log.Error($"[CustomCharts] 첫 노트 차트 생성 실패: {e.Message}"); }
-            }
-
-            try
-            {
-                var stamp = StampOf(chartPath, song.Song.MusicPath, song.Song.VideoPath);
-                var jsonKey = CacheKey(chartPath, song);
-                if (TryGetCache(s_jsonCache, jsonKey, stamp, out var cachedData)) return ToStream(cachedData);
-                if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
-
-                var chart = CustomSongs.PrepareChart(EncodingHelper.ReadAllBytesShared(chartPath), bytes, song);
-                StoreCache(s_jsonCache, jsonKey, stamp, chart);
-                Core.Log.Msg($"[CustomCharts] 커스텀 곡 차트 적용: {song.Key} '{song.Song.Title}' ({chart.Length} bytes)");
-                return ToStream(chart);
-            }
-            catch (Exception e)
-            {
-                Core.Log.Error($"[CustomCharts] {chartPath} 읽기/파싱 실패, 기반 차트 사용: {e.Message}");
-                if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
-                return ToStream(bytes);
-            }
-        }
-        else if (DumpEnabled)
+        if (DumpEnabled)
         {
             if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
-            var dumpName = !string.IsNullOrEmpty(safeKey) ? safeKey : $"unknown_{bytes.Length}";
-            var dumpPath = Path.Combine(DumpDir, dumpName + ".json");
-            try
-            {
-                Directory.CreateDirectory(DumpDir);
-                if (!File.Exists(dumpPath)) WriteAllBytesAtomic(dumpPath, bytes);
-            }
-            catch (Exception e) { Core.Log.Warning($"[CustomCharts] 덤프 실패: {e.Message}"); }
+            TryDumpOriginal(safeKey, bytes);
         }
 
-        if (customPath != null && File.Exists(customPath))
-        {
-            try
-            {
-                var stamp = StampOf(customPath);
-                if (TryGetCache(s_jsonCache, customPath, stamp, out var cachedData)) return ToStream(cachedData);
+        if (customPath != null && File.Exists(customPath) && TryProcessOverrideChart(key, customPath, out var overrideStream))
+            return overrideStream;
 
-                var custom = EncodingHelper.ReadAllBytesShared(customPath);
-                StoreCache(s_jsonCache, customPath, stamp, custom);
-                Core.Log.Msg($"[CustomCharts] 커스텀 차트 적용: {key} ({custom.Length} bytes)");
-                return ToStream(custom);
-            }
-            catch (Exception e) { Core.Log.Error($"[CustomCharts] 커스텀 차트 읽기 실패, 원본 사용: {e.Message}"); }
-        }
         return attempted ? ToStream(bytes) : original;
+    }
+
+    private static Il2CppSystem.IO.Stream ProcessCustomSongChart(CustomChart song, Il2CppSystem.IO.Stream original, ref byte[] bytes, ref bool attempted)
+    {
+        // hwa\ 곡 폴더: BMS가 있으면 변환(핫리로드 지원 + 캐싱), JSON보다 우선
+        var bms = song.BmsPath;
+        if (bms != null && File.Exists(bms) && TryProcessBmsChart(song, bms, original, ref bytes, ref attempted, out var bmsStream))
+            return bmsStream;
+
+        var chartPath = song.ChartPath;
+        if (!File.Exists(chartPath) && !EnsureChartTemplate(chartPath, original, ref bytes, ref attempted))
+            return original;
+
+        return TryProcessJsonChart(song, chartPath, original, ref bytes, ref attempted);
+    }
+
+    private static bool TryProcessBmsChart(
+        CustomChart song,
+        string bms,
+        Il2CppSystem.IO.Stream original,
+        ref byte[] bytes,
+        ref bool attempted,
+        out Il2CppSystem.IO.Stream result)
+    {
+        try
+        {
+            var stamp = StampOf(bms, song.Song.MusicPath, song.Song.VideoPath);
+            var bmsKey = CacheKey(bms, song);
+            if (TryGetCache(s_bmsCache, bmsKey, stamp, out var cachedData))
+            {
+                result = ToStream(cachedData);
+                return true;
+            }
+            if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted))
+            {
+                result = original;
+                return true;
+            }
+
+            var music = song.Song.MusicPath != null ? Path.GetFileName(song.Song.MusicPath) : "music.ogg";
+            var baseObj = bytes.Length > 0 ? JsonNode.Parse(JsonMapFile.StripUtf8Bom(bytes)) as JsonObject : null;
+            var converted = BmsConverter.Convert(BmsConverter.Parse(bms), music, song.Song.Lanes, baseObj);
+            var chart = CustomSongs.PrepareChart(converted, baseObj, song);
+            StoreCache(s_bmsCache, bmsKey, stamp, chart);
+            Core.Log.Msg($"[CustomCharts] 커스텀 곡 BMS 적용: {song.Key} '{song.Song.Title}' ← {Path.GetFileName(bms)} ({chart.Length} bytes)");
+            result = ToStream(chart);
+            return true;
+        }
+        catch (Exception e)
+        {
+            Core.Log.Error($"[CustomCharts] {bms} 변환 실패, JSON 차트로 진행: {e}");
+            result = null;
+            return false;
+        }
+    }
+
+    /// <summary>chart.json이 없으면 기반 차트에서 첫 노트만 남긴 템플릿을 만들어 둔다. 실패해도 원본 되감기가 필요할 때만 false.</summary>
+    private static bool EnsureChartTemplate(string chartPath, Il2CppSystem.IO.Stream original, ref byte[] bytes, ref bool attempted)
+    {
+        if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return false;
+        try
+        {
+            var template = CustomSongs.MakeFirstNoteChart(bytes);
+            if (template.Length > 0)
+            {
+                WriteAllBytesAtomic(chartPath, template);
+                Core.Log.Msg($"[CustomCharts] 첫 노트 차트 생성: {chartPath}");
+            }
+        }
+        catch (Exception e) { Core.Log.Error($"[CustomCharts] 첫 노트 차트 생성 실패: {e.Message}"); }
+        return true;
+    }
+
+    private static Il2CppSystem.IO.Stream TryProcessJsonChart(
+        CustomChart song,
+        string chartPath,
+        Il2CppSystem.IO.Stream original,
+        ref byte[] bytes,
+        ref bool attempted)
+    {
+        try
+        {
+            var stamp = StampOf(chartPath, song.Song.MusicPath, song.Song.VideoPath);
+            var jsonKey = CacheKey(chartPath, song);
+            if (TryGetCache(s_jsonCache, jsonKey, stamp, out var cachedData)) return ToStream(cachedData);
+            if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
+
+            var chart = CustomSongs.PrepareChart(EncodingHelper.ReadAllBytesShared(chartPath), bytes, song);
+            StoreCache(s_jsonCache, jsonKey, stamp, chart);
+            Core.Log.Msg($"[CustomCharts] 커스텀 곡 차트 적용: {song.Key} '{song.Song.Title}' ({chart.Length} bytes)");
+            return ToStream(chart);
+        }
+        catch (Exception e)
+        {
+            Core.Log.Error($"[CustomCharts] {chartPath} 읽기/파싱 실패, 기반 차트 사용: {e.Message}");
+            if (!TryEnsureOriginalBytes(original, ref bytes, ref attempted)) return original;
+            return ToStream(bytes);
+        }
+    }
+
+    private static void TryDumpOriginal(string safeKey, byte[] bytes)
+    {
+        var dumpName = !string.IsNullOrEmpty(safeKey) ? safeKey : $"unknown_{bytes.Length}";
+        var dumpPath = Path.Combine(DumpDir, dumpName + ".json");
+        try
+        {
+            Directory.CreateDirectory(DumpDir);
+            if (!File.Exists(dumpPath)) WriteAllBytesAtomic(dumpPath, bytes);
+        }
+        catch (Exception e) { Core.Log.Warning($"[CustomCharts] 덤프 실패: {e.Message}"); }
+    }
+
+    private static bool TryProcessOverrideChart(string key, string customPath, out Il2CppSystem.IO.Stream result)
+    {
+        try
+        {
+            var stamp = StampOf(customPath);
+            if (TryGetCache(s_jsonCache, customPath, stamp, out var cachedData))
+            {
+                result = ToStream(cachedData);
+                return true;
+            }
+
+            var custom = EncodingHelper.ReadAllBytesShared(customPath);
+            StoreCache(s_jsonCache, customPath, stamp, custom);
+            Core.Log.Msg($"[CustomCharts] 커스텀 차트 적용: {key} ({custom.Length} bytes)");
+            result = ToStream(custom);
+            return true;
+        }
+        catch (Exception e)
+        {
+            Core.Log.Error($"[CustomCharts] 커스텀 차트 읽기 실패, 원본 사용: {e.Message}");
+            result = null;
+            return false;
+        }
     }
 }
 

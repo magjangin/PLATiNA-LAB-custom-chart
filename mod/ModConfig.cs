@@ -319,53 +319,74 @@ SmokeTest=0
     private static Color ColorOf(string key, string v, Color fallback)
     {
         v = v.Trim();
-        switch (v.ToLowerInvariant())
-        {
-            case "시안" or "cyan" or "青" or "青色": return new Color(0f, 1f, 1f);
-            case "마젠타" or "magenta" or "品红" or "洋红": return new Color(1f, 0f, 1f);
-            case "노랑" or "yellow" or "黄" or "黄色": return new Color(1f, 0.92f, 0.016f);
-            case "빨강" or "red" or "红" or "红色": return new Color(1f, 0f, 0f);
-            case "파랑" or "blue" or "蓝" or "蓝色": return new Color(0f, 0f, 1f);
-            case "초록" or "green" or "绿" or "绿色": return new Color(0f, 1f, 0f);
-            case "흰색" or "white" or "白" or "白色": return new Color(1f, 1f, 1f);
-            case "검정" or "black" or "黑" or "黑色": return new Color(0f, 0f, 0f);
-            case "주황" or "orange" or "橙" or "橙色": return new Color(1f, 0.5f, 0f);
-            case "보라" or "purple" or "紫" or "紫色": return new Color(0.5f, 0f, 1f);
-            case "분홍" or "pink" or "粉" or "粉色": return new Color(1f, 0.6f, 0.8f);
-            case "하늘" or "sky" or "skyblue" or "天蓝" or "天蓝色": return new Color(0.53f, 0.81f, 0.98f);
-            case "민트" or "mint" or "薄荷" or "薄荷绿": return new Color(0.6f, 1f, 0.8f);
-        }
-        if (v.StartsWith('#') && uint.TryParse(v.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex))
-        {
-            if (v.Length == 4)
-                return new Color(((hex >> 8) & 0xF) / 15f, ((hex >> 4) & 0xF) / 15f, (hex & 0xF) / 15f, 1f);
-            if (v.Length == 5)
-                return new Color(((hex >> 12) & 0xF) / 15f, ((hex >> 8) & 0xF) / 15f, ((hex >> 4) & 0xF) / 15f, (hex & 0xF) / 15f);
-            if (v.Length == 7 || v.Length == 9)
-            {
-                if (v.Length == 7) hex = (hex << 8) | 0xFF;
-                return new Color(((hex >> 24) & 0xFF) / 255f, ((hex >> 16) & 0xFF) / 255f, ((hex >> 8) & 0xFF) / 255f, (hex & 0xFF) / 255f);
-            }
-        }
-        var parts = v.Split(',');
-        if (parts.Length is 3 or 4)
-        {
-            Span<float> f = stackalloc float[4] { 0, 0, 0, 1 };
-            bool ok = true;
-            for (int i = 0; i < parts.Length; i++)
-                if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f[i]) || float.IsNaN(f[i]) || float.IsInfinity(f[i])) { ok = false; break; }
-            if (ok)
-            {
-                // 0~255로 적었으면 0~1로 정규화 후 [0, 1] 클램프
-                bool scale255 = false;
-                for (int i = 0; i < parts.Length; i++)
-                    if (f[i] > 1f) { scale255 = true; break; }
-                if (scale255) for (int i = 0; i < parts.Length; i++) f[i] /= 255f;
-                for (int i = 0; i < parts.Length; i++) f[i] = Math.Clamp(f[i], 0f, 1f);
-                return new Color(f[0], f[1], f[2], f[3]);
-            }
-        }
+        if (TryParseNamedColor(v, out var named)) return named;
+        if (TryParseHexColor(v, out var hexColor)) return hexColor;
+        if (TryParseRgbColor(v, out var rgbColor)) return rgbColor;
         WarnOnce($"val:{key}={v}", $"'{key}'의 색상 값 '{v}'을(를) 해석할 수 없어 기본값을 사용합니다.");
         return fallback;
+    }
+
+    private static bool TryParseNamedColor(string v, out Color color)
+    {
+        switch (v.ToLowerInvariant())
+        {
+            case "시안" or "cyan" or "青" or "青色": color = new Color(0f, 1f, 1f); return true;
+            case "마젠타" or "magenta" or "品红" or "洋红": color = new Color(1f, 0f, 1f); return true;
+            case "노랑" or "yellow" or "黄" or "黄色": color = new Color(1f, 0.92f, 0.016f); return true;
+            case "빨강" or "red" or "红" or "红色": color = new Color(1f, 0f, 0f); return true;
+            case "파랑" or "blue" or "蓝" or "蓝色": color = new Color(0f, 0f, 1f); return true;
+            case "초록" or "green" or "绿" or "绿色": color = new Color(0f, 1f, 0f); return true;
+            case "흰색" or "white" or "白" or "白色": color = new Color(1f, 1f, 1f); return true;
+            case "검정" or "black" or "黑" or "黑色": color = new Color(0f, 0f, 0f); return true;
+            case "주황" or "orange" or "橙" or "橙色": color = new Color(1f, 0.5f, 0f); return true;
+            case "보라" or "purple" or "紫" or "紫色": color = new Color(0.5f, 0f, 1f); return true;
+            case "분홍" or "pink" or "粉" or "粉色": color = new Color(1f, 0.6f, 0.8f); return true;
+            case "하늘" or "sky" or "skyblue" or "天蓝" or "天蓝色": color = new Color(0.53f, 0.81f, 0.98f); return true;
+            case "민트" or "mint" or "薄荷" or "薄荷绿": color = new Color(0.6f, 1f, 0.8f); return true;
+            default: color = default; return false;
+        }
+    }
+
+    private static bool TryParseHexColor(string v, out Color color)
+    {
+        color = default;
+        if (!v.StartsWith('#') || !uint.TryParse(v.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hex))
+            return false;
+        if (v.Length == 4)
+        {
+            color = new Color(((hex >> 8) & 0xF) / 15f, ((hex >> 4) & 0xF) / 15f, (hex & 0xF) / 15f, 1f);
+            return true;
+        }
+        if (v.Length == 5)
+        {
+            color = new Color(((hex >> 12) & 0xF) / 15f, ((hex >> 8) & 0xF) / 15f, ((hex >> 4) & 0xF) / 15f, (hex & 0xF) / 15f);
+            return true;
+        }
+        if (v.Length == 7 || v.Length == 9)
+        {
+            if (v.Length == 7) hex = (hex << 8) | 0xFF;
+            color = new Color(((hex >> 24) & 0xFF) / 255f, ((hex >> 16) & 0xFF) / 255f, ((hex >> 8) & 0xFF) / 255f, (hex & 0xFF) / 255f);
+            return true;
+        }
+        return false;
+    }
+
+    private static bool TryParseRgbColor(string v, out Color color)
+    {
+        color = default;
+        var parts = v.Split(',');
+        if (parts.Length is not (3 or 4)) return false;
+        Span<float> f = stackalloc float[4] { 0, 0, 0, 1 };
+        for (int i = 0; i < parts.Length; i++)
+            if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f[i]) || float.IsNaN(f[i]) || float.IsInfinity(f[i]))
+                return false;
+        // 0~255로 적었으면 0~1로 정규화 후 [0, 1] 클램프
+        bool scale255 = false;
+        for (int i = 0; i < parts.Length; i++)
+            if (f[i] > 1f) { scale255 = true; break; }
+        if (scale255) for (int i = 0; i < parts.Length; i++) f[i] /= 255f;
+        for (int i = 0; i < parts.Length; i++) f[i] = Math.Clamp(f[i], 0f, 1f);
+        color = new Color(f[0], f[1], f[2], f[3]);
+        return true;
     }
 }
