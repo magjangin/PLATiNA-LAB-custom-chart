@@ -100,7 +100,8 @@ internal static class HookGuard
                     {
                         failed++;
                         var root = Unwrap(e);
-                        FailCore(attr.Hook, root, attr.Required, forceBinding: root is FileNotFoundException);
+                        var hookKey = string.IsNullOrEmpty(attr.Hook) ? $"{type.Name}.{m.Name}" : attr.Hook;
+                        FailCore(hookKey, root, attr.Required, forceBinding: root is FileNotFoundException);
                     }
                 }
             }

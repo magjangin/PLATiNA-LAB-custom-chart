@@ -16,8 +16,10 @@ internal static class UpdateResilience
 
     // 판정 훅(게임 루프 스레드)과 메인 스레드가 함께 쓴다. 못 찾은 결과(null)도 저장해 매번 다시 탐색하지 않는다.
     private static readonly ConcurrentDictionary<(Type, string), PropertyInfo> s_propertyCache = new();
+    private static readonly object s_propertyCacheLock = new();
     private static int s_propertyCacheCount;
     private static readonly ConcurrentDictionary<(Type, string, bool), MemberInfo> s_backingCache = new();
+    private static readonly object s_backingCacheLock = new();
     private static int s_backingCacheCount;
 
     /// <summary>
@@ -158,13 +160,16 @@ internal static class UpdateResilience
     {
         var key = (type, memberName);
         if (s_propertyCache.TryGetValue(key, out var cached)) return cached;
-        if (Volatile.Read(ref s_propertyCacheCount) >= MaxCacheEntries)
-        {
-            s_propertyCache.Clear();
-            Volatile.Write(ref s_propertyCacheCount, 0);
-        }
         var found = FindPropertyUncached(key);
-        if (s_propertyCache.TryAdd(key, found)) Interlocked.Increment(ref s_propertyCacheCount);
+        lock (s_propertyCacheLock)
+        {
+            if (s_propertyCacheCount >= MaxCacheEntries)
+            {
+                s_propertyCache.Clear();
+                s_propertyCacheCount = 0;
+            }
+            if (s_propertyCache.TryAdd(key, found)) s_propertyCacheCount++;
+        }
         return found;
     }
 
@@ -209,13 +214,16 @@ internal static class UpdateResilience
     {
         var key = (type, memberName, write);
         if (s_backingCache.TryGetValue(key, out var cached)) return cached;
-        if (Volatile.Read(ref s_backingCacheCount) >= MaxCacheEntries)
-        {
-            s_backingCache.Clear();
-            Volatile.Write(ref s_backingCacheCount, 0);
-        }
         var found = FindBackingUncached(key);
-        if (s_backingCache.TryAdd(key, found)) Interlocked.Increment(ref s_backingCacheCount);
+        lock (s_backingCacheLock)
+        {
+            if (s_backingCacheCount >= MaxCacheEntries)
+            {
+                s_backingCache.Clear();
+                s_backingCacheCount = 0;
+            }
+            if (s_backingCache.TryAdd(key, found)) s_backingCacheCount++;
+        }
         return found;
     }
 
