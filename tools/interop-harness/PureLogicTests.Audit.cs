@@ -14,6 +14,10 @@ internal static partial class PureLogicTests
         failed += TestBmsHeaderAndMeterEdgeCases(Fail);
         failed += TestEncodingAndJsonEdgeCases(tmp, Fail);
         failed += TestInteropNamesPathological(Fail);
+        failed += TestPathBoundaryAndFileName(tmp, Fail);
+        failed += TestDifficultyAndNfdFindFor(tmp, Fail);
+        failed += TestMediaDurationCacheAndSharedRead(tmp, Fail);
+        failed += TestBmsWavRoleSpanAndEncodingShared(tmp, Fail);
         return failed;
     }
 
@@ -239,6 +243,192 @@ internal static partial class PureLogicTests
             return 1;
         }
         return 0;
+    }
+
+    private static int TestPathBoundaryAndFileName(string tmp, Action<string> Fail)
+    {
+        int errors = 0;
+        var baseDir = Path.Combine(tmp, "boundary_base");
+        var siblingDir = Path.Combine(tmp, "boundary_base2");
+        var validChild = Path.Combine(baseDir, "chart.json");
+        var escapeChild = Path.Combine(baseDir, "..", "escape.json");
+        var siblingChild = Path.Combine(siblingDir, "chart.json");
+
+        if (!TextSanitizer.IsPathWithinDirectory(baseDir, validChild))
+        {
+            Fail("IsPathWithinDirectory 정상 하위 경로 거부");
+            errors++;
+        }
+        if (TextSanitizer.IsPathWithinDirectory(baseDir, escapeChild))
+        {
+            Fail("IsPathWithinDirectory '..' 경로 이탈 허용");
+            errors++;
+        }
+        if (TextSanitizer.IsPathWithinDirectory(baseDir, siblingChild))
+        {
+            Fail("IsPathWithinDirectory 형제 접두사 디렉터리 오탐 허용");
+            errors++;
+        }
+        if (TextSanitizer.IsPathWithinDirectory(baseDir, "") || TextSanitizer.IsPathWithinDirectory("", validChild))
+        {
+            Fail("IsPathWithinDirectory 빈 경로 가드 실패");
+            errors++;
+        }
+        if (OperatingSystem.IsWindows() && !TextSanitizer.IsPathWithinDirectory(baseDir.ToUpperInvariant(), validChild.ToLowerInvariant()))
+        {
+            Fail("IsPathWithinDirectory Windows 대소문자 무시 비교 실패");
+            errors++;
+        }
+
+        foreach (var (raw, expect) in new[]
+        {
+            ("..", ""),
+            (".", ""),
+            ("CON", "_CON"),
+            ("NUL ", "_NUL"),
+            ("COM1.json", "_COM1.json"),
+            ("CON .foo", "_CON .foo"),
+            ("a/../../b", "a_.._.._b"),
+        })
+        {
+            var got = TextSanitizer.SanitizeFileName(raw);
+            if (got != expect) { Fail($"SanitizeFileName('{raw}') = '{got}' (기대 '{expect}')"); errors++; }
+        }
+        return errors;
+    }
+
+    private static int TestDifficultyAndNfdFindFor(string tmp, Action<string> Fail)
+    {
+        int errors = 0;
+        foreach (var (raw, expect) in new[]
+        {
+            ("ｅａｓｙ", "easy"),
+            ("ｈａｒｄ", "hard"),
+            ("ｏｖｅｒ", "over"),
+            ("\u1112\u1161\u1103\u1173", "hard"), // NFD "하드"
+            ("\u110B\u1175\u110C\u1175", "easy"), // NFD "이지"
+        })
+        {
+            var got = BmsConverter.NormalizeDifficulty(raw);
+            if (got != expect) { Fail($"NormalizeDifficulty('{raw}') = '{got}' (기대 '{expect}')"); errors++; }
+        }
+
+        var folder = Path.Combine(tmp, "bms_nfd_find");
+        Directory.CreateDirectory(folder);
+        var appleDouble = Path.Combine(folder, "._song_hard.bms");
+        var nfdHard = Path.Combine(folder, "곡_\u1112\u1161\u1103\u1173.bms");
+        var other = Path.Combine(folder, "aaa_easy.bms");
+        File.WriteAllText(appleDouble, "");
+        File.WriteAllText(nfdHard, "");
+        File.WriteAllText(other, "");
+
+        var pickedHard = BmsConverter.FindFor(folder, "hard");
+        if (!string.Equals(pickedHard, nfdHard, StringComparison.OrdinalIgnoreCase))
+        {
+            Fail($"FindFor(hard) NFD/AppleDouble 오류: got='{Path.GetFileName(pickedHard)}', expect='{Path.GetFileName(nfdHard)}'");
+            errors++;
+        }
+        var pickedEasy = BmsConverter.FindFor(folder, "easy");
+        if (!string.Equals(pickedEasy, other, StringComparison.OrdinalIgnoreCase))
+        {
+            Fail($"FindFor(easy) AppleDouble 제외 오류: got='{Path.GetFileName(pickedEasy)}'");
+            errors++;
+        }
+        return errors;
+    }
+
+    private static int TestMediaDurationCacheAndSharedRead(string tmp, Action<string> Fail)
+    {
+        int errors = 0;
+        var dir = Path.Combine(tmp, "media_cache_p2");
+        Directory.CreateDirectory(dir);
+        var wavPath = Path.Combine(dir, "Sample.wav");
+
+        // 44바이트 헤더 + 1초 분량 PCM (8000Hz, mono, 8bit = 8000 bytes)
+        const int sampleRate = 8000;
+        const int dataBytes = 8000;
+        var wav = new byte[44 + dataBytes];
+        Encoding.ASCII.GetBytes("RIFF").CopyTo(wav, 0);
+        BitConverter.GetBytes(36 + dataBytes).CopyTo(wav, 4);
+        Encoding.ASCII.GetBytes("WAVEfmt ").CopyTo(wav, 8);
+        BitConverter.GetBytes(16).CopyTo(wav, 16);
+        BitConverter.GetBytes((short)1).CopyTo(wav, 20); // PCM
+        BitConverter.GetBytes((short)1).CopyTo(wav, 22); // channels
+        BitConverter.GetBytes(sampleRate).CopyTo(wav, 24);
+        BitConverter.GetBytes(sampleRate).CopyTo(wav, 28); // byteRate
+        BitConverter.GetBytes((short)1).CopyTo(wav, 32); // blockAlign
+        BitConverter.GetBytes((short)8).CopyTo(wav, 34); // bitsPerSample
+        Encoding.ASCII.GetBytes("data").CopyTo(wav, 36);
+        BitConverter.GetBytes(dataBytes).CopyTo(wav, 40);
+        File.WriteAllBytes(wavPath, wav);
+
+        using (var writer = new FileStream(wavPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+        {
+            var d1 = MediaDuration.Audio(wavPath);
+            var d2 = MediaDuration.Audio(wavPath.ToLowerInvariant());
+            if (d1 == null || Math.Abs(d1.Value - 1.0) > 0.01)
+            {
+                Fail($"MediaDuration.Audio(shared WAV) = {d1} (기대 1.0)");
+                errors++;
+            }
+            if (d2 == null || Math.Abs(d2.Value - 1.0) > 0.01)
+            {
+                Fail($"MediaDuration.Audio(대소문자 다른 캐시 키) = {d2} (기대 1.0)");
+                errors++;
+            }
+            // 다른 kind("ogg") 캐시 키는 "audio"와 충돌하지 않아야 한다.
+            var oggResult = MediaDuration.Ogg(wavPath);
+            if (oggResult != null)
+            {
+                Fail($"MediaDuration.Ogg(WAV) 캐시 충돌: {oggResult} (기대 null)");
+                errors++;
+            }
+        }
+        return errors;
+    }
+
+    private static int TestBmsWavRoleSpanAndEncodingShared(string tmp, Action<string> Fail)
+    {
+        int errors = 0;
+        var chart = BmsConverter.ParseLines(new[]
+        {
+            "#BPM 120",
+            "#WAV01 MUSIC.WAV",
+            "#WAV02 ShortNote.wav",
+            "#00201:01",
+            "#00111:02",
+        }, "wav_role_span.bms");
+        var json = BmsConverter.Convert(chart, "music.wav", null, null);
+        var bgms = json["bgms"] as JsonArray;
+        double bgmPos = bgms != null && bgms.Count > 0 ? BmsConverter.ReadDouble(bgms[0]?["position"], -1) : -1;
+        if (Math.Abs(bgmPos - 3.0) > 1e-9)
+        {
+            Fail($"BmsConverter.Convert 대소문자 무시 WAV 매칭 실패: bgmPos={bgmPos} (기대 3.0)");
+            errors++;
+        }
+
+        // Shared read while open for write
+        var sharedFile = Path.Combine(tmp, "shared_bytes_p2.txt");
+        var expected = Encoding.UTF8.GetBytes("shared-content-한글");
+        File.WriteAllBytes(sharedFile, expected);
+        using (var writer = new FileStream(sharedFile, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+        {
+            var actual = EncodingHelper.ReadAllBytesShared(sharedFile);
+            if (!actual.AsSpan().SequenceEqual(expected))
+            {
+                Fail("EncodingHelper.ReadAllBytesShared 쓰기 열림 파일 읽기 불일치");
+                errors++;
+            }
+        }
+
+        // Windows-1252 fallback (0xE9 + ASCII 'x' is invalid in CP949/932/936/950 & UTF-8)
+        int cp1252 = EncodingHelper.DetectCodePage(new byte[] { (byte)'C', (byte)'a', (byte)'f', 0xE9 });
+        if (cp1252 != EncodingHelper.Latin1CodePage)
+        {
+            Fail($"DetectCodePage(Win1252 fallback) = {cp1252} (기대 {EncodingHelper.Latin1CodePage})");
+            errors++;
+        }
+        return errors;
     }
 
     private sealed class TestDummyNormalType
