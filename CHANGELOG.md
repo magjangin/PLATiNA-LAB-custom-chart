@@ -3,6 +3,26 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/Core.cs`의 `MelonInfo`와 같습니다.
 검증 기준 게임: PLATiNA LAB Build `27621406` (`GameAssembly.dll` 110,165,504바이트), MelonLoader 0.7.5(0.7.3도 확인됨). (v1.7.4까지는 Build `26909943`)
 
+## [1.13.13] - 2026-12-31
+
+플레이 동작과 Do-Not-Touch 보호 구역은 그대로 유지하면서 3차 10회차 풀코스 감사·리팩토링(p3 1~9회차)을 수행했습니다.
+
+### 리팩토링
+- `CustomSongs.Scan`을 `CollectSongFolders`, `TryCreateSampleFolder`, `LoadAllSongs`, `RebuildLookupMaps`, `LogLoadedSongs`로 분리했습니다.
+- `BmsConverter.ParseLines`에서 `DetectWavKeyWidth`·`PopulateChannelObjects`를, `MediaDuration.ReadWav`에서 `TryReadWavChunk`를, `CustomSongs.Injection.AssignDifficulties`에서 `FindExactDifficulty`·`FindFirstUnusedDifficulty`를 분리했습니다.
+- `UpdateResilience`의 상한 캐시 저장 로직을 `CacheWithLimit`으로 통합하고 `BmsConverter.DefaultBpm`(`130`) 상수를 추출했습니다.
+
+### 수정 · 강화
+- **Null/Destroyed & 정리 경로 보호:** `CustomMedia.CreateCoverSprite` 실패 정리(`Destroy`)를 예외 격리하고, `CustomSongs.Scan`에서 폴더 목록 조회 실패 시 기존 곡 목록을 보존하며, `PlayAssist.StopAutoPlay`에서 `s_nextEvent`/`s_lastTimeMs`를 초기화했습니다.
+- **업데이트 내성:** `SafePatcher.ApplyAll` 예외 블록의 `type.FullName` 접근과 `UpdateResilience` 멤버 조회(`GetProperties`/`GetField`)를 예외 격리했습니다.
+- **성능 · 할당 최적화:** `CustomSongs.Injection.FindBasePattern`의 중간 문자열 할당을 `FileNameStemEquals` 스팬 비교로 제거하고 `TextSanitizer.SanitizeFileName` 분기를 간소화했습니다.
+- **파일 I/O 안전성:** `EncodingHelper.ReadAllBytesShared`와 `MediaDuration.ReadAudio`에 `CanSeek` 가드를 추가하고, 하네스 검증에서 확인된 `MediaDuration.TryReadWavChunk`의 초과 `data` 청크 반환 순서를 즉시 복원했습니다.
+
+### 테스트 · 검증
+- `tools/interop-harness/PureLogicTests.Audit.cs`에 `DefaultBpm`, 혼합 폭 BMS(`#STOP001`+`#WAV01`), `SanitizeFileName`, 빈 파일 공유 읽기, 홀수 크기 WAV 청크 패딩 회귀 테스트 5건을 추가했습니다.
+- `dotnet build mod\PLATiNALAB.Mod.csproj -c Release -p:SkipDeploy=true -warnaserror`: 경고 0 / 오류 0.
+- `tools/interop-harness`: 종료 코드 `0` (`[Guarded]` 118개, `[HarmonyPatch]` 68개, `[PatchArgs]` 71개, `[Layout]` 647개, `[Body]` 794개, `[Offline]` 45개, `[PureLogic]` 실패 0건).
+
 ## [1.13.12] - 2026-12-31
 
 플레이 동작과 Do-Not-Touch 보호 구역은 그대로 유지하면서 리팩토링·Null/리소스 가드·업데이트 내성·핫패스 할당 제거·경로/인코딩 경계 강화·단위 테스트 보강을 10회차 풀코스로 수행했습니다.
