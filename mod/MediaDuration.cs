@@ -46,6 +46,7 @@ internal static class MediaDuration
         {
             Span<byte> magic = stackalloc byte[4];
             using var fs = OpenSharedRead(path);
+            if (!fs.CanSeek) return null;
             bool isRiff = fs.Read(magic) == 4 && magic.SequenceEqual("RIFF"u8);
             fs.Position = 0;
             return isRiff ? ReadWav(fs) : ReadOgg(fs);
