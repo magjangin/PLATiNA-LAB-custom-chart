@@ -21,6 +21,7 @@ internal static partial class PureLogicTests
             failed += TestHudMotion();
             failed += TestChartTiming();
             failed += TestAuditRegressions();
+            failed += TestAuditRound8(tmp);
         }
         finally
         {

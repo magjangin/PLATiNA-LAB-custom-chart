@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\mod\InteropNames.cs" Link="InteropNames.cs" />
+    <Compile Include="..\..\mod\LogOnceSet.cs" Link="LogOnceSet.cs" />
     <Compile Include="..\..\mod\HudMotion.cs" Link="HudMotion.cs" />
     <Compile Include="..\..\mod\TextSanitizer.cs" Link="TextSanitizer.cs" />
     <Compile Include="..\..\mod\TextNormalizer.cs" Link="TextNormalizer.cs" />
