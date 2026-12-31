@@ -222,9 +222,7 @@ internal static partial class BmsConverter
             Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: {branches.Describe()}");
         if (headerOnly) return chart;
 
-        int width = 2;
-        foreach (var k in chart.Wav.Keys)
-            if (k.Length > width) width = k.Length;
+        int width = DetectWavKeyWidth(chart.Wav);
         bool has3CharBpmKey = HasKeyOfLength(chart.BpmTable, 3);
         bool has3CharStopKey = HasKeyOfLength(chart.StopTable, 3);
         if (chart.LnObj != null)
@@ -232,6 +230,27 @@ internal static partial class BmsConverter
             if (chart.LnObj.Length > width) chart.LnObj = chart.LnObj[..width];
             if (IsAllZero(chart.LnObj)) chart.LnObj = null;
         }
+        PopulateChannelObjects(chart, path, dataLines, width, has3CharBpmKey, has3CharStopKey);
+        chart.Objects.Sort(CompareObjects);
+        return chart;
+    }
+
+    private static int DetectWavKeyWidth(Dictionary<string, string> wavTable)
+    {
+        int width = 2;
+        foreach (var k in wavTable.Keys)
+            if (k.Length > width) width = k.Length;
+        return width;
+    }
+
+    private static void PopulateChannelObjects(
+        BmsChart chart,
+        string path,
+        List<(int measure, string channel, string data)> dataLines,
+        int width,
+        bool has3CharBpmKey,
+        bool has3CharStopKey)
+    {
         int objectIndex = 0;
         foreach (var (measure, channel, data) in dataLines)
         {
@@ -248,8 +267,6 @@ internal static partial class BmsConverter
                 : width;
             AddChannelObjects(chart, measure, channel, data, w, ref objectIndex);
         }
-        chart.Objects.Sort(CompareObjects);
-        return chart;
     }
 
     private static void ParseHeaderEntry(BmsChart chart, string key, string arg, string path, bool headerOnly)

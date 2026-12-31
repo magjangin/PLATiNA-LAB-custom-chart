@@ -103,34 +103,54 @@ internal static partial class CustomSongs
     public static void Scan()
     {
         Directory.CreateDirectory(RootDir);
-        // '.'으로 시작하는 폴더(.git, 동기화 도구의 숨김 폴더 등)는 곡이 아니다 → 건너뛴다 (47차: 예전에는 빈 곡으로 등록돼 번호를 차지했다)
+        var folders = CollectSongFolders();
+        if (folders.Count == 0)
+        {
+            var sample = TryCreateSampleFolder();
+            if (sample != null) folders.Add(sample);
+        }
+
+        All.Clear();
+        LoadAllSongs(folders);
+        RebuildLookupMaps();
+        LogLoadedSongs();
+    }
+
+    private static List<string> CollectSongFolders()
+    {
+        // '.'으로 시작하는 폴더(.git, 동기화 도구의 숨김 폴더 등)와 __MACOSX는 곡이 아니다 → 건너뛴다
         var rawDirs = Directory.GetDirectories(RootDir);
         var folders = new List<string>(rawDirs.Length);
         for (int i = 0; i < rawDirs.Length; i++)
         {
             var dir = rawDirs[i];
             var dirName = Path.GetFileName(dir);
-            // __MACOSX: 맥에서 만든 zip을 풀면 생기는 부속 폴더(진짜 곡 없음)
             if (!dirName.StartsWith(".", StringComparison.Ordinal) && !dirName.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase))
                 folders.Add(dir);
         }
         folders.Sort(StringComparer.OrdinalIgnoreCase);
-        if (folders.Count == 0)
+        return folders;
+    }
+
+    private static string TryCreateSampleFolder()
+    {
+        var sample = Path.Combine(RootDir, "sample");
+        try
         {
-            var sample = Path.Combine(RootDir, "sample");
-            try
-            {
-                Directory.CreateDirectory(sample);
-                CustomCharts.WriteAllBytesAtomic(Path.Combine(sample, "info.txt"),
-                    System.Text.Encoding.UTF8.GetBytes("# 커스텀 곡 정보 (key=value)\ntitle=Sample Song\nartist=hwa\nbpm=120\nlevel=1\npatterner=hwa\n"));
-                folders.Add(sample);
-            }
-            catch (Exception e)
-            {
-                Core.Log.Warning($"[CustomSongs] 샘플 곡 폴더 생성 실패 ({sample}): {e.Message}");
-            }
+            Directory.CreateDirectory(sample);
+            CustomCharts.WriteAllBytesAtomic(Path.Combine(sample, "info.txt"),
+                System.Text.Encoding.UTF8.GetBytes("# 커스텀 곡 정보 (key=value)\ntitle=Sample Song\nartist=hwa\nbpm=120\nlevel=1\npatterner=hwa\n"));
+            return sample;
         }
-        All.Clear();
+        catch (Exception e)
+        {
+            Core.Log.Warning($"[CustomSongs] 샘플 곡 폴더 생성 실패 ({sample}): {e.Message}");
+            return null;
+        }
+    }
+
+    private static void LoadAllSongs(List<string> folders)
+    {
         // 곡 번호(= 곡 ID·패턴 번호)를 UserData\PLATiNALAB\song_ids.json에 폴더명 기준으로 영속화해,
         // 새 폴더를 추가하거나 앞의 폴더를 지워도 기존 곡의 hwa_NNN·PatternIndex가 밀리지 않게 한다.
         var idMap = LoadSongIdMap(out bool idMapUnreadable);
@@ -159,6 +179,10 @@ internal static partial class CustomSongs
         if (mapDirty && idMapUnreadable)
             Core.Log.Warning("[CustomSongs] song_ids.json을 읽지 못해(잠김) 이번 실행은 임시 곡 번호를 쓰고 파일은 그대로 둡니다. 게임을 다시 시작하세요.");
         else if (mapDirty) SaveSongIdMap(idMap);
+    }
+
+    private static void RebuildLookupMaps()
+    {
         var byId = new Dictionary<string, CustomSong>(StringComparer.Ordinal);
         var byIndex = new Dictionary<int, CustomChart>();
         var byKey = new Dictionary<string, CustomChart>(StringComparer.Ordinal);
@@ -176,6 +200,10 @@ internal static partial class CustomSongs
         s_byKey = byKey;
         s_songsByIdLengthDesc = All.ToArray();
         Array.Sort(s_songsByIdLengthDesc, static (a, b) => (b.Id?.Length ?? 0).CompareTo(a.Id?.Length ?? 0));
+    }
+
+    private static void LogLoadedSongs()
+    {
         var chartsSb = new System.Text.StringBuilder(64);
         foreach (var s in All)
         {
