@@ -46,6 +46,7 @@ internal static class MediaDuration
         {
             Span<byte> magic = stackalloc byte[4];
             using var fs = OpenSharedRead(path);
+            if (!fs.CanSeek) return null;
             bool isRiff = fs.Read(magic) == 4 && magic.SequenceEqual("RIFF"u8);
             fs.Position = 0;
             return isRiff ? ReadWav(fs) : ReadOgg(fs);
@@ -71,30 +72,50 @@ internal static class MediaDuration
             long pos = 12;
             while (pos + 8 <= len)
             {
-                fs.Position = pos;
-                ReadFully(fs, chunk);
-                uint size = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
-                long body = pos + 8;
-                if (chunk[..4].SequenceEqual("fmt "u8) && size >= 16 && body + 16 <= len)
-                {
-                    ReadFully(fs, fmt);
-                    byteRate = BinaryPrimitives.ReadUInt32LittleEndian(fmt[8..]);
-                    // 50차: byteRate를 0으로 적는 인코더가 있다 → 샘플레이트 × blockAlign으로 계산 (ulong으로 32비트 오버플로 방지)
-                    if (byteRate == 0)
-                        byteRate = (ulong)BinaryPrimitives.ReadUInt32LittleEndian(fmt[4..]) * BinaryPrimitives.ReadUInt16LittleEndian(fmt[12..]);
-                }
-                else if (chunk[..4].SequenceEqual("data"u8))
-                {
-                    dataLen = size == 0 || size == uint.MaxValue || body + size > len ? len - body : size;
-                }
-                if (byteRate > 0 && dataLen > 0) return dataLen / (double)byteRate;
-                long nextPos = body + size + (size & 1); // 청크는 짝수 바이트로 정렬된다
-                if (nextPos <= pos || nextPos > len) break; // 비정상 청크 오버플로/초과 길이 방어
-                pos = nextPos;
+                if (!TryReadWavChunk(fs, len, chunk, fmt, ref pos, ref byteRate, ref dataLen, out var duration)) break;
+                if (duration.HasValue) return duration.Value;
             }
         }
         catch (Exception e) { Core.Log.Warning($"[MediaDuration] wav 길이 읽기 실패: {e.Message}"); }
         return null;
+    }
+
+    private static bool TryReadWavChunk(
+        FileStream fs,
+        long fileLen,
+        Span<byte> chunk,
+        Span<byte> fmt,
+        ref long pos,
+        ref ulong byteRate,
+        ref long dataLen,
+        out double? duration)
+    {
+        duration = null;
+        fs.Position = pos;
+        ReadFully(fs, chunk);
+        uint size = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
+        long body = pos + 8;
+        if (chunk[..4].SequenceEqual("fmt "u8) && size >= 16 && body + 16 <= fileLen)
+        {
+            ReadFully(fs, fmt);
+            byteRate = BinaryPrimitives.ReadUInt32LittleEndian(fmt[8..]);
+            // 50차: byteRate를 0으로 적는 인코더가 있다 → 샘플레이트 × blockAlign으로 계산 (ulong으로 32비트 오버플로 방지)
+            if (byteRate == 0)
+                byteRate = (ulong)BinaryPrimitives.ReadUInt32LittleEndian(fmt[4..]) * BinaryPrimitives.ReadUInt16LittleEndian(fmt[12..]);
+        }
+        else if (chunk[..4].SequenceEqual("data"u8))
+        {
+            dataLen = size == 0 || size == uint.MaxValue || body + size > fileLen ? fileLen - body : size;
+        }
+        if (byteRate > 0 && dataLen > 0)
+        {
+            duration = dataLen / (double)byteRate;
+            return true;
+        }
+        long nextPos = body + size + (size & 1); // 청크는 짝수 바이트로 정렬된다
+        if (nextPos <= pos || nextPos > fileLen) return false; // 비정상 청크 오버플로/초과 길이 방어
+        pos = nextPos;
+        return true;
     }
 
     /// <summary>MP4: moov/mvhd 박스의 duration / timescale.</summary>

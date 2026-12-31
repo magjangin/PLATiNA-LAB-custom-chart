@@ -474,7 +474,10 @@ internal static class CustomMedia
         }
         finally
         {
-            if (!transferred) UnityEngine.Object.Destroy(tex);
+            if (!transferred && tex is not null && !tex.WasCollected)
+            {
+                try { UnityEngine.Object.Destroy(tex); } catch { }
+            }
         }
     }
 

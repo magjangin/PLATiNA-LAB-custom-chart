@@ -18,6 +18,7 @@ internal static partial class PureLogicTests
         failed += TestDifficultyAndNfdFindFor(tmp, Fail);
         failed += TestMediaDurationCacheAndSharedRead(tmp, Fail);
         failed += TestBmsWavRoleSpanAndEncodingShared(tmp, Fail);
+        failed += TestP3AuditRegressions(tmp, Fail);
         return failed;
     }
 
@@ -428,6 +429,86 @@ internal static partial class PureLogicTests
             Fail($"DetectCodePage(Win1252 fallback) = {cp1252} (기대 {EncodingHelper.Latin1CodePage})");
             errors++;
         }
+        return errors;
+    }
+
+    private static int TestP3AuditRegressions(string tmp, Action<string> Fail)
+    {
+        int errors = 0;
+
+        // 1. DefaultBpm constant & header fallback
+        if (Math.Abs(BmsConverter.DefaultBpm - 130.0) > 1e-9)
+        {
+            Fail($"BmsConverter.DefaultBpm = {BmsConverter.DefaultBpm} (기대 130)");
+            errors++;
+        }
+        var emptyBpmChart = BmsConverter.ParseLines(new[] { "#WAV01 ShortNote.wav", "#00111:01" }, "p3_default_bpm.bms");
+        if (Math.Abs(emptyBpmChart.Bpm - BmsConverter.DefaultBpm) > 1e-9)
+        {
+            Fail($"빈 BPM 헤더 기본값 불일치: {emptyBpmChart.Bpm}");
+            errors++;
+        }
+
+        // 2. BmsConverter DetectWavKeyWidth + PopulateChannelObjects (3자리 #STOP001 + 2자리 #WAV01)
+        var mixedChart = BmsConverter.ParseLines(new[]
+        {
+            "#BPM 120",
+            "#WAV01 ShortNote.wav",
+            "#STOP001 48",
+            "#00109:001",
+            "#00211:01",
+        }, "p3_mixed_width.bms");
+        if (mixedChart.StopTable.Count != 1 || mixedChart.Objects.Count != 2)
+        {
+            Fail($"혼합 폭 BMS 파싱 실패: stops={mixedChart.StopTable.Count}, objs={mixedChart.Objects.Count}");
+            errors++;
+        }
+
+        // 3. TextSanitizer.SanitizeFileName 리팩토링 회귀
+        if (TextSanitizer.SanitizeFileName("clean_name") != "clean_name"
+            || TextSanitizer.SanitizeFileName("a/b:c.txt") != "a_b_c.txt"
+            || TextSanitizer.SanitizeFileName("CON.json") != "_CON.json"
+            || TextSanitizer.SanitizeFileName("trail... ") != "trail"
+            || TextSanitizer.SanitizeFileName("...") != string.Empty)
+        {
+            Fail("TextSanitizer.SanitizeFileName p3 회귀 불일치");
+            errors++;
+        }
+
+        // 4. EncodingHelper.ReadAllBytesShared 빈 파일 경계
+        var emptyFile = Path.Combine(tmp, "empty_shared_p3.txt");
+        File.WriteAllBytes(emptyFile, Array.Empty<byte>());
+        if (EncodingHelper.ReadAllBytesShared(emptyFile).Length != 0)
+        {
+            Fail("EncodingHelper.ReadAllBytesShared(빈 파일) 길이 != 0");
+            errors++;
+        }
+
+        // 5. MediaDuration.Audio odd-sized INFO chunk padding (TryReadWavChunk regression)
+        var paddedWav = Path.Combine(tmp, "padded_p3.wav");
+        using (var fs = File.Create(paddedWav))
+        using (var bw = new BinaryWriter(fs))
+        {
+            const uint sampleRate = 44100;
+            const ushort channels = 1, bits = 16;
+            const uint byteRate = sampleRate * channels * (bits / 8);
+            const uint dataBytes = byteRate; // 1.0 sec
+            const uint junkSize = 3; // 홀수 크기 → 패딩 1바이트
+            bw.Write("RIFF"u8);
+            bw.Write(4 + (8 + 16) + (8 + junkSize + 1) + (8 + dataBytes));
+            bw.Write("WAVE"u8);
+            bw.Write("fmt "u8); bw.Write(16u); bw.Write((ushort)1); bw.Write(channels);
+            bw.Write(sampleRate); bw.Write(byteRate); bw.Write((ushort)(channels * (bits / 8))); bw.Write(bits);
+            bw.Write("JUNK"u8); bw.Write(junkSize); bw.Write(new byte[] { 1, 2, 3, 0 });
+            bw.Write("data"u8); bw.Write(dataBytes); bw.Write(new byte[dataBytes]);
+        }
+        var paddedDur = MediaDuration.Audio(paddedWav);
+        if (paddedDur == null || Math.Abs(paddedDur.Value - 1.0) > 0.01)
+        {
+            Fail($"MediaDuration.Audio(odd chunk padded WAV) = {paddedDur} (기대 1.0)");
+            errors++;
+        }
+
         return errors;
     }
 

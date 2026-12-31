@@ -35,10 +35,13 @@ internal static class EncodingHelper
     {
         const long MaxInitialCapacity = 256L * 1024 * 1024;
         using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-        using (var buffer = new MemoryStream((int)Math.Clamp(stream.Length, 0L, MaxInitialCapacity)))
         {
-            stream.CopyTo(buffer);
-            return buffer.Length == buffer.Capacity ? buffer.GetBuffer() : buffer.ToArray();
+            int initialCapacity = stream.CanSeek ? (int)Math.Clamp(stream.Length, 0L, MaxInitialCapacity) : 0;
+            using (var buffer = new MemoryStream(initialCapacity))
+            {
+                stream.CopyTo(buffer);
+                return buffer.Length == buffer.Capacity ? buffer.GetBuffer() : buffer.ToArray();
+            }
         }
     }
 
