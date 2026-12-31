@@ -3,6 +3,30 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/Core.cs`의 `MelonInfo`와 같습니다.
 검증 기준 게임: PLATiNA LAB Build `27621406` (`GameAssembly.dll` 110,165,504바이트), MelonLoader 0.7.5(0.7.3도 확인됨). (v1.7.4까지는 Build `26909943`)
 
+## [Unreleased]
+
+플레이 동작과 Do-Not-Touch 보호 구역은 그대로 유지하면서 리팩토링·Null/리소스 가드·업데이트 내성·핫패스 할당 제거·경로/인코딩 경계 강화·단위 테스트 보강을 10회차 풀코스로 수행했습니다.
+
+### 리팩토링
+- `OfflineSession.BuildLocalRecord`를 `TryComputeAccuracy`, `TryComputeMastery`, `TryFillSnapshot`, `CreateRecordViaReflection`으로 분리했습니다.
+- `SteamBypassPatches.SetReactiveValue`를 `FindWritableValueProperty`/`TryConvertStringForProperty`로, `LoginSurface.CreateOutcome`을 `TryBuildOutcomeViaReflection`으로 나누고 `OfflineSessionToken`/`OfflinePlayerCode` 상수를 추출했습니다.
+- `CustomSongPatches`(`AssignTextResources`, `TryDestroyAsset`), `CustomSongModel`(`MaxChartsPerSong`), `ModConfig`(오버레이/닉네임/모양 범위 상수), `OfflineMode`(스팀 ID/경고 스로틀 상수)를 정리하고 `MediaDuration.ReadFully` 중복을 제거했습니다.
+
+### 수정 · 강화
+- **Null/Destroyed & 리소스 해제:** `CustomMedia.CreateCoverSprite`/`CreateAudioClip`의 `hideFlags` 설정을 `try/finally` 안으로 옮겨 부분 초기화 실패 시 `Texture2D`/`HEAudioClip` 누수를 막았습니다. `SteamBypassPatches.SetDbPlayItemsDirect`/`SetDbProfileItemsDirect`에서 각 반응형 프로퍼티를 개별 `null`/`WasCollected` 검사하고, `PlayAssist.BuildEvents`의 비유한 타임스탬프, `CustomSongs.PrepareChart`/`Scan`의 null·빈 폴더명, `SmokeTest`의 `PlayStatCollection`/`PlayTargetSelector`/`ModeManager`/`_categoryCarouselController` 가드를 보강했습니다.
+- **업데이트 내성:** `CustomMedia.LoadImage`/`SetUrl`의 표준 API 바인딩 실패 → icall 전환 시 1회 진단 로그를 남기도록 했고, `CustomSongPatches.CreateFallback`에도 기증 세트 배열 폴백(`_categoryResourceDataSet[0]`)을 맞췄습니다. `ModHealth.CheckRequiredPatches` 요약에 사전 점검으로 꺼진 선택 훅 수를 포함하고, `PlayOverlay.Update`에서 `s_barGroup`/`s_keyGroup` 외부 파괴도 감지합니다.
+- **플랫폼 · 인코딩 · 경로 경계:** `TextSanitizer.IsPathWithinDirectory`를 추가해 `CustomCharts`의 오버라이드·덤프 경로 이탈(`..` 및 형제 접두사 오탐)을 이중 차단했습니다. `BmsConverter.NormalizeDifficulty`와 `CustomSongModel` `lanes`에 `TextNormalizer.ToHalfWidth`를 적용하고, `BmsConverter.FindFor`에서 macOS NFD 한글 파일명을 NFC 조합 후 비교합니다.
+
+### 성능 · 할당 최적화
+- `SmokeTest`의 `Mute`/`RestoreVolumeDirect`에서 매 틱(250ms) 할당되던 `ChannelGroupType[]`을 `int[]` 상수 배열(`[Layout]` 규칙 준수)로 바꿨습니다.
+- `MediaDuration.Cached`의 문자열 보간 키(`$"{kind}:{path}"`)를 할당 없는 `(Kind, Path)` 튜플 키 + `CacheKeyComparer`로 교체했습니다.
+- `BmsConverter.ReadWavRoles`에서 `#WAV` 항목마다 `Path.GetFileName` 문자열을 할당하던 것을 `AsSpan()` 비교로 바꿨습니다.
+
+### 테스트 · 검증
+- `tools/interop-harness/PureLogicTests.Audit.cs`에 경로 경계·예약 장치명(`TextSanitizer.IsPathWithinDirectory`/`SanitizeFileName`), 전각/NFD 난이도 정규화 및 AppleDouble(`._*`) 제외 `FindFor`, `MediaDuration` 공유 읽기 및 튜플 캐시 비중돌, `BmsConverter` 대소문자 무시 WAV 스팬 매칭, `EncodingHelper.ReadAllBytesShared`·Windows-1252 폴백 단위 테스트를 추가했습니다.
+- `dotnet build mod\PLATiNALAB.Mod.csproj -c Release -p:SkipDeploy=true`: 경고 0 / 오류 0.
+- `tools/interop-harness`: 종료 코드 `0` (`[Guarded]` 118개, `[HarmonyPatch]` 68개, `[PatchArgs]` 71개, `[Layout]` 646개, `[Body]` 782개, `[Offline]` 45개, `[PureLogic]` 실패 0건).
+
 ## [1.13.11] - 2026-12-31
 
 플레이 동작은 그대로 유지하면서 구조·안정성·동시성·파일 I/O·단위 테스트를 10회차 풀코스로 정리한 버전입니다.

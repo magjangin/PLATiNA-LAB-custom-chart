@@ -86,7 +86,7 @@ Each song folder gets a persistent number recorded per folder name in `UserData\
 
 ### info.txt
 
-The format is `key : value` or `key = value` (the Chinese/Japanese full-width symbols `：` and `＝`, the full-width commas `，` and `、`, and the half-width comma `,` are all supported). Spaces inside keys (half-width, full-width, tabs) are ignored (`곡 제목` = `곡제목`, v1.5.27). Korean, English and Chinese are all supported, and an empty title, artist, BPM or level is filled in automatically from the BMS header in the same folder (`#TITLE`, `#ARTIST`, `#BPM`, `#PLAYLEVEL`).
+The format is `key : value` or `key = value` (the Chinese/Japanese full-width symbols `：` and `＝`, the full-width commas `，` and `、`, the half-width comma `,`, and full-width difficulty/`lanes` values are all supported). Spaces inside keys (half-width, full-width, tabs) are ignored (`곡 제목` = `곡제목`, v1.5.27). macOS NFD-decomposed Korean BMS filenames and `._*` sidecar files are also handled safely; Korean, English and Chinese are all supported, and an empty title, artist, BPM or level is filled in automatically from the BMS header in the same folder (`#TITLE`, `#ARTIST`, `#BPM`, `#PLAYLEVEL`).
 
 ```
 title  : My Song
