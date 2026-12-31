@@ -82,8 +82,7 @@ internal static partial class PlayOverlay
     private const long FirstFontSearchIntervalMs = 3_000, MaxFontSearchIntervalMs = 60_000;
     private static long s_fontSearchIntervalMs = FirstFontSearchIntervalMs;
     private static readonly Dictionary<(int, int, int), Sprite> s_shapeSprites = new();
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> s_warned = new();
-    private static int s_warnedCount;
+    private static readonly LogOnceSet s_warned = new(256);
 
     // ---------------- 그리기 캐시 ----------------
     // 매 프레임 바뀌지 않는 부분(판정바 틀·범위·중앙선, 키 칸 위치·글자)은 화면 크기나 설정이 바뀔 때만 다시 설정한다.
@@ -190,12 +189,7 @@ internal static partial class PlayOverlay
     /// <summary>같은 경고는 한 번만 남긴다 (메인·입력 스레드 공용, 로그 스팸 및 집합 무한 증가 방지).</summary>
     private static void WarnOnce(string message)
     {
-        if (string.IsNullOrEmpty(message)) return;
-        if (Volatile.Read(ref s_warnedCount) < 256 && s_warned.TryAdd(message, 0))
-        {
-            Interlocked.Increment(ref s_warnedCount);
-            Core.Log.Warning(message);
-        }
+        if (s_warned.TryClaim(message)) Core.Log.Warning(message);
     }
 
     /// <summary>Core.OnUpdate (메인 스레드).</summary>

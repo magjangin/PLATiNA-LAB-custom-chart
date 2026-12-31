@@ -50,17 +50,11 @@ internal static class ModConfig
 
     private static (long Ticks, long Length) s_lastStamp = (long.MinValue, -1);
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> s_warned = new(StringComparer.OrdinalIgnoreCase);
-    private static int s_warnedCount;
+    private static readonly LogOnceSet s_warned = new(256, StringComparer.OrdinalIgnoreCase);
 
     private static void WarnOnce(string key, string msg)
     {
-        if (string.IsNullOrEmpty(key)) return;
-        if (Volatile.Read(ref s_warnedCount) < 256 && s_warned.TryAdd(key, 0))
-        {
-            Interlocked.Increment(ref s_warnedCount);
-            Core.Log.Warning($"[Config] {msg}");
-        }
+        if (s_warned.TryClaim(key)) Core.Log.Warning($"[Config] {msg}");
     }
 
     private const string DefaultText = @"# PLATiNA LAB 모드 설정 파일 (SaveCustomKey/config.txt)

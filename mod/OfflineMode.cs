@@ -63,8 +63,7 @@ internal static class Offline
     /// </summary>
     private const long BootTimeoutMs = 180_000;
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> s_logged = new();
-    private static int s_loggedCount;
+    private static readonly LogOnceSet s_logged = new(256);
 
     /// <summary>
     /// 같은 우회 로그를 한 번만 남긴다 (20차). 소셜·보상·해금 더미 응답은 선곡 화면에서 곡을 넘길 때마다 불릴 수 있어
@@ -72,12 +71,7 @@ internal static class Offline
     /// </summary>
     public static void LogOnce(string key, string message)
     {
-        if (string.IsNullOrEmpty(key)) return;
-        if (Volatile.Read(ref s_loggedCount) < 256 && s_logged.TryAdd(key, 0))
-        {
-            Interlocked.Increment(ref s_loggedCount);
-            Core.Log.Msg(message + " (이후 같은 로그 생략)");
-        }
+        if (s_logged.TryClaim(key)) Core.Log.Msg(message + " (이후 같은 로그 생략)");
     }
 
     public static void NoteBlockedError() => Interlocked.Exchange(ref s_lastBlockedErrorTick, Environment.TickCount64);
