@@ -36,7 +36,9 @@ internal static class SafePatcher
             {
                 var root = e;
                 while (root is TargetInvocationException or TypeInitializationException && root.InnerException != null) root = root.InnerException;
-                var typeName = type.FullName ?? type.Name;
+                string typeName;
+                try { typeName = type.FullName ?? type.Name; }
+                catch { typeName = "<unknown>"; }
                 s_failed.Add(typeName);
                 Core.Log.Error($"[SafePatcher] {typeName} 적용 실패 — 이 훅만 건너뜁니다: {root.GetType().Name}: {root.Message}");
             }

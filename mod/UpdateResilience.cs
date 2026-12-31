@@ -204,12 +204,17 @@ internal static class UpdateResilience
         catch (AmbiguousMatchException)
         {
             // 같은 이름의 인덱서 오버로드가 여럿 있을 때 비인덱서 프로퍼티를 놓치지 않도록 직접 순회한다
-            foreach (var p in type.GetProperties(DeclaredInstanceFlags))
+            try
             {
-                if (p.Name == name && p.GetIndexParameters().Length == 0 && MatchesAccess(p, requireWrite))
-                    return p;
+                foreach (var p in type.GetProperties(DeclaredInstanceFlags))
+                {
+                    if (p.Name == name && p.GetIndexParameters().Length == 0 && MatchesAccess(p, requireWrite))
+                        return p;
+                }
             }
+            catch { }
         }
+        catch { }
         return null;
     }
 
@@ -262,7 +267,8 @@ internal static class UpdateResilience
         {
             foreach (var candidate in candidates)
             {
-                var field = cur.GetField(candidate, DeclaredInstanceFlags);
+                FieldInfo field = null;
+                try { field = cur.GetField(candidate, DeclaredInstanceFlags); } catch { }
                 if (field != null && !(key.Write && (field.IsInitOnly || field.IsLiteral))) return field;
                 var prop = FindDeclaredProperty(cur, candidate, key.Write);
                 if (prop != null) return prop;
