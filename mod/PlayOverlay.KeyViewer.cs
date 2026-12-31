@@ -122,7 +122,20 @@ internal static partial class PlayOverlay
 
     private static void UpdateKeyViewer()
     {
-        string[] labels; int pitchIndex; int len;
+        SnapshotKeyState(out var labels, out int pitchIndex, out int len);
+        if (labels.Length == 0 && s_keys.Count == 0) return;
+
+        EnsureKeyWidgets(labels.Length);
+        float ks = ModConfig.OverlayScale;
+        var layout = (s_screenW, s_screenH, labels, pitchIndex, ks);
+        if (!s_keyLayoutValid || s_keyLayout != layout)
+            LayoutKeyWidgets(layout, labels, pitchIndex, ks);
+
+        DrawKeyStates(labels.Length, pitchIndex, len);
+    }
+
+    private static void SnapshotKeyState(out string[] labels, out int pitchIndex, out int len)
+    {
         lock (s_keyLock)
         {
             labels = s_labels;
@@ -134,9 +147,11 @@ internal static partial class PlayOverlay
                 Array.Copy(s_pressed, s_pressedBuffer, len);
             }
         }
-        if (labels.Length == 0 && s_keys.Count == 0) return;
+    }
 
-        while (s_keys.Count < labels.Length)
+    private static void EnsureKeyWidgets(int count)
+    {
+        while (s_keys.Count < count)
         {
             var bg = NewImage(s_keyGroup, $"Key{s_keys.Count}");
             var border = bg.gameObject.AddComponent<Outline>();
@@ -148,45 +163,45 @@ internal static partial class PlayOverlay
             s_keys.Add((bg, border, label));
             s_keyLayoutValid = false;
         }
+    }
 
-        float ks = ModConfig.OverlayScale;
+    // 칸 배치·글자는 화면 크기·배율이나 키 배열(라인 모드)이 바뀔 때만 다시 설정한다
+    private static void LayoutKeyWidgets((float screenW, float screenH, string[] labels, int pitchIndex, float scale) layout, string[] labels, int pitchIndex, float ks)
+    {
         float boxW = 44f * ks, boxH = 44f * ks, gap = 6f * ks, bottom = 56f * ks;
         float pitchW = boxW * 2f + gap;
-
-        // 칸 배치·글자는 화면 크기·배율이나 키 배열(라인 모드)이 바뀔 때만 다시 설정한다
-        var layout = (s_screenW, s_screenH, labels, pitchIndex, ks);
-        if (!s_keyLayoutValid || s_keyLayout != layout)
+        s_keyLayout = layout;
+        s_keyLayoutValid = true;
+        if (s_keyDrawn.Length != s_keys.Count) s_keyDrawn = new int[s_keys.Count];
+        if (s_keyGlow.Length != s_keys.Count) s_keyGlow = new KeyGlow[s_keys.Count];
+        else for (int i = 0; i < s_keyGlow.Length; i++) s_keyGlow[i].Reset();
+        Array.Fill(s_keyDrawn, -1);
+        float totalW = 0;
+        for (int i = 0; i < labels.Length; i++) totalW += (i == pitchIndex ? pitchW : boxW) + (i > 0 ? gap : 0);
+        float x = (layout.screenW - totalW) / 2f;
+        float y = layout.screenH - bottom - boxH;
+        for (int i = 0; i < s_keys.Count; i++)
         {
-            s_keyLayout = layout;
-            s_keyLayoutValid = true;
-            if (s_keyDrawn.Length != s_keys.Count) s_keyDrawn = new int[s_keys.Count];
-            if (s_keyGlow.Length != s_keys.Count) s_keyGlow = new KeyGlow[s_keys.Count];
-            else for (int i = 0; i < s_keyGlow.Length; i++) s_keyGlow[i].Reset();
-            Array.Fill(s_keyDrawn, -1);
-            float totalW = 0;
-            for (int i = 0; i < labels.Length; i++) totalW += (i == pitchIndex ? pitchW : boxW) + (i > 0 ? gap : 0);
-            float x = (layout.Item1 - totalW) / 2f;
-            float y = layout.Item2 - bottom - boxH;
-            for (int i = 0; i < s_keys.Count; i++)
-            {
-                var (bg, _, text) = s_keys[i];
-                if (i >= labels.Length) { bg.gameObject.SetActive(false); continue; }
-                bg.gameObject.SetActive(true);
-                float w = i == pitchIndex ? pitchW : boxW;
-                Place(bg, new Box(x, y, w, boxH));
-                bg.sprite = null;
-                bg.enabled = true;
-                text.text = labels[i];
-                text.fontSize = 15f * ks;
-                x += w + gap;
-            }
+            var (bg, _, text) = s_keys[i];
+            if (i >= labels.Length) { bg.gameObject.SetActive(false); continue; }
+            bg.gameObject.SetActive(true);
+            float w = i == pitchIndex ? pitchW : boxW;
+            Place(bg, new Box(x, y, w, boxH));
+            bg.sprite = null;
+            bg.enabled = true;
+            text.text = labels[i];
+            text.fontSize = 15f * ks;
+            x += w + gap;
         }
+    }
 
-        // 밝기 단계가 바뀐 칸만 색을 다시 칠한다 (누르면 바로 켜지고, 떼면 잠깐 남은 빛이 빠진다)
+    // 밝기 단계가 바뀐 칸만 색을 다시 칠한다 (누르면 바로 켜지고, 떼면 잠깐 남은 빛이 빠진다)
+    private static void DrawKeyStates(int labelCount, int pitchIndex, int pressedLen)
+    {
         double now = HudMotion.Now();
-        for (int i = 0; i < labels.Length && i < s_keys.Count; i++)
+        for (int i = 0; i < labelCount && i < s_keys.Count; i++)
         {
-            int state = s_keyGlow[i].Step(i < len && s_pressedBuffer[i], now);
+            int state = s_keyGlow[i].Step(i < pressedLen && s_pressedBuffer[i], now);
             int before = s_keyDrawn[i];
             if (before == state) continue;
             s_keyDrawn[i] = state;

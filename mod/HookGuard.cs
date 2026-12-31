@@ -24,8 +24,7 @@ namespace PLATiNALAB.Mod;
 internal static class HookGuard
 {
     private static readonly ConcurrentDictionary<string, string> s_disabled = new();
-    private static readonly ConcurrentDictionary<string, byte> s_warned = new();
-    private static int s_warnedCount;
+    private static readonly LogOnceSet s_warned = new(512);
 
     /// <summary>바인딩 실패로 꺼진 훅이 하나라도 있으면 true (평상시 사전 조회를 건너뛰기 위한 빠른 경로).</summary>
     private static volatile bool s_any;
@@ -55,11 +54,8 @@ internal static class HookGuard
             return true;
         }
         var warnKey = $"{hook}|{root.GetType().FullName}|{root.Message}";
-        if (Volatile.Read(ref s_warnedCount) < 512 && s_warned.TryAdd(warnKey, 0))
-        {
-            Interlocked.Increment(ref s_warnedCount);
+        if (s_warned.TryClaim(warnKey))
             Core.Log.Warning($"[HookGuard] {hook} 처리 중 예외 (훅 유지, 같은 예외는 다시 표시하지 않음): {root.GetType().Name}: {root.Message}");
-        }
         return false;
     }
 
@@ -104,7 +100,8 @@ internal static class HookGuard
                     {
                         failed++;
                         var root = Unwrap(e);
-                        FailCore(attr.Hook, root, attr.Required, forceBinding: root is FileNotFoundException);
+                        var hookKey = string.IsNullOrEmpty(attr.Hook) ? $"{type.Name}.{m.Name}" : attr.Hook;
+                        FailCore(hookKey, root, attr.Required, forceBinding: root is FileNotFoundException);
                     }
                 }
             }

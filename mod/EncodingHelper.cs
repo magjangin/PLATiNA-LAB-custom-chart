@@ -33,8 +33,9 @@ internal static class EncodingHelper
     /// </summary>
     public static byte[] ReadAllBytesShared(string path)
     {
+        const long MaxInitialCapacity = 256L * 1024 * 1024;
         using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-        using (var buffer = new MemoryStream((int)Math.Min(stream.Length, int.MaxValue)))
+        using (var buffer = new MemoryStream((int)Math.Clamp(stream.Length, 0L, MaxInitialCapacity)))
         {
             stream.CopyTo(buffer);
             return buffer.Length == buffer.Capacity ? buffer.GetBuffer() : buffer.ToArray();

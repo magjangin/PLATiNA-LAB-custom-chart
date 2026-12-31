@@ -63,8 +63,13 @@ internal static partial class BmsConverter
             });
         }
 
-        var laneText = string.Join(",", lanes.Select((channel, i) => $"{i + 1}={channel}"));
-        Core.Log.Msg($"[BMS] {log}: 노트 {notes.Count} (롱 {holds}, 피치 {pitches}), 레인 [{laneText}], " +
+        var laneSb = new System.Text.StringBuilder(lanes.Count * 5);
+        for (int i = 0; i < lanes.Count; i++)
+        {
+            if (i > 0) laneSb.Append(',');
+            laneSb.Append(i + 1).Append('=').Append(lanes[i]);
+        }
+        Core.Log.Msg($"[BMS] {log}: 노트 {notes.Count} (롱 {holds}, 피치 {pitches}), 레인 [{laneSb}], " +
                      $"bpm {initialBpm} (변속 {bpmChanges.Count}, 박자 변경 {bars.Count}마디, 정지 {stops.Count}), BGM 시작 {bgmPosition}, 무시한 오브젝트 {placer.Ignored}");
 
         return new JsonObject

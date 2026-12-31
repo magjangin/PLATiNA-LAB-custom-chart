@@ -3,6 +3,24 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/Core.cs`의 `MelonInfo`와 같습니다.
 검증 기준 게임: PLATiNA LAB Build `27621406` (`GameAssembly.dll` 110,165,504바이트), MelonLoader 0.7.5(0.7.3도 확인됨). (v1.7.4까지는 Build `26909943`)
 
+## [1.13.11] - 2026-12-31
+
+플레이 동작은 그대로 유지하면서 구조·안정성·동시성·파일 I/O·단위 테스트를 10회차 풀코스로 정리한 버전입니다.
+
+### 리팩토링
+- **긴 메서드 분리:** `BmsConverter.ParseLines`, `ModConfig.ColorOf`, `CustomCharts.ProcessCore`, `PlayOverlay.UpdateJudgmentBar`/`UpdateKeyViewer`, `CustomMedia.GetClip`/`GetCover`를 역할별 도우미 메서드로 나눴습니다.
+- **중복 제거:** 6곳에 흩어져 있던 상한 있는 1회 로그 집합을 `mod/LogOnceSet.cs`로 통합하고, `MediaDuration`의 공유 읽기 스트림 생성을 `OpenSharedRead`로 모았습니다.
+
+### 수정 · 강화
+- **예외 격리 & 동시성:** `Offline.WarnThrottled`의 초기화 경합을 `lock`으로 없애고, `UpdateResilience`·`MediaDuration` 캐시 초기화 시 카운터 불일치를 막았습니다. `BmsConverter.FindFor`의 폴더 열기 실패 경고와 `CustomSongs.Scan`의 샘플 폴더 생성 예외 격리, `HookGuard.Precheck`의 빈 훅 키 폴백을 추가했습니다.
+- **정규식·문화권·할당:** `InteropNames` 정규식 매칭에 `RegexMatchTimeoutException` 폴백(`IsMatchSafe`)을 추가하고, `ModConfig.ColorOf`에 `TextNormalizer.ToHalfWidth`를 적용해 전각 색상·쉼표·NFD 색 이름을 지원하며, `BmsConverter.Convert` 로그 포맷의 불필요한 LINQ 할당과 `ParseLines` 이중 트림을 줄였습니다.
+- **파일 I/O 방어:** `CustomCharts.WriteAllBytesAtomic`을 프로세스·GUID 기반 고유 임시 파일 + 디렉터리 생성으로 강화해 `ModConfig` 기본 파일 생성과 `CustomSongs` 샘플 `info.txt` 생성에도 재사용했습니다. `EncodingHelper.ReadAllBytesShared`의 초기 버퍼 용량에 상한(256MB)을 두고, `ModHealth.LogBuildId`가 Steam `.acf`를 `FileShare.ReadWrite | FileShare.Delete`로 읽도록 했습니다.
+
+### 테스트 · 검증
+- `tools/interop-harness/PureLogicTests.Audit.cs`를 추가해 `LogOnceSet`(상한·중복 억제·동시성), `TextNormalizer`(결합 부호·전각·가나 탁점·숫자), `BmsConverter`(헤더 전용·지시어 필터링·`#mmm02` 1.0 초기화·별칭 경계), `ChartTiming` 왕복, `EncodingHelper`/`JsonMapFile` 경계값, `TextSanitizer` 장문 처리를 검증했습니다.
+- `dotnet build mod\PLATiNALAB.Mod.csproj -c Release -p:SkipDeploy=true`: 경고 0 / 오류 0.
+- `tools/interop-harness`: 종료 코드 `0` (`[Guarded]` 115개, `[HarmonyPatch]` 68개, `[PatchArgs]` 71개, `[Layout]` 632개, `[Body]` 768개, `[Offline]` 45개, `[PureLogic]` 실패 0건).
+
 ## [1.13.10] - 2026-12-30
 
 플레이 동작은 그대로이고, 코드 구조만 정리한 버전입니다.

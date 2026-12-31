@@ -12,6 +12,7 @@ internal static class MediaDuration
 {
     private const int MaxCache = 64;
     private static readonly ConcurrentDictionary<string, (long Ticks, long Length, double? Duration)> s_cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly object s_cacheLock = new();
     private static int s_cacheCount;
 
     /// <summary>Ogg Vorbis: 마지막 페이지의 granule position / 식별 헤더의 샘플레이트. 대용량 파일 전체 로드 없이 스트림 앞/뒤만 읽는다.</summary>
@@ -24,12 +25,15 @@ internal static class MediaDuration
     /// </summary>
     public static double? Audio(string path) => Cached("audio", path, ReadAudio);
 
+    private static FileStream OpenSharedRead(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
     private static double? ReadAudio(string path)
     {
         try
         {
             Span<byte> magic = stackalloc byte[4];
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var fs = OpenSharedRead(path);
             bool isRiff = fs.Read(magic) == 4 && magic.SequenceEqual("RIFF"u8);
             fs.Position = 0;
             return isRiff ? ReadWav(fs) : ReadOgg(fs);
@@ -102,14 +106,17 @@ internal static class MediaDuration
 
         var dur = reader(path);
         if (dur is { } d && (d <= 0 || double.IsNaN(d) || double.IsInfinity(d))) dur = null;
-        if (Volatile.Read(ref s_cacheCount) >= MaxCache)
-        {
-            s_cache.Clear();
-            Volatile.Write(ref s_cacheCount, 0);
-        }
         var entry = (ticks, length, dur);
-        if (s_cache.TryAdd(key, entry)) Interlocked.Increment(ref s_cacheCount);
-        else s_cache[key] = entry;
+        lock (s_cacheLock)
+        {
+            if (s_cacheCount >= MaxCache)
+            {
+                s_cache.Clear();
+                s_cacheCount = 0;
+            }
+            if (s_cache.TryAdd(key, entry)) s_cacheCount++;
+            else s_cache[key] = entry;
+        }
         return dur;
     }
 
@@ -117,7 +124,7 @@ internal static class MediaDuration
     {
         try
         {
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var fs = OpenSharedRead(path);
             return ReadOgg(fs);
         }
         catch (Exception e) { Core.Log.Warning($"[MediaDuration] ogg 길이 읽기 실패: {e.Message}"); return null; }
@@ -176,7 +183,7 @@ internal static class MediaDuration
     {
         try
         {
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var fs = OpenSharedRead(path);
             var moov = FindBox(fs, 0, fs.Length, "moov"u8);
             if (moov == null) return null;
             var mvhd = FindBox(fs, moov.Value.start, moov.Value.end, "mvhd"u8);

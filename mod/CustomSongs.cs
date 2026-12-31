@@ -118,10 +118,17 @@ internal static partial class CustomSongs
         if (folders.Count == 0)
         {
             var sample = Path.Combine(RootDir, "sample");
-            Directory.CreateDirectory(sample);
-            File.WriteAllText(Path.Combine(sample, "info.txt"),
-                "# 커스텀 곡 정보 (key=value)\ntitle=Sample Song\nartist=hwa\nbpm=120\nlevel=1\npatterner=hwa\n");
-            folders.Add(sample);
+            try
+            {
+                Directory.CreateDirectory(sample);
+                CustomCharts.WriteAllBytesAtomic(Path.Combine(sample, "info.txt"),
+                    System.Text.Encoding.UTF8.GetBytes("# 커스텀 곡 정보 (key=value)\ntitle=Sample Song\nartist=hwa\nbpm=120\nlevel=1\npatterner=hwa\n"));
+                folders.Add(sample);
+            }
+            catch (Exception e)
+            {
+                Core.Log.Warning($"[CustomSongs] 샘플 곡 폴더 생성 실패 ({sample}): {e.Message}");
+            }
         }
         All.Clear();
         // 곡 번호(= 곡 ID·패턴 번호)를 UserData\PLATiNALAB\song_ids.json에 폴더명 기준으로 영속화해,

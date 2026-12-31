@@ -91,10 +91,14 @@ internal static class ModHealth
                 return;
             }
             string build = null;
-            foreach (var line in File.ReadLines(manifest))
+            using (var fs = new FileStream(manifest, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(fs))
             {
-                var match = s_buildIdRegex.Match(line);
-                if (match.Success) { build = match.Groups[1].Value; break; }
+                while (reader.ReadLine() is { } line)
+                {
+                    var match = s_buildIdRegex.Match(line);
+                    if (match.Success) { build = match.Groups[1].Value; break; }
+                }
             }
             if (build == null) { Core.Log.Warning("[Health] 매니페스트에서 buildid를 찾지 못함"); return; }
             if (build == TestedBuildId) Core.Log.Msg($"[Health] 게임 빌드 {build} (검증된 빌드)");

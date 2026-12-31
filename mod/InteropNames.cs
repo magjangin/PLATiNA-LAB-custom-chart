@@ -125,6 +125,12 @@ internal static class InteropNames
         return result;
     }
 
+    private static bool IsMatchSafe(Regex pattern, string input)
+    {
+        try { return pattern.IsMatch(input); }
+        catch (RegexMatchTimeoutException) { return false; }
+    }
+
     private static bool IsCompilerGeneratedMethodSelf(MethodBase method)
     {
         var name = method.Name;
@@ -133,7 +139,7 @@ internal static class InteropNames
         var original = OriginalName(method);
         if (original != null && original.IndexOf('<') >= 0) return true;
         foreach (var p in s_methodPatterns)
-            if (p.IsMatch(name)) return true;
+            if (IsMatchSafe(p, name)) return true;
         return false;
     }
 
@@ -150,7 +156,7 @@ internal static class InteropNames
             // 인터롭이 이름을 바꾸지 않고 '<'를 그대로 둔 타입도 있다 (실측: UnityEngine 모듈의 <>c, <>c__DisplayClassN_M 등 281개)
             if (name.IndexOf('<') >= 0) return Signals.NamePattern;
             foreach (var p in s_typePatterns)
-                if (p.IsMatch(name)) return Signals.NamePattern;
+                if (IsMatchSafe(p, name)) return Signals.NamePattern;
         }
         if ((enabled & Signals.Attribute) != 0 && HasCompilerGeneratedAttribute(t)) return Signals.Attribute;
         if ((enabled & Signals.OriginalName) != 0)
@@ -177,7 +183,7 @@ internal static class InteropNames
         try
         {
             foreach (var p in t.GetProperties(AllDeclared))
-                if (s_memberPattern.IsMatch(p.Name) || p.Name.StartsWith("<>", StringComparison.Ordinal)) return true;
+                if (IsMatchSafe(s_memberPattern, p.Name) || p.Name.StartsWith("<>", StringComparison.Ordinal)) return true;
             foreach (var f in t.GetFields(AllDeclared))
                 if (f.Name.StartsWith("<>", StringComparison.Ordinal)) return true;
         }
