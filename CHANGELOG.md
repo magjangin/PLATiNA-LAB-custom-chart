@@ -3,6 +3,11 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/Core.cs`의 `MelonInfo`와 같습니다.
 검증 기준 게임: PLATiNA LAB Build `27621406` (`GameAssembly.dll` 110,165,504바이트), MelonLoader 0.7.5(0.7.3도 확인됨). (v1.7.4까지는 Build `26909943`)
 
+## [1.13.14] - 2026-12-31
+
+### 리팩토링
+- `BmsControlFlow.cs`의 100줄 넘는 분기 처리 함수를 `BranchState` 클래스로 나눴습니다. `#RANDOM`·`#IF`·`#SWITCH`를 읽는 결과는 그대로입니다(이전 버전과 제어 구문 6,000개, 실제·무작위 채보 1,500여 개를 견줘 차이 0). 여덟 모드가 namespace만 다른 같은 파일을 씁니다.
+
 ## [1.13.13] - 2026-12-31
 
 플레이 동작과 Do-Not-Touch 보호 구역은 그대로 유지하면서 3차 10회차 풀코스 감사·리팩토링(p3 1~9회차)을 수행했습니다.
