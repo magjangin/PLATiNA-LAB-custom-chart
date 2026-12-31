@@ -70,15 +70,7 @@ internal static partial class PlayOverlay
 
     private static void UpdateJudgmentBar()
     {
-        if (!s_rangeLoaded)
-        {
-            s_rangeLoaded = true;
-            if (!HookGuard.IsDisabled("PlayOverlay.LoadRanges"))
-            {
-                try { LoadRanges(); }
-                catch (Exception e) { HookGuard.Fail("PlayOverlay.LoadRanges", e); }
-            }
-        }
+        EnsureBarRangesLoaded();
         float screenW = s_screenW, screenH = s_screenH;
         bool vertical = ModConfig.JudgmentBarVertical;
         int trackShape = ModConfig.JudgmentBarShape;
@@ -103,43 +95,68 @@ internal static partial class PlayOverlay
             RangeMs[0], RangeMs[1], RangeMs[2], RangeMs[3]);
         bool layoutChanged = !s_barLayoutValid || s_barLayout != layout;
         if (layoutChanged)
-        {
-            ClearShapeSpritesIfFull(4);
-            s_barLayout = layout;
-            s_barLayoutValid = true;
-            s_label.fontSize = 16f * k;
-            s_labelShadow.fontSize = 16f * k;
-            SetRect(s_track, new Box(cx - barW / 2f, cy - barH / 2f, barW, barH), Rgba(0.08f, 0.08f, 0.08f, 0.65f), trackShape);
-            SetRange(s_ranges[0], cx, cy, barW, barH, vertical, RangeMs[2] * 2f * scale, Rgba(0.65f, 0.55f, 0.12f, 0.18f), rangeShape); // GREAT
-            SetRange(s_ranges[1], cx, cy, barW, barH, vertical, RangeMs[1] * 2f * scale, Rgba(0.30f, 0.60f, 0.90f, 0.22f), rangeShape); // PERFECT
-            SetRange(s_ranges[2], cx, cy, barW, barH, vertical, RangeMs[0] * 2f * scale, Rgba(0.85f, 0.85f, 0.85f, 0.28f), rangeShape); // PERFECT HIGH
-            float glowW = SteadyGlow.Width * k;
-            Place(s_glowImage, vertical ? new Box(cx - barW / 2f, cy - glowW / 2f, barW, glowW) : new Box(cx - glowW / 2f, cy - barH / 2f, glowW, barH));
-            SetRect(s_center, vertical ? new Box(cx - barW / 2f - 2f, cy - 1f, barW + 4f, 2f) : new Box(cx - 1f, cy - barH / 2f - 2f, 2f, barH + 4f), White);
-        }
+            ApplyBarLayout(layout, cx, cy, barW, barH, vertical, trackShape, rangeShape, k, scale);
 
         // 활성 틱·라벨·미해제 틱 이미지·대기 판정이 모두 없으면 Time.time(IL2CPP 호출)도 건너뛴다 (33·36차)
         if (!layoutChanged && !s_hasPending && s_history.Count == 0 && s_activeTickCount == 0 && !s_labelShown && !s_trendShown && s_glowShown <= 0f) return;
 
         float now = Time.time;
-        if (s_hasPending)
+        if (s_hasPending) DrainPendingHits(now);
+        ExpireAndCapHistory(now);
+        UpdateTickImages(now, cx, cy, barW, barH, vertical, maxMs, scale, k, layoutChanged);
+        UpdateSteadyGlow();
+        UpdateOffsetTrend(cx, cy, barW, barH, vertical, right, maxMs, scale, k, layoutChanged);
+        UpdateJudgmentLabel(now, cx, cy, barW, barH, vertical, right, k, layoutChanged);
+    }
+
+    private static void EnsureBarRangesLoaded()
+    {
+        if (s_rangeLoaded) return;
+        s_rangeLoaded = true;
+        if (HookGuard.IsDisabled("PlayOverlay.LoadRanges")) return;
+        try { LoadRanges(); }
+        catch (Exception e) { HookGuard.Fail("PlayOverlay.LoadRanges", e); }
+    }
+
+    private static void ApplyBarLayout(
+        (float screenW, float screenH, bool vertical, int trackShape, int rangeShape, int sideCode, float scale, float r0, float r1, float r2, float r3) layout,
+        float cx, float cy, float barW, float barH, bool vertical, int trackShape, int rangeShape, float k, float scale)
+    {
+        ClearShapeSpritesIfFull(4);
+        s_barLayout = layout;
+        s_barLayoutValid = true;
+        s_label.fontSize = 16f * k;
+        s_labelShadow.fontSize = 16f * k;
+        SetRect(s_track, new Box(cx - barW / 2f, cy - barH / 2f, barW, barH), Rgba(0.08f, 0.08f, 0.08f, 0.65f), trackShape);
+        SetRange(s_ranges[0], cx, cy, barW, barH, vertical, RangeMs[2] * 2f * scale, Rgba(0.65f, 0.55f, 0.12f, 0.18f), rangeShape); // GREAT
+        SetRange(s_ranges[1], cx, cy, barW, barH, vertical, RangeMs[1] * 2f * scale, Rgba(0.30f, 0.60f, 0.90f, 0.22f), rangeShape); // PERFECT
+        SetRange(s_ranges[2], cx, cy, barW, barH, vertical, RangeMs[0] * 2f * scale, Rgba(0.85f, 0.85f, 0.85f, 0.28f), rangeShape); // PERFECT HIGH
+        float glowW = SteadyGlow.Width * k;
+        Place(s_glowImage, vertical ? new Box(cx - barW / 2f, cy - glowW / 2f, barW, glowW) : new Box(cx - glowW / 2f, cy - barH / 2f, glowW, barH));
+        SetRect(s_center, vertical ? new Box(cx - barW / 2f - 2f, cy - 1f, barW + 4f, 2f) : new Box(cx - 1f, cy - barH / 2f - 2f, 2f, barH + 4f), White);
+    }
+
+    private static void DrainPendingHits(float now)
+    {
+        lock (s_lock)
         {
-            lock (s_lock)
+            while (s_pending.TryDequeue(out var p))
             {
-                while (s_pending.TryDequeue(out var p))
-                {
-                    var h = p; h.Time = now;
-                    s_history.Add(h);
-                    double hitAt = HudMotion.Now();
-                    s_trend.Add(h.OffsetMs, hitAt);
-                    s_glow.Add(h.Judgment == Judgments[0], hitAt);
-                    s_last = h;
-                    s_hitVersion++;
-                    s_historyVersion++;
-                }
-                s_hasPending = false;
+                var h = p; h.Time = now;
+                s_history.Add(h);
+                double hitAt = HudMotion.Now();
+                s_trend.Add(h.OffsetMs, hitAt);
+                s_glow.Add(h.Judgment == Judgments[0], hitAt);
+                s_last = h;
+                s_hitVersion++;
+                s_historyVersion++;
             }
+            s_hasPending = false;
         }
+    }
+
+    private static void ExpireAndCapHistory(float now)
+    {
         // 기록은 시간순으로 쌓이므로 만료된 것은 앞쪽에 몰려 있다 (예전 RemoveAll 람다는 매 프레임 클로저를 할당했다)
         int expired = 0;
         while (expired < s_history.Count && now - s_history[expired].Time > Duration) expired++;
@@ -156,6 +173,10 @@ internal static partial class PlayOverlay
             s_history.RemoveRange(0, s_history.Count - MaxVisibleTicks);
             s_historyVersion++;
         }
+    }
+
+    private static void UpdateTickImages(float now, float cx, float cy, float barW, float barH, bool vertical, float maxMs, float scale, float k, bool layoutChanged)
+    {
         int activeCount = s_history.Count;
         if (s_ticks.Count < activeCount)
         {
@@ -192,21 +213,24 @@ internal static partial class PlayOverlay
                     ? new Box(cx - barW / 2f - extend, cy - ms * scale - 1f, barW + extend * 2f, 2f)  // 위 = FAST
                     : new Box(cx + ms * scale - 1f, cy - barH / 2f - extend, 2f, barH + extend * 2f)); // 오른쪽 = FAST
             }
-            var c = Highlight(JudgeColor(t.Judgment), Clamp01(1f - age / Duration) * 0.9f, pop);
-            tick.color = c; // 틱은 스프라이트 없는 사각형 (NewImage 기본값)
+            tick.color = Highlight(JudgeColor(t.Judgment), Clamp01(1f - age / Duration) * 0.9f, pop); // 틱은 스프라이트 없는 사각형 (NewImage 기본값)
             if (!s_tickEnabled[i]) { tick.enabled = true; s_tickEnabled[i] = true; }
         }
         s_activeTickCount = activeCount;
+    }
 
+    private static void UpdateSteadyGlow()
+    {
         // 정확한 판정이 이어지면 기준선 뒤가 은은하게 밝아진다. 눈에 띄게 달라질 때만 다시 칠한다(IL2CPP 호출 절약).
         float glowAlpha = s_glow.Step(HudMotion.Now());
-        if (glowAlpha != s_glowShown && (glowAlpha <= 0f || s_glowShown <= 0f || MathF.Abs(glowAlpha - s_glowShown) > 0.004f))
-        {
-            if (glowAlpha > 0f) s_glowImage.color = Highlight(JudgeColor(Judgments[1]), glowAlpha, 0.5f); // 최고 등급은 흰색이라 기준선과 구분되게 그다음 등급의 파랑
-            if (glowAlpha > 0f != s_glowShown > 0f) s_glowImage.enabled = glowAlpha > 0f;
-            s_glowShown = glowAlpha;
-        }
+        if (glowAlpha == s_glowShown || (glowAlpha > 0f && s_glowShown > 0f && MathF.Abs(glowAlpha - s_glowShown) <= 0.004f)) return;
+        if (glowAlpha > 0f) s_glowImage.color = Highlight(JudgeColor(Judgments[1]), glowAlpha, 0.5f); // 최고 등급은 흰색이라 기준선과 구분되게 그다음 등급의 파랑
+        if (glowAlpha > 0f != s_glowShown > 0f) s_glowImage.enabled = glowAlpha > 0f;
+        s_glowShown = glowAlpha;
+    }
 
+    private static void UpdateOffsetTrend(float cx, float cy, float barW, float barH, bool vertical, bool right, float maxMs, float scale, float k, bool layoutChanged)
+    {
         // 최근 판정 평균: 라벨 반대쪽 가장자리에서 부드럽게 따라간다
         float trendAlpha = s_trend.Step(HudMotion.Now(), out float trendMs);
         if (trendAlpha > 0f)
@@ -236,7 +260,10 @@ internal static partial class PlayOverlay
             s_trendLastAlpha = -1f;
         }
         if (trendAlpha > 0f != s_trendShown) { s_trendShown = !s_trendShown; s_trendMark.enabled = s_trendEdge.enabled = s_trendShown; }
+    }
 
+    private static void UpdateJudgmentLabel(float now, float cx, float cy, float barW, float barH, bool vertical, bool right, float k, bool layoutChanged)
+    {
         if (s_last is HitTick last && now - last.Time < Duration)
         {
             // 글자·위치는 새 판정이 들어오거나 배치가 바뀔 때만 다시 설정한다. 매 프레임은 투명도만 바꾼다.

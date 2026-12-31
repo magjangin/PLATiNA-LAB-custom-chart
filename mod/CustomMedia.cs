@@ -94,19 +94,8 @@ internal static class CustomMedia
         if (string.IsNullOrEmpty(path) || HookGuard.IsDisabled(CreateAudioClipHook)) return null;
         var stamp = CustomCharts.FileStamp(path);
         if (stamp.Length < 0) return null;
-        lock (s_clipLock)
-        {
-            if (s_clips.TryGetValue(path, out var cached) && cached.Stamp == stamp && cached.Clip is not null && !cached.Clip.WasCollected)
-            {
-                TouchLru(s_clipLru, cached.Node);
-                return cached.Clip;
-            }
-            if (s_clips.Remove(path, out var stale))
-            {
-                RemoveLruNode(s_clipLru, stale.Node);
-                DestroyClip(stale.Clip);
-            }
-        }
+        var cachedClip = TryGetCachedClip(path, stamp);
+        if (cachedClip is not null) return cachedClip;
 
         byte[] bytes;
         try { bytes = EncodingHelper.ReadAllBytesShared(path); }
@@ -123,8 +112,29 @@ internal static class CustomMedia
                 Core.Log.Error($"[CustomMedia] HEAudioClip 생성 실패: {e.Message}");
             return null;
         }
-        if (clip is null) return null;
+        return clip is null ? null : StoreClip(path, stamp, clip);
+    }
 
+    private static HEAudioClip TryGetCachedClip(string path, (long Ticks, long Length) stamp)
+    {
+        lock (s_clipLock)
+        {
+            if (s_clips.TryGetValue(path, out var cached) && cached.Stamp == stamp && cached.Clip is not null && !cached.Clip.WasCollected)
+            {
+                TouchLru(s_clipLru, cached.Node);
+                return cached.Clip;
+            }
+            if (s_clips.Remove(path, out var stale))
+            {
+                RemoveLruNode(s_clipLru, stale.Node);
+                DestroyClip(stale.Clip);
+            }
+        }
+        return null;
+    }
+
+    private static HEAudioClip StoreClip(string path, (long Ticks, long Length) stamp, HEAudioClip clip)
+    {
         string currentMusic = CustomSongs.Current?.Song?.MusicPath;
         string previewMusic = PreviewSong?.MusicPath;
         lock (s_clipLock)
@@ -344,26 +354,54 @@ internal static class CustomMedia
     {
         if (string.IsNullOrEmpty(path)) return null;
         long now = Environment.TickCount64;
+        if (TryGetHotCover(path, now, out var hotSprite)) return hotSprite;
+
+        var stamp = CustomCharts.FileStamp(path);
+        if (stamp.Length < 0) return null;
+        if (TryGetStampedCover(path, now, stamp, out var stampedSprite)) return stampedSprite;
+
+        var bytes = TryReadCoverBytes(path, now);
+        if (bytes == null) return null;
+        var sprite = CreateCoverSprite(path, now, stamp, bytes, out int width, out int height);
+        if (sprite is null) return null;
+
+        var stored = StoreCover(path, now, stamp, sprite, out int cacheCount, out bool inserted);
+        if (inserted)
+            Core.Log.Msg($"[CustomMedia] 커버 로드: {path} ({width}x{height}) [캐시 {cacheCount}/{MaxCoverCache}]");
+        return stored;
+    }
+
+    private static bool TryGetHotCover(string path, long now, out Sprite sprite)
+    {
         lock (s_coverLock)
         {
             // 최근에 확인한 캐시는 stat 없이 돌려준다 (Unity == null 대신 참조 비교 + WasCollected)
             if (s_covers.TryGetValue(path, out var hot) && now - hot.CheckedAt < CoverStatIntervalMs && IsSpriteAlive(hot.Sprite))
             {
                 TouchLru(s_coverLru, hot.Node);
-                return hot.Sprite;
+                sprite = hot.Sprite;
+                return true;
             }
             if (s_failedCovers.TryGetValue(path, out var failHot) && now - failHot.CheckedAt < CoverStatIntervalMs)
-                return null;
+            {
+                sprite = null;
+                return true;
+            }
         }
-        var stamp = CustomCharts.FileStamp(path);
-        if (stamp.Length < 0) return null;
+        sprite = null;
+        return false;
+    }
+
+    private static bool TryGetStampedCover(string path, long now, (long Ticks, long Length) stamp, out Sprite sprite)
+    {
         lock (s_coverLock)
         {
             if (s_covers.TryGetValue(path, out var cached) && cached.Stamp == stamp && IsSpriteAlive(cached.Sprite))
             {
                 cached.CheckedAt = now;
                 TouchLru(s_coverLru, cached.Node);
-                return cached.Sprite;
+                sprite = cached.Sprite;
+                return true;
             }
             // 캐시에 있던 스프라이트가 수집됐거나 파일이 수정됐으면 항목을 지운다.
             if (s_covers.Remove(path, out var stale))
@@ -374,56 +412,67 @@ internal static class CustomMedia
             if (s_failedCovers.TryGetValue(path, out var failed) && failed.Stamp == stamp)
             {
                 s_failedCovers[path] = (now, stamp);
-                return null; // 수정되지 않은 실패 파일은 매 프레임 재시도하지 않는다
+                sprite = null;
+                return true; // 수정되지 않은 실패 파일은 매 프레임 재시도하지 않는다
             }
         }
+        sprite = null;
+        return false;
+    }
 
-        byte[] bytes;
-        try { bytes = EncodingHelper.ReadAllBytesShared(path); }
+    private static byte[] TryReadCoverBytes(string path, long now)
+    {
+        try { return EncodingHelper.ReadAllBytesShared(path); }
         catch (Exception e)
         {
             // 59차: 읽기 실패(권한 없음·다른 프로그램이 잠금)는 실패 목록에 넣지 않아, 배너를 그릴 때마다 stat + 전체 읽기 + 경고가
             // 반복됐다. 스탬프를 ReadFailedStamp로 기록해 위의 1초 스로틀만 적용한다 (파일이 그대로여도 1초 뒤 다시 시도 → 잠금이 풀리면 복구).
-            bool first;
-            lock (s_coverLock)
-            {
-                first = !s_failedCovers.ContainsKey(path);
-                if (s_failedCovers.Count >= MaxFailedCovers) s_failedCovers.Clear();
-                s_failedCovers[path] = (now, ReadFailedStamp);
-            }
+            RecordCoverFailure(path, now, ReadFailedStamp, out bool first);
             if (first) Core.Log.Warning($"[CustomMedia] 커버 파일 읽기 실패 ({path}), 1초마다 다시 시도합니다: {e.Message}");
             return null;
         }
+    }
+
+    private static void RecordCoverFailure(string path, long now, (long Ticks, long Length) stamp, out bool first)
+    {
+        lock (s_coverLock)
+        {
+            first = !s_failedCovers.ContainsKey(path);
+            if (s_failedCovers.Count >= MaxFailedCovers) s_failedCovers.Clear();
+            s_failedCovers[path] = (now, stamp);
+        }
+    }
+
+    private static Sprite CreateCoverSprite(string path, long now, (long Ticks, long Length) stamp, byte[] bytes, out int width, out int height)
+    {
+        width = height = 0;
         var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
         tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
-        if (!LoadImage(tex, bytes))
-        {
-            lock (s_coverLock)
-            {
-                if (s_failedCovers.Count >= MaxFailedCovers) s_failedCovers.Clear();
-                s_failedCovers[path] = (now, stamp);
-            }
-            Core.Log.Warning($"[CustomMedia] 이미지 로드 실패: {path}");
-            UnityEngine.Object.Destroy(tex);
-            return null;
-        }
-        Sprite sprite;
+        bool transferred = false;
         try
         {
-            sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
-            if (sprite is null || sprite.WasCollected)
+            if (!LoadImage(tex, bytes))
             {
-                UnityEngine.Object.Destroy(tex);
+                RecordCoverFailure(path, now, stamp, out _);
+                Core.Log.Warning($"[CustomMedia] 이미지 로드 실패: {path}");
                 return null;
             }
+            var sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            if (sprite is null || sprite.WasCollected) return null;
             sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            width = tex.width;
+            height = tex.height;
+            transferred = true;
+            return sprite;
         }
-        catch
+        finally
         {
-            UnityEngine.Object.Destroy(tex);
-            throw;
+            if (!transferred) UnityEngine.Object.Destroy(tex);
         }
-        int cacheCount;
+    }
+
+    private static Sprite StoreCover(string path, long now, (long Ticks, long Length) stamp, Sprite sprite, out int cacheCount, out bool inserted)
+    {
         lock (s_coverLock)
         {
             if (s_covers.TryGetValue(path, out var existing))
@@ -432,6 +481,8 @@ internal static class CustomMedia
                 {
                     DestroySprite(sprite);
                     TouchLru(s_coverLru, existing.Node);
+                    cacheCount = s_covers.Count;
+                    inserted = false;
                     return existing.Sprite;
                 }
                 RemoveLruNode(s_coverLru, existing.Node);
@@ -442,9 +493,9 @@ internal static class CustomMedia
             s_covers[path] = new CoverEntry { CheckedAt = now, Stamp = stamp, Sprite = sprite, Node = node };
             s_failedCovers.Remove(path);
             cacheCount = s_covers.Count;
+            inserted = true;
+            return sprite;
         }
-        Core.Log.Msg($"[CustomMedia] 커버 로드: {path} ({tex.width}x{tex.height}) [캐시 {cacheCount}/{MaxCoverCache}]");
-        return sprite;
     }
 
     private static void EvictCoversIfFull()
