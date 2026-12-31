@@ -133,8 +133,9 @@ internal static partial class BmsConverter
                 if (HasBmsExtension(f)) files.Add(f);
             files.Sort(StringComparer.OrdinalIgnoreCase);
         }
-        catch
+        catch (Exception e)
         {
+            Core.Log.Warning($"[BMS] 폴더 목록 읽기 실패 ({folder}): {e.Message}");
             return null;
         }
 

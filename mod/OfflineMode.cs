@@ -79,6 +79,7 @@ internal static class Offline
     public static void NoteBootCompleted() => s_bootCompleted = true;
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long[]> s_warnState = new();
+    private static readonly object s_warnStateLock = new();
     private static int s_warnStateCount;
 
     /// <summary>
@@ -92,20 +93,19 @@ internal static class Offline
         // 람다 GetOrAdd는 Il2Cppmscorlib 참조 환경에서 CS0656(NullableAttribute)을 낸다 → TryGetValue + TryAdd
         if (!s_warnState.TryGetValue(key, out var st))
         {
-            if (Volatile.Read(ref s_warnStateCount) >= 256)
+            lock (s_warnStateLock)
             {
-                s_warnState.Clear();
-                Volatile.Write(ref s_warnStateCount, 0);
-            }
-            var created = new long[] { long.MinValue, 0 };
-            if (s_warnState.TryAdd(key, created))
-            {
-                Interlocked.Increment(ref s_warnStateCount);
-                st = created;
-            }
-            else if (!s_warnState.TryGetValue(key, out st))
-            {
-                st = created;
+                if (!s_warnState.TryGetValue(key, out st))
+                {
+                    if (s_warnStateCount >= 256)
+                    {
+                        s_warnState.Clear();
+                        s_warnStateCount = 0;
+                    }
+                    st = new long[] { long.MinValue, 0 };
+                    s_warnState[key] = st;
+                    s_warnStateCount++;
+                }
             }
         }
         long now = Environment.TickCount64;
