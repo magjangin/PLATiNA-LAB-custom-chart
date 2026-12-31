@@ -10,9 +10,11 @@ internal static partial class BmsConverter
     private static Dictionary<string, (Role role, bool isMusic)> ReadWavRoles(BmsChart bms, string musicFileName)
     {
         var roles = new Dictionary<string, (Role role, bool isMusic)>(bms.Wav.Count, StringComparer.OrdinalIgnoreCase);
+        ReadOnlySpan<char> musicSpan = musicFileName.AsSpan();
+        bool hasMusicName = !musicSpan.IsEmpty;
         foreach (var kv in bms.Wav)
         {
-            bool isMusic = musicFileName != null && string.Equals(System.IO.Path.GetFileName(kv.Value), musicFileName, StringComparison.OrdinalIgnoreCase);
+            bool isMusic = hasMusicName && System.IO.Path.GetFileName(kv.Value.AsSpan()).Equals(musicSpan, StringComparison.OrdinalIgnoreCase);
             roles[kv.Key] = (ClassifyFileRole(kv.Value), isMusic);
         }
         return roles;

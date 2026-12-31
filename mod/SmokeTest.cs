@@ -437,16 +437,25 @@ internal static class SmokeTest
         catch (Exception e) { HookGuard.Fail(Hook, e); }
     }
 
+    // 게임 enum 배열을 정적 필드에 두면 [Layout] 규칙 위반이므로 int[]로 저장한다.
+    private static readonly int[] s_channelGroupIds =
+    {
+        (int)ChannelGroupType.OutGameBGM,
+        (int)ChannelGroupType.OutGameSFX,
+        (int)ChannelGroupType.InGameMusic,
+        (int)ChannelGroupType.InGameSFX,
+        (int)ChannelGroupType.CharacterVoice,
+    };
+
     // 게임이 설정을 적용하며 음량을 되돌리므로 매번 다시 0으로 맞춘다. 재생 위치는 그대로 흐른다. 설정 파일은 바꾸지 않는다.
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(Hook)]
     private static void Mute()
     {
         if (!HEAudio.IsInitialized) return;
-        var groups = new[] { ChannelGroupType.OutGameBGM, ChannelGroupType.OutGameSFX, ChannelGroupType.InGameMusic, ChannelGroupType.InGameSFX, ChannelGroupType.CharacterVoice };
-        s_savedVolumes ??= new float[groups.Length];
-        for (int i = 0; i < groups.Length; i++)
+        s_savedVolumes ??= new float[s_channelGroupIds.Length];
+        for (int i = 0; i < s_channelGroupIds.Length; i++)
         {
-            var channel = HEAudio.GetChannel(groups[i]);
+            var channel = HEAudio.GetChannel((ChannelGroupType)s_channelGroupIds[i]);
             if (channel is null) continue;
             float volume = channel.Volume;
             if (volume <= 0f) continue;
@@ -465,9 +474,9 @@ internal static class SmokeTest
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(Hook)]
     private static void RestoreVolumeDirect()
     {
-        var groups = new[] { ChannelGroupType.OutGameBGM, ChannelGroupType.OutGameSFX, ChannelGroupType.InGameMusic, ChannelGroupType.InGameSFX, ChannelGroupType.CharacterVoice };
-        for (int i = 0; i < groups.Length; i++)
-            if (s_savedVolumes[i] > 0f && HEAudio.GetChannel(groups[i]) is { } channel) channel.Volume = s_savedVolumes[i];
+        for (int i = 0; i < s_channelGroupIds.Length && i < s_savedVolumes.Length; i++)
+            if (s_savedVolumes[i] > 0f && HEAudio.GetChannel((ChannelGroupType)s_channelGroupIds[i]) is { } channel)
+                channel.Volume = s_savedVolumes[i];
     }
 
     private static void Go(Step next, long timeoutMs)
