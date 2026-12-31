@@ -72,8 +72,8 @@ internal static class MediaDuration
             long pos = 12;
             while (pos + 8 <= len)
             {
-                if (!TryReadWavChunk(fs, len, chunk, fmt, ref pos, ref byteRate, ref dataLen)) break;
-                if (byteRate > 0 && dataLen > 0) return dataLen / (double)byteRate;
+                if (!TryReadWavChunk(fs, len, chunk, fmt, ref pos, ref byteRate, ref dataLen, out var duration)) break;
+                if (duration.HasValue) return duration.Value;
             }
         }
         catch (Exception e) { Core.Log.Warning($"[MediaDuration] wav 길이 읽기 실패: {e.Message}"); }
@@ -87,8 +87,10 @@ internal static class MediaDuration
         Span<byte> fmt,
         ref long pos,
         ref ulong byteRate,
-        ref long dataLen)
+        ref long dataLen,
+        out double? duration)
     {
+        duration = null;
         fs.Position = pos;
         ReadFully(fs, chunk);
         uint size = BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]);
@@ -104,6 +106,11 @@ internal static class MediaDuration
         else if (chunk[..4].SequenceEqual("data"u8))
         {
             dataLen = size == 0 || size == uint.MaxValue || body + size > fileLen ? fileLen - body : size;
+        }
+        if (byteRate > 0 && dataLen > 0)
+        {
+            duration = dataLen / (double)byteRate;
+            return true;
         }
         long nextPos = body + size + (size & 1); // 청크는 짝수 바이트로 정렬된다
         if (nextPos <= pos || nextPos > fileLen) return false; // 비정상 청크 오버플로/초과 길이 방어
