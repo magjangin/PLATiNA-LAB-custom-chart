@@ -200,7 +200,8 @@ internal static partial class BmsConverter
 
         foreach (var raw in activeLines)
         {
-            var line = raw.Trim().TrimStart('\uFEFF').Trim();
+            var line = raw.Trim();
+            if (line.Length > 0 && line[0] == '\uFEFF') line = line.TrimStart('\uFEFF').TrimStart();
             if (!line.StartsWith("#", StringComparison.Ordinal)) continue;
 
             // #mmmcc:data — 채널 데이터 (오브젝트 폭은 헤더를 다 읽은 뒤 정한다)

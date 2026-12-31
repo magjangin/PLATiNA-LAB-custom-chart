@@ -312,7 +312,7 @@ SmokeTest=0
 
     private static Color ColorOf(string key, string v, Color fallback)
     {
-        v = v.Trim();
+        v = TextNormalizer.ToHalfWidth(v).Trim();
         if (TryParseNamedColor(v, out var named)) return named;
         if (TryParseHexColor(v, out var hexColor)) return hexColor;
         if (TryParseRgbColor(v, out var rgbColor)) return rgbColor;
