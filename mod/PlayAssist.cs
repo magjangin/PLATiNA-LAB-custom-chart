@@ -61,6 +61,8 @@ internal static class PlayAssist
         s_autoPlaying = false;
         s_events = null;
         s_eventsPlayer = IntPtr.Zero;
+        s_nextEvent = 0;
+        s_lastTimeMs = 0;
     }
 
     /// <summary>메인 스레드 매 프레임 (Core.OnUpdate). 오토 플레이가 아니면 불리언 하나만 읽는다.</summary>

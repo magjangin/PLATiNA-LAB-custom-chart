@@ -103,7 +103,16 @@ internal static partial class CustomSongs
     public static void Scan()
     {
         Directory.CreateDirectory(RootDir);
-        var folders = CollectSongFolders();
+        List<string> folders;
+        try
+        {
+            folders = CollectSongFolders();
+        }
+        catch (Exception e)
+        {
+            Core.Log.Warning($"[CustomSongs] hwa/ 폴더 목록 조회 실패, 기존 목록을 유지합니다: {e.Message}");
+            return;
+        }
         if (folders.Count == 0)
         {
             var sample = TryCreateSampleFolder();
