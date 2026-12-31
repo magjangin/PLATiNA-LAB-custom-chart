@@ -247,11 +247,19 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbPlayItemsHook)]
     private static void SetDbPlayItemsDirect(RuntimeDatabase db)
     {
-        if (db.UserCurrentCharacter.Value.CharacterId == 0)
-            db.UserCurrentCharacter.Value = (Il2CppPlatinaLab.Main.Character.Character)DefaultItemId;
-        if (db.UserCurrentDeviceSkin.Value.Id == 0) db.UserCurrentDeviceSkin.Value = (InGameDeviceSkin)DefaultItemId;
-        if (db.UserCurrentNoteSkin.Value.Id == 0) db.UserCurrentNoteSkin.Value = (InGameNoteSkin)DefaultItemId;
-        if (db.UserCurrentHitSound.Value.Id == 0) db.UserCurrentHitSound.Value = (HitSound)DefaultItemId;
+        if (db is null || db.WasCollected) return;
+        var character = db.UserCurrentCharacter;
+        if (character is not null && !character.WasCollected && character.Value.CharacterId == 0)
+            character.Value = (Il2CppPlatinaLab.Main.Character.Character)DefaultItemId;
+        var deviceSkin = db.UserCurrentDeviceSkin;
+        if (deviceSkin is not null && !deviceSkin.WasCollected && deviceSkin.Value.Id == 0)
+            deviceSkin.Value = (InGameDeviceSkin)DefaultItemId;
+        var noteSkin = db.UserCurrentNoteSkin;
+        if (noteSkin is not null && !noteSkin.WasCollected && noteSkin.Value.Id == 0)
+            noteSkin.Value = (InGameNoteSkin)DefaultItemId;
+        var hitSound = db.UserCurrentHitSound;
+        if (hitSound is not null && !hitSound.WasCollected && hitSound.Value.Id == 0)
+            hitSound.Value = (HitSound)DefaultItemId;
     }
 
     /// <summary>
@@ -285,10 +293,15 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbProfileItemsHook)]
     private static void SetDbProfileItemsDirect(RuntimeDatabase db)
     {
-        if (db.UserMainMenuBackgroundId.Value == 0) db.UserMainMenuBackgroundId.Value = DefaultItemId;
-        if (db.UserCurrentProfileIcon.Value.Id == 0) db.UserCurrentProfileIcon.Value = (ProfileIcon)DefaultItemId;
-        if (db.UserCurrentProfilePlate.Value.Id == 0) db.UserCurrentProfilePlate.Value = (ProfilePlate)DefaultItemId;
-        if (db.UserCurrentProfileSubtitle.Value.Id == 0) db.UserCurrentProfileSubtitle.Value = (ProfileSubtitle)DefaultItemId;
+        if (db is null || db.WasCollected) return;
+        var bg = db.UserMainMenuBackgroundId;
+        if (bg is not null && !bg.WasCollected && bg.Value == 0) bg.Value = DefaultItemId;
+        var icon = db.UserCurrentProfileIcon;
+        if (icon is not null && !icon.WasCollected && icon.Value.Id == 0) icon.Value = (ProfileIcon)DefaultItemId;
+        var plate = db.UserCurrentProfilePlate;
+        if (plate is not null && !plate.WasCollected && plate.Value.Id == 0) plate.Value = (ProfilePlate)DefaultItemId;
+        var subtitle = db.UserCurrentProfileSubtitle;
+        if (subtitle is not null && !subtitle.WasCollected && subtitle.Value.Id == 0) subtitle.Value = (ProfileSubtitle)DefaultItemId;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(SetupHook)]
