@@ -3,7 +3,7 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/Core.cs`의 `MelonInfo`와 같습니다.
 검증 기준 게임: PLATiNA LAB Build `27621406` (`GameAssembly.dll` 110,165,504바이트), MelonLoader 0.7.5(0.7.3도 확인됨). (v1.7.4까지는 Build `26909943`)
 
-## [Unreleased]
+## [1.13.12] - 2026-12-31
 
 플레이 동작과 Do-Not-Touch 보호 구역은 그대로 유지하면서 리팩토링·Null/리소스 가드·업데이트 내성·핫패스 할당 제거·경로/인코딩 경계 강화·단위 테스트 보강을 10회차 풀코스로 수행했습니다.
 
