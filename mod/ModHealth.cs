@@ -84,7 +84,9 @@ internal static class ModHealth
     {
         try
         {
-            var manifest = Path.GetFullPath(Path.Combine(MelonEnvironment.GameRootDirectory, "..", "..", AppManifest));
+            var gameRoot = MelonEnvironment.GameRootDirectory;
+            if (string.IsNullOrEmpty(gameRoot)) { Core.Log.Msg("[Health] 게임 경로 없음, 빌드 확인 생략"); return; }
+            var manifest = Path.GetFullPath(Path.Combine(gameRoot, "..", "..", AppManifest));
             if (!File.Exists(manifest))
             {
                 Core.Log.Msg($"[Health] Steam 매니페스트 없음, 게임 빌드 확인 생략 ({manifest})");
@@ -160,7 +162,11 @@ internal static class ModHealth
 
             if (missing.Count == 0)
             {
-                Core.Log.Msg($"[Health] 필수 패치 정상 ({s_requiredPatches.Length}종 + Locate {locate}건, 전체 {total}개 메서드)");
+                var preDisabled = HookGuard.Disabled.Count;
+                if (preDisabled > 0)
+                    Core.Log.Warning($"[Health] 필수 패치 정상 ({s_requiredPatches.Length}종 + Locate {locate}건, 전체 {total}개 메서드, 단 바인딩 실패로 꺼진 선택 훅 {preDisabled}개)");
+                else
+                    Core.Log.Msg($"[Health] 필수 패치 정상 ({s_requiredPatches.Length}종 + Locate {locate}건, 전체 {total}개 메서드)");
                 return;
             }
             DisableCustomSongs($"필수 패치 누락 {string.Join(", ", missing)}");

@@ -259,6 +259,7 @@ internal static class CustomMedia
             catch (Exception e) when (HookGuard.IsBindingFailure(e))
             {
                 s_standardLoadImageBroken = true;
+                Core.Log.Msg($"[CustomMedia] 표준 LoadImage 바인딩 불가({e.GetType().Name}) → icall 경로로 전환합니다");
             }
             catch (Exception e)
             {
@@ -316,6 +317,7 @@ internal static class CustomMedia
             catch (Exception e) when (HookGuard.IsBindingFailure(e))
             {
                 s_standardSetUrlBroken = true;
+                Core.Log.Msg($"[CustomMedia] 표준 VideoPlayer.url 바인딩 불가({e.GetType().Name}) → icall 경로로 전환합니다");
             }
             catch (Exception e)
             {

@@ -180,6 +180,8 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
     private static SongCategoryResourceDataSet CreateFallback(SongCategoryResourceCollection collection)
     {
         var donor = collection.GetDataSet(DonorKey);
+        if ((donor is null || donor.WasCollected) && collection._categoryResourceDataSet is not null && !collection._categoryResourceDataSet.WasCollected && collection._categoryResourceDataSet.Length > 0)
+            donor = collection._categoryResourceDataSet[0];
         var rawDs = UnityEngine.ScriptableObject.CreateInstance(Il2CppType.Of<SongCategoryResourceDataSet>());
         if (rawDs is null || rawDs.WasCollected) return null;
         var ds = rawDs.Cast<SongCategoryResourceDataSet>();
