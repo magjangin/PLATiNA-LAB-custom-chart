@@ -156,20 +156,30 @@ internal static class UpdateResilience
         return false;
     }
 
+    private static void CacheWithLimit<TKey, TValue>(
+        ConcurrentDictionary<TKey, TValue> cache,
+        object cacheLock,
+        ref int count,
+        TKey key,
+        TValue value)
+    {
+        lock (cacheLock)
+        {
+            if (count >= MaxCacheEntries)
+            {
+                cache.Clear();
+                count = 0;
+            }
+            if (cache.TryAdd(key, value)) count++;
+        }
+    }
+
     private static PropertyInfo FindProperty(Type type, string memberName)
     {
         var key = (type, memberName);
         if (s_propertyCache.TryGetValue(key, out var cached)) return cached;
         var found = FindPropertyUncached(key);
-        lock (s_propertyCacheLock)
-        {
-            if (s_propertyCacheCount >= MaxCacheEntries)
-            {
-                s_propertyCache.Clear();
-                s_propertyCacheCount = 0;
-            }
-            if (s_propertyCache.TryAdd(key, found)) s_propertyCacheCount++;
-        }
+        CacheWithLimit(s_propertyCache, s_propertyCacheLock, ref s_propertyCacheCount, key, found);
         return found;
     }
 
@@ -215,15 +225,7 @@ internal static class UpdateResilience
         var key = (type, memberName, write);
         if (s_backingCache.TryGetValue(key, out var cached)) return cached;
         var found = FindBackingUncached(key);
-        lock (s_backingCacheLock)
-        {
-            if (s_backingCacheCount >= MaxCacheEntries)
-            {
-                s_backingCache.Clear();
-                s_backingCacheCount = 0;
-            }
-            if (s_backingCache.TryAdd(key, found)) s_backingCacheCount++;
-        }
+        CacheWithLimit(s_backingCache, s_backingCacheLock, ref s_backingCacheCount, key, found);
         return found;
     }
 

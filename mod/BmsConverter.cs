@@ -41,7 +41,7 @@ internal static partial class BmsConverter
         public string Path;
         public string Title;
         public string Artist;
-        public double Bpm = 130;
+        public double Bpm = DefaultBpm;
         public int PlayLevel;
         public string LnObj;
         public readonly Dictionary<string, string> Wav = new(StringComparer.OrdinalIgnoreCase);
@@ -55,6 +55,7 @@ internal static partial class BmsConverter
 
     private enum Role { Short, HoldStart, HoldEnd, Pitch }
 
+    internal const double DefaultBpm = 130;
     private const double MinMeter = 1.0 / 1024;
     private const double MaxMeter = 1024;
     private const double MaxStopValue = 192 * 10000;
