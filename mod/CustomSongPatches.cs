@@ -98,9 +98,7 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
                 if (created is not null)
                 {
                     if (s_dataSet is not null && !s_dataSet.WasCollected && !ReferenceEquals(s_dataSet, created))
-                    {
-                        try { UnityEngine.Object.Destroy(s_dataSet); } catch { }
-                    }
+                        TryDestroyAsset(s_dataSet);
                     s_dataSet = created;
                     s_hasDonor = s_lastCreateHadDonor;
                     if (!s_hasDonor)
@@ -182,6 +180,8 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
     private static SongCategoryResourceDataSet CreateFallback(SongCategoryResourceCollection collection)
     {
         var donor = collection.GetDataSet(DonorKey);
+        if ((donor is null || donor.WasCollected) && collection._categoryResourceDataSet is not null && !collection._categoryResourceDataSet.WasCollected && collection._categoryResourceDataSet.Length > 0)
+            donor = collection._categoryResourceDataSet[0];
         var rawDs = UnityEngine.ScriptableObject.CreateInstance(Il2CppType.Of<SongCategoryResourceDataSet>());
         if (rawDs is null || rawDs.WasCollected) return null;
         var ds = rawDs.Cast<SongCategoryResourceDataSet>();
@@ -197,6 +197,20 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
             CopyMember(donor, ds, "detailFocusBackground");
             CopyMember(donor, ds, "categoryColor");
         }
+        AssignTextResources(ds);
+        Core.Log.Msg("[CustomSongs] custom 카테고리 리소스 세트 리플렉션 폴백 생성");
+        return ds;
+    }
+
+    private static void TryDestroyAsset(UnityEngine.Object asset)
+    {
+        if (asset is null || asset.WasCollected) return;
+        try { UnityEngine.Object.Destroy(asset); } catch { }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(CreateFallbackHook)]
+    private static void AssignTextResources(SongCategoryResourceDataSet ds)
+    {
         const System.Reflection.BindingFlags flags =
             System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         var resType = typeof(CategoryResource);
@@ -216,8 +230,6 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
                 if (tr is not null) try { f.SetValue(ds, tr); } catch { }
             }
         }
-        Core.Log.Msg("[CustomSongs] custom 카테고리 리소스 세트 리플렉션 폴백 생성");
-        return ds;
     }
 
     /// <summary>기증 세트의 멤버를 이름으로 복사 (하네스 [Reflect]는 이 메서드를 이름 전달 래퍼로 인식해 호출부 문자열을 검증한다).</summary>

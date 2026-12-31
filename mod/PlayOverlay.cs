@@ -210,7 +210,7 @@ internal static partial class PlayOverlay
                 s_frame = 0;
                 s_screenW = Screen.width;
                 s_screenH = Screen.height;
-                if (s_built && s_root == null) DestroyRoot(); // 누가 파괴했으면 정리 후 다시 만든다
+                if (s_built && (s_root == null || s_barGroup == null || s_keyGroup == null)) DestroyRoot(); // 누가 파괴했으면 정리 후 다시 만든다
                 if (showKeys) CheckFocus();
             }
             if (!s_built)

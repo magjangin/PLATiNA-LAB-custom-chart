@@ -91,6 +91,27 @@ internal static class TextSanitizer
         return result;
     }
 
+    /// <summary>
+    /// candidatePath가 baseDir 내부에 실제로 위치하는지 확인한다 (경로 이탈 `..` 및 형제 접두사 `dir2` 오탐 차단).
+    /// </summary>
+    public static bool IsPathWithinDirectory(string baseDir, string candidatePath)
+    {
+        if (string.IsNullOrWhiteSpace(baseDir) || string.IsNullOrWhiteSpace(candidatePath)) return false;
+        try
+        {
+            var fullBase = Path.GetFullPath(baseDir)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            var fullCandidate = Path.GetFullPath(candidatePath);
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            return fullCandidate.StartsWith(fullBase, comparison);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private static bool IsSpaceOrZwsp(char c) => char.IsWhiteSpace(c) || c == '\u200B';
 
     /// <summary>

@@ -186,16 +186,21 @@ internal static class CustomMedia
         if (raw is null || raw.WasCollected) return null;
         var clip = raw.Cast<HEAudioClip>();
         if (clip is null || clip.WasCollected) return null;
-        clip.hideFlags = HideFlags.DontUnloadUnusedAsset;
-        // RIFF+WAVE 헤더면 wav, 아니면 ogg
-        var format = bytes.Length >= 12 && bytes.AsSpan(0, 4).SequenceEqual("RIFF"u8) && bytes.AsSpan(8, 4).SequenceEqual("WAVE"u8)
-            ? AudioFormat.Wav : AudioFormat.Ogg;
-        if (!SetClipData(clip, bytes, format))
+        bool transferred = false;
+        try
         {
-            DestroyClip(clip);
-            return null;
+            clip.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            // RIFF+WAVE 헤더면 wav, 아니면 ogg
+            var format = bytes.Length >= 12 && bytes.AsSpan(0, 4).SequenceEqual("RIFF"u8) && bytes.AsSpan(8, 4).SequenceEqual("WAVE"u8)
+                ? AudioFormat.Wav : AudioFormat.Ogg;
+            if (!SetClipData(clip, bytes, format)) return null;
+            transferred = true;
+            return clip;
         }
-        return clip;
+        finally
+        {
+            if (!transferred) DestroyClip(clip);
+        }
     }
 
     private const string SetClipDataDirectHook = "CustomMedia.SetClipDataDirect";
@@ -254,6 +259,7 @@ internal static class CustomMedia
             catch (Exception e) when (HookGuard.IsBindingFailure(e))
             {
                 s_standardLoadImageBroken = true;
+                Core.Log.Msg($"[CustomMedia] 표준 LoadImage 바인딩 불가({e.GetType().Name}) → icall 경로로 전환합니다");
             }
             catch (Exception e)
             {
@@ -311,6 +317,7 @@ internal static class CustomMedia
             catch (Exception e) when (HookGuard.IsBindingFailure(e))
             {
                 s_standardSetUrlBroken = true;
+                Core.Log.Msg($"[CustomMedia] 표준 VideoPlayer.url 바인딩 불가({e.GetType().Name}) → icall 경로로 전환합니다");
             }
             catch (Exception e)
             {
@@ -447,10 +454,10 @@ internal static class CustomMedia
     {
         width = height = 0;
         var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-        tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
         bool transferred = false;
         try
         {
+            tex.hideFlags = HideFlags.DontUnloadUnusedAsset;
             if (!LoadImage(tex, bytes))
             {
                 RecordCoverFailure(path, now, stamp, out _);

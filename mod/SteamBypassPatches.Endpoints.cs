@@ -47,6 +47,17 @@ internal static class LoginSurface_LoginSteam_Patch
             try { return CreateOutcomeDirect(); }
             catch (Exception e) { HookGuard.Fail(OutcomeDirectHook, e); }
         }
+        var reflected = TryBuildOutcomeViaReflection();
+        if (reflected is not null) return reflected;
+        // 124차: 예전에는 직접 생성·생성자 폴백이 모두 실패해도 로그 없이 null을 성공 결과로 넘겼다 (게임 쪽 NRE의 원인을 찾을 단서가 없었다)
+        if (Interlocked.Exchange(ref s_nullOutcomeWarned, 1) == 0)
+            Core.Log.Warning("[SteamBypass] LoginOutcome을 만들 생성자를 찾지 못해 빈(null) 결과로 진행합니다 — 게임 업데이트로 LoginOutcome 생성자가 바뀌었는지 확인하세요");
+        return null;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded("LoginSurface.LoginSteam")]
+    private static LoginOutcome TryBuildOutcomeViaReflection()
+    {
         var ctors = typeof(LoginOutcome).GetConstructors();
         Array.Sort(ctors, static (a, b) => b.GetParameters().Length.CompareTo(a.GetParameters().Length));
         foreach (var ctor in ctors)
@@ -67,9 +78,6 @@ internal static class LoginSurface_LoginSteam_Patch
             }
             catch { }
         }
-        // 124차: 예전에는 직접 생성·생성자 폴백이 모두 실패해도 로그 없이 null을 성공 결과로 넘겼다 (게임 쪽 NRE의 원인을 찾을 단서가 없었다)
-        if (Interlocked.Exchange(ref s_nullOutcomeWarned, 1) == 0)
-            Core.Log.Warning("[SteamBypass] LoginOutcome을 만들 생성자를 찾지 못해 빈(null) 결과로 진행합니다 — 게임 업데이트로 LoginOutcome 생성자가 바뀌었는지 확인하세요");
         return null;
     }
 
@@ -103,6 +111,7 @@ internal static class UserSurface_GetUserProfile_Patch
     }
 
     private const string SetProfileFieldsDirectHook = "UserSurface.SetProfileFieldsDirect";
+    private const string OfflinePlayerCode = "OFFLINE";
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("UserSurface.GetUserProfile")]
     private static UniTask<SurfaceResult<UserProfile>> SuccessResult()
@@ -125,7 +134,7 @@ internal static class UserSurface_GetUserProfile_Patch
             catch (Exception e) { HookGuard.Fail(SetProfileFieldsDirectHook, e); }
         }
         UpdateResilience.SafeSetFieldOrProperty(profile, "Nickname", Offline.Nickname);
-        UpdateResilience.SafeSetFieldOrProperty(profile, "PlayerCode", "OFFLINE");
+        UpdateResilience.SafeSetFieldOrProperty(profile, "PlayerCode", OfflinePlayerCode);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(SetProfileFieldsDirectHook)]
@@ -133,7 +142,7 @@ internal static class UserSurface_GetUserProfile_Patch
     {
         if (profile is null || profile.WasCollected) return;
         profile.Nickname = Offline.Nickname;
-        profile.PlayerCode = "OFFLINE";
+        profile.PlayerCode = OfflinePlayerCode;
     }
 }
 

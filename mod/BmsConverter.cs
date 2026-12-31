@@ -102,7 +102,7 @@ internal static partial class BmsConverter
     public static string NormalizeDifficulty(string d)
     {
         if (string.IsNullOrWhiteSpace(d)) return "easy";
-        var lower = d.Trim().ToLowerInvariant();
+        var lower = TextNormalizer.ToHalfWidth(d).Trim().ToLowerInvariant();
         return AliasToDifficulty.TryGetValue(lower, out var canonical) ? canonical : lower;
     }
 
@@ -141,7 +141,7 @@ internal static partial class BmsConverter
 
         foreach (var alias in GetDifficultyAliases(difficulty))
             foreach (var f in files)
-                if (NameHasAlias(System.IO.Path.GetFileNameWithoutExtension(f), alias))
+                if (NameHasAlias(TextNormalizer.Compose(System.IO.Path.GetFileNameWithoutExtension(f)), alias))
                     return f;
         return files.Count > 0 ? files[0] : null;
     }

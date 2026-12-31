@@ -217,39 +217,12 @@ internal static class InGameSurface_SendGameEnd_Patch
 
         finalScore = FinalScore(request);
         // 서버 응답에 들어 있던 정확도/P.A.T.C.H.를 게임의 계산식으로 직접 구한다 (없으면 결과 화면이 0%, 랭크 C로 나옴)
-        int accuracy = 0, mastery = 0;
-        if (!HookGuard.IsDisabled(ComputeAccuracyHook))
-        {
-            try { accuracy = ComputeAccuracy(request); }
-            catch (Exception e)
-            {
-                if (!HookGuard.Fail(ComputeAccuracyHook, e))
-                    Core.Log.Warning($"[OfflineSession] 정확도 계산 실패 (0으로 진행): {e.Message}");
-            }
-        }
-
-        if (!HookGuard.IsDisabled(ComputeMasteryHook))
-        {
-            try { mastery = ComputeMastery(pattern, accuracy); }
-            catch (Exception e)
-            {
-                if (!HookGuard.Fail(ComputeMasteryHook, e))
-                    Core.Log.Warning($"[OfflineSession] P.A.T.C.H. 계산 실패 (0으로 진행): {e.Message}");
-            }
-        }
+        int accuracy = TryComputeAccuracy(request);
+        int mastery = TryComputeMastery(pattern, accuracy);
 
         var response = TryCreateEndGameResponse(accuracy, mastery);
         var snapshot = new GameEndResultSnapShot();
-
-        if (!HookGuard.IsDisabled(FillSnapshotHook))
-        {
-            try { FillSnapshot(snapshot, finalScore, accuracy, mastery); }
-            catch (Exception e)
-            {
-                if (!HookGuard.Fail(FillSnapshotHook, e))
-                    Core.Log.Warning($"[OfflineSession] GameEndResultSnapShot 기록 예외 (기본값 진행): {e.Message}");
-            }
-        }
+        TryFillSnapshot(snapshot, finalScore, accuracy, mastery);
 
         var emptyFeatureList = new Il2CppSystem.Collections.Generic.List<Il2CppPlatinaLab.Main.Common.FeatureId>();
 
@@ -268,6 +241,51 @@ internal static class InGameSurface_SendGameEnd_Patch
         }
 
         // 2차: Reflection을 통한 동적 생성자 탐색 (파라미터가 가장 풍부한 생성자 우선)
+        return CreateRecordViaReflection(request, snapshot, response, emptyFeatureList);
+    }
+
+    private static int TryComputeAccuracy(GameEndResult request)
+    {
+        if (HookGuard.IsDisabled(ComputeAccuracyHook)) return 0;
+        try { return ComputeAccuracy(request); }
+        catch (Exception e)
+        {
+            if (!HookGuard.Fail(ComputeAccuracyHook, e))
+                Core.Log.Warning($"[OfflineSession] 정확도 계산 실패 (0으로 진행): {e.Message}");
+            return 0;
+        }
+    }
+
+    private static int TryComputeMastery(Pattern pattern, int accuracy)
+    {
+        if (HookGuard.IsDisabled(ComputeMasteryHook)) return 0;
+        try { return ComputeMastery(pattern, accuracy); }
+        catch (Exception e)
+        {
+            if (!HookGuard.Fail(ComputeMasteryHook, e))
+                Core.Log.Warning($"[OfflineSession] P.A.T.C.H. 계산 실패 (0으로 진행): {e.Message}");
+            return 0;
+        }
+    }
+
+    private static void TryFillSnapshot(GameEndResultSnapShot snapshot, int finalScore, int accuracy, int mastery)
+    {
+        if (HookGuard.IsDisabled(FillSnapshotHook)) return;
+        try { FillSnapshot(snapshot, finalScore, accuracy, mastery); }
+        catch (Exception e)
+        {
+            if (!HookGuard.Fail(FillSnapshotHook, e))
+                Core.Log.Warning($"[OfflineSession] GameEndResultSnapShot 기록 예외 (기본값 진행): {e.Message}");
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(BuildLocalRecordHook)]
+    private static FreeModePlayRecordV2 CreateRecordViaReflection(
+        GameEndResult request,
+        GameEndResultSnapShot snapshot,
+        EndGameResponse response,
+        Il2CppSystem.Collections.Generic.List<Il2CppPlatinaLab.Main.Common.FeatureId> emptyFeatureList)
+    {
         var ctors = typeof(FreeModePlayRecordV2).GetConstructors();
         Array.Sort(ctors, static (a, b) => b.GetParameters().Length.CompareTo(a.GetParameters().Length));
         foreach (var ctor in ctors)

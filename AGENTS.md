@@ -1,7 +1,7 @@
 # PLATiNA LAB-unity-il2cpp (AGENTS.md)
 
 PLATiNA LAB(Steam App ID `3430470`)에 커스텀 곡·차트(BMS/PPP JSON), 미디어 교체, 판정바/키뷰어 오버레이 및 선택적 오프라인 실행 모드를 주입하는 MelonLoader 모드입니다.
-Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.5(`net6`, 0.7.3도 확인됨) 기반이며, 검증 기준은 Steam Build ID `27621406`(`GameAssembly.dll` `110,165,504`바이트, 오프라인 하네스 115개 `[Guarded]` 검증, v1.13.5는 2026-12-27 무인 실기 점검 통과)입니다. 게임 버전은 **고정하지 않았습니다**(`.acf` `AutoUpdateBehavior=0`) — 스팀 업데이트 후에는 `[Health]` 로그와 하네스 `[Fingerprint]`로 먼저 확인하세요.
+Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.5(`net6`, 0.7.3도 확인됨) 기반이며, 검증 기준은 Steam Build ID `27621406`(`GameAssembly.dll` `110,165,504`바이트, 오프라인 하네스 118개 `[Guarded]` 검증, v1.13.5는 2026-12-27 무인 실기 점검 통과)입니다. 게임 버전은 **고정하지 않았습니다**(`.acf` `AutoUpdateBehavior=0`) — 스팀 업데이트 후에는 `[Health]` 로그와 하네스 `[Fingerprint]`로 먼저 확인하세요.
 
 > **v1.8.0부터 새 빌드 전용.** 2026-12-23 업데이트로 곡 카탈로그·선곡·결과 화면이 다시 짜여 주입 방식을 바꿨다(옛 빌드 `26909943`은 v1.7.4까지). 다음 업데이트 때는 [next-steps.md](docs/handover/next-steps.md) 0번의 절차(게임을 켜지 않고 인터롭 만들기)를 먼저 보고, 마지막에 반드시 무인 실기 점검을 돌린다 — 빌드와 하네스는 통과하는데 게임 안에서만 깨지는 일이 되풀이됐다.
 
@@ -30,9 +30,11 @@ Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.5(`net6`, 0.7.3도 �
   ```
 - **릴리스:** `Core.cs`(`MelonInfo`)·`CHANGELOG.md` 커밋 후 `tools\release.ps1` → `tools\release.ps1 -Publish`
 
-## Do-Not-Touch 보호 구역 & 10회차 감사 요약 (v1.13.10, 2026-12-30)
+## Do-Not-Touch 보호 구역 & 10회차 감사 요약 (2026-12-31)
 
 - **보호 구역(임의 리팩토링 금지):** `ChartTiming`·`TimingProbe`의 게임 동일 박자 공식, `CustomCharts.Process` 원본 `CryptoStream` 끝까지 읽기, `CustomSongs.Inject` 카탈로그 주입 및 `CustomSections` `SectionCache` 채우기, `SongService.ApplyUserSongs`·`SongOwnershipStore` 온라인 보유 기록 재현(미보유 DLC 무조건 해금 금지), `SoundData.Dispose` 중복 해제 차단, `PersonalAgendaToastBoard.Init` 오프라인 알림판 숨김, `[OfflineOnly]` + 첫 호출 `Offline.Enabled`/`ShouldBlockQuit` 게이트, `PlayOverlay` 제로 할당 구조체(`Rgba`/`Vec2`/`Box`/`MathF`), `AutoPlay` 온라인 공식 곡 차단, `BGAPlayer.SetClip`의 `Path.GetFullPath(path)`(`SmokeTest.cs`의 `video.url` 대조와 결합 — `file://` URI 임의 전환 금지).
+- **`v1.13.12` (2차 10회차 풀코스):** `OfflineSession`/`SteamBypassPatches`/`CustomSongPatches` 리팩토링·상수 정리, `CustomMedia` 네이티브 자산 `try/finally` 정리, `SteamBypassPatches` 반응형 프로퍼티 개별 가드, `PlayAssist` 비유한 시각 방어, `SmokeTest` `ChannelGroupType` `int[]` 캐시, `MediaDuration` `(Kind, Path)` 튜플 캐시, `BmsConverter` `#WAV` 스팬 비교·NFD 파일명 NFC 조합·전각 `lanes`/난이도 정규화, `TextSanitizer.IsPathWithinDirectory` 경로 경계 이중 차단. 하네스 `[Guarded]` 118 / `[Layout]` 646 / `[Body]` 782 / `[PureLogic]` 실패 0건.
+- **`v1.13.11`:** 1차 10회차 풀코스 — `BmsConverter`/`ModConfig`/`CustomCharts`/`PlayOverlay`/`CustomMedia` 분리, `LogOnceSet` 공용화, 동시성/정규식/원자적 쓰기 강화, `PureLogicTests.Audit.cs` 신설.
 - **`v1.13.10`:** 리팩토링만(곡 정보 읽기 `CustomSongModel.Load`를 단계별로 나눔). 플레이 동작은 그대로다. MelonLoader 0.7.5에서 게시 전 `tools\smoke.ps1` PASS.
 - **`v1.13.9`:** 리팩토링만(변환 함수를 `mod/BmsConverter.Notes.cs`로 나눔, `CustomCharts.FileStamp`로 합침). 플레이 동작은 그대로다. 게시 전 `tools\smoke.ps1` PASS(161초).
 - **`v1.13.8`:** 변속·정지가 많은 채보의 변환 속도만 개선(`BpmAt` 이분 탐색 — `bpmChanges`가 위치순으로 정렬돼 있어야 함). 결과는 고치기 전과 같다(무작위 6,000개·실제 44개). 게시 전 `tools\smoke.ps1` PASS(171초).

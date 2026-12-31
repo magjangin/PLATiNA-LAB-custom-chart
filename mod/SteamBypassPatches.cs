@@ -184,6 +184,7 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
 
     /// <summary>게임이 처음부터 주는 기본 꾸미기 항목의 번호 (캐릭터 1 = "airing", 기기 스킨 1 = "default", 노트 스킨 1 = "default_bar" — 2026-12-23 빌드 27621406 실측).</summary>
     private const int DefaultItemId = 1;
+    private const string OfflineSessionToken = "platinalab-offline-session";
 
     private static bool Prefix(ref UniTask<LoginResultType> __result)
     {
@@ -246,11 +247,19 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbPlayItemsHook)]
     private static void SetDbPlayItemsDirect(RuntimeDatabase db)
     {
-        if (db.UserCurrentCharacter.Value.CharacterId == 0)
-            db.UserCurrentCharacter.Value = (Il2CppPlatinaLab.Main.Character.Character)DefaultItemId;
-        if (db.UserCurrentDeviceSkin.Value.Id == 0) db.UserCurrentDeviceSkin.Value = (InGameDeviceSkin)DefaultItemId;
-        if (db.UserCurrentNoteSkin.Value.Id == 0) db.UserCurrentNoteSkin.Value = (InGameNoteSkin)DefaultItemId;
-        if (db.UserCurrentHitSound.Value.Id == 0) db.UserCurrentHitSound.Value = (HitSound)DefaultItemId;
+        if (db is null || db.WasCollected) return;
+        var character = db.UserCurrentCharacter;
+        if (character is not null && !character.WasCollected && character.Value.CharacterId == 0)
+            character.Value = (Il2CppPlatinaLab.Main.Character.Character)DefaultItemId;
+        var deviceSkin = db.UserCurrentDeviceSkin;
+        if (deviceSkin is not null && !deviceSkin.WasCollected && deviceSkin.Value.Id == 0)
+            deviceSkin.Value = (InGameDeviceSkin)DefaultItemId;
+        var noteSkin = db.UserCurrentNoteSkin;
+        if (noteSkin is not null && !noteSkin.WasCollected && noteSkin.Value.Id == 0)
+            noteSkin.Value = (InGameNoteSkin)DefaultItemId;
+        var hitSound = db.UserCurrentHitSound;
+        if (hitSound is not null && !hitSound.WasCollected && hitSound.Value.Id == 0)
+            hitSound.Value = (HitSound)DefaultItemId;
     }
 
     /// <summary>
@@ -284,10 +293,15 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbProfileItemsHook)]
     private static void SetDbProfileItemsDirect(RuntimeDatabase db)
     {
-        if (db.UserMainMenuBackgroundId.Value == 0) db.UserMainMenuBackgroundId.Value = DefaultItemId;
-        if (db.UserCurrentProfileIcon.Value.Id == 0) db.UserCurrentProfileIcon.Value = (ProfileIcon)DefaultItemId;
-        if (db.UserCurrentProfilePlate.Value.Id == 0) db.UserCurrentProfilePlate.Value = (ProfilePlate)DefaultItemId;
-        if (db.UserCurrentProfileSubtitle.Value.Id == 0) db.UserCurrentProfileSubtitle.Value = (ProfileSubtitle)DefaultItemId;
+        if (db is null || db.WasCollected) return;
+        var bg = db.UserMainMenuBackgroundId;
+        if (bg is not null && !bg.WasCollected && bg.Value == 0) bg.Value = DefaultItemId;
+        var icon = db.UserCurrentProfileIcon;
+        if (icon is not null && !icon.WasCollected && icon.Value.Id == 0) icon.Value = (ProfileIcon)DefaultItemId;
+        var plate = db.UserCurrentProfilePlate;
+        if (plate is not null && !plate.WasCollected && plate.Value.Id == 0) plate.Value = (ProfilePlate)DefaultItemId;
+        var subtitle = db.UserCurrentProfileSubtitle;
+        if (subtitle is not null && !subtitle.WasCollected && subtitle.Value.Id == 0) subtitle.Value = (ProfileSubtitle)DefaultItemId;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(SetupHook)]
@@ -330,7 +344,7 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
             try { SetDbSessionTokenDirect(db); return; }
             catch (Exception e) { HookGuard.Fail(DbSessionTokenHook, e); }
         }
-        SetReactiveValue(UpdateResilience.SafeGetFieldOrProperty<object>(db, "UserSessionToken"), "platinalab-offline-session");
+        SetReactiveValue(UpdateResilience.SafeGetFieldOrProperty<object>(db, "UserSessionToken"), OfflineSessionToken);
     }
 
     private static void TrySetDbProfileLoaded(RuntimeDatabase db)
@@ -369,7 +383,7 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
     private static void SetDbSessionTokenDirect(RuntimeDatabase db)
     {
         var prop = db.UserSessionToken;
-        if (prop is not null && !prop.WasCollected) prop.Value = "platinalab-offline-session";
+        if (prop is not null && !prop.WasCollected) prop.Value = OfflineSessionToken;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(DbProfileLoadedHook)]
@@ -396,69 +410,73 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
         if (reactive == null || (reactive is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase il2 && il2.WasCollected)) return;
         try
         {
-            const System.Reflection.BindingFlags declared =
-                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly;
-            System.Reflection.PropertyInfo prop = null;
-            for (var cur = reactive.GetType(); cur != null && cur != typeof(object); cur = cur.BaseType)
+            var prop = FindWritableValueProperty(reactive.GetType());
+            if (prop == null || !prop.CanWrite) return;
+            if (value is string s && prop.PropertyType != typeof(string) && prop.PropertyType != typeof(object)
+                && TryConvertStringForProperty(prop.PropertyType, s, out var converted))
             {
-                try
-                {
-                    var candidate = cur.GetProperty("Value", declared);
-                    if (candidate != null && candidate.GetIndexParameters().Length == 0 && candidate.CanWrite)
-                    {
-                        prop = candidate;
-                        break;
-                    }
-                }
-                catch (System.Reflection.AmbiguousMatchException)
-                {
-                    foreach (var p in cur.GetProperties(declared))
-                    {
-                        if (p.Name == "Value" && p.GetIndexParameters().Length == 0 && p.CanWrite)
-                        {
-                            prop = p;
-                            break;
-                        }
-                    }
-                    if (prop != null) break;
-                }
+                value = converted;
             }
-            if (prop != null && prop.CanWrite)
-            {
-                if (value is string s && prop.PropertyType != typeof(string) && prop.PropertyType != typeof(object))
-                {
-                    foreach (var ctor in prop.PropertyType.GetConstructors())
-                    {
-                        var ps = ctor.GetParameters();
-                        if (ps.Length != 1) continue;
-                        var pt = ps[0].ParameterType;
-                        try
-                        {
-                            if (pt == typeof(string))
-                            {
-                                value = ctor.Invoke(new object[] { s });
-                                break;
-                            }
-                            if (pt.Name == "Guid")
-                            {
-                                var guidObj = pt.GetConstructor(new[] { typeof(string) })?.Invoke(new object[] { BuildOfflineUserGuidString() });
-                                if (guidObj != null)
-                                {
-                                    value = ctor.Invoke(new object[] { guidObj });
-                                    break;
-                                }
-                            }
-                        }
-                        catch { }
-                    }
-                }
-                prop.SetValue(reactive, value);
-            }
+            prop.SetValue(reactive, value);
         }
         catch (Exception e)
         {
             Core.Log.Warning($"[SteamBypass] RuntimeDatabase 리플렉션 설정 실패(계속 진행): {e.Message}");
         }
+    }
+
+    private static System.Reflection.PropertyInfo FindWritableValueProperty(Type startType)
+    {
+        const System.Reflection.BindingFlags declared =
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly;
+        for (var cur = startType; cur != null && cur != typeof(object); cur = cur.BaseType)
+        {
+            try
+            {
+                var candidate = cur.GetProperty("Value", declared);
+                if (candidate != null && candidate.GetIndexParameters().Length == 0 && candidate.CanWrite)
+                    return candidate;
+            }
+            catch (System.Reflection.AmbiguousMatchException)
+            {
+                foreach (var p in cur.GetProperties(declared))
+                {
+                    if (p.Name == "Value" && p.GetIndexParameters().Length == 0 && p.CanWrite)
+                        return p;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static bool TryConvertStringForProperty(Type propertyType, string text, out object converted)
+    {
+        foreach (var ctor in propertyType.GetConstructors())
+        {
+            var ps = ctor.GetParameters();
+            if (ps.Length != 1) continue;
+            var pt = ps[0].ParameterType;
+            try
+            {
+                if (pt == typeof(string))
+                {
+                    converted = ctor.Invoke(new object[] { text });
+                    return true;
+                }
+                if (pt.Name == "Guid")
+                {
+                    var guidObj = pt.GetConstructor(new[] { typeof(string) })?.Invoke(new object[] { BuildOfflineUserGuidString() });
+                    if (guidObj != null)
+                    {
+                        converted = ctor.Invoke(new object[] { guidObj });
+                        return true;
+                    }
+                }
+            }
+            catch { }
+        }
+        converted = null;
+        return false;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("LoginProcedure.LoginAndLoadProfile")]

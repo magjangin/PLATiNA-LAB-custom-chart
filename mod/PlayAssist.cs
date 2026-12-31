@@ -126,8 +126,9 @@ internal static class PlayAssist
             if (!byKey.TryGetValue(key, out var list)) byKey[key] = list = new List<(double, double)>();
             bool isLong = note.TryCast<LongNote>() is not null;
             double startMs = note.TimeMicrosecond / 1000.0;
+            if (!double.IsFinite(startMs)) { skipped++; continue; }
             double endMs = isLong ? note.EndTimeMicrosecond / 1000.0 : -1;
-            list.Add((startMs, isLong && endMs >= startMs ? endMs : -1));
+            list.Add((startMs, isLong && double.IsFinite(endMs) && endMs >= startMs ? endMs : -1));
         }
 
         var events = new List<KeyEvent>(total * 2);

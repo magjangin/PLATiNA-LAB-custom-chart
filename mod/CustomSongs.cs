@@ -143,6 +143,7 @@ internal static partial class CustomSongs
         foreach (var folder in folders)
         {
             var name = Path.GetFileName(folder);
+            if (string.IsNullOrEmpty(name)) continue;
             if (!idMap.TryGetValue(name, out var number) || !usedNumbers.Add(number))
             {
                 number = FindAvailableSongNumber(usedNumbers, reservedNumbers, ref nextNumber);
@@ -295,7 +296,9 @@ internal static partial class CustomSongs
     /// <summary>이미 파싱된 JsonObject를 재직렬화/재파싱 없이 마무리하고 UTF-8 바이트로 1회 직렬화한다.</summary>
     public static byte[] PrepareChart(JsonObject root, JsonObject baseRoot, CustomChart chart)
     {
-        var song = chart.Song;
+        if (root == null) return Array.Empty<byte>();
+        var song = chart?.Song;
+        if (song == null) return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(root);
         try
         {
             string baseSound = null;

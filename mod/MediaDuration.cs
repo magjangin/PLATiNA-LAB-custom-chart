@@ -10,8 +10,20 @@ namespace PLATiNALAB.Mod;
 /// </summary>
 internal static class MediaDuration
 {
+    private sealed class CacheKeyComparer : IEqualityComparer<(string Kind, string Path)>
+    {
+        public static readonly CacheKeyComparer Instance = new();
+        public bool Equals((string Kind, string Path) x, (string Kind, string Path) y) =>
+            string.Equals(x.Kind, y.Kind, StringComparison.Ordinal)
+            && string.Equals(x.Path, y.Path, StringComparison.OrdinalIgnoreCase);
+        public int GetHashCode((string Kind, string Path) obj) =>
+            HashCode.Combine(
+                obj.Kind == null ? 0 : StringComparer.Ordinal.GetHashCode(obj.Kind),
+                obj.Path == null ? 0 : StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Path));
+    }
+
     private const int MaxCache = 64;
-    private static readonly ConcurrentDictionary<string, (long Ticks, long Length, double? Duration)> s_cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<(string Kind, string Path), (long Ticks, long Length, double? Duration)> s_cache = new(CacheKeyComparer.Instance);
     private static readonly object s_cacheLock = new();
     private static int s_cacheCount;
 
@@ -100,7 +112,7 @@ internal static class MediaDuration
             length = fi.Length;
         }
         catch { return null; }
-        var key = $"{kind}:{path}";
+        var key = (kind, path);
         if (s_cache.TryGetValue(key, out var cached) && cached.Ticks == ticks && cached.Length == length)
             return cached.Duration;
 
@@ -276,16 +288,8 @@ internal static class MediaDuration
     }
 
     /// <summary>net6에는 Stream.ReadExactly가 없다.</summary>
-    private static void ReadFully(Stream s, byte[] buffer, int offset, int count)
-    {
-        while (count > 0)
-        {
-            int n = s.Read(buffer, offset, count);
-            if (n <= 0) throw new EndOfStreamException();
-            offset += n;
-            count -= n;
-        }
-    }
+    private static void ReadFully(Stream s, byte[] buffer, int offset, int count) =>
+        ReadFully(s, buffer.AsSpan(offset, count));
 
     private static void ReadFully(Stream s, Span<byte> buffer)
     {
