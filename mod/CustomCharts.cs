@@ -287,7 +287,10 @@ internal static class CustomCharts
     {
         var song = CustomSongs.ByKey(key);
         var safeKey = !string.IsNullOrEmpty(key) ? Sanitize(key) : null;
-        var customPath = !string.IsNullOrEmpty(safeKey) ? Path.Combine(CustomDir, safeKey + ".json") : null;
+        var candidateOverride = !string.IsNullOrEmpty(safeKey) ? Path.Combine(CustomDir, safeKey + ".json") : null;
+        var customPath = candidateOverride != null && TextSanitizer.IsPathWithinDirectory(CustomDir, candidateOverride)
+            ? candidateOverride
+            : null;
 
         // 일반 곡: 덤프도 꺼져 있고 교체할 커스텀 차트도 없으면 원본 스트림을 그대로 돌려준다.
         if (song == null && !DumpEnabled && (customPath == null || !File.Exists(customPath)))
@@ -410,6 +413,11 @@ internal static class CustomCharts
     {
         var dumpName = !string.IsNullOrEmpty(safeKey) ? safeKey : $"unknown_{bytes.Length}";
         var dumpPath = Path.Combine(DumpDir, dumpName + ".json");
+        if (!TextSanitizer.IsPathWithinDirectory(DumpDir, dumpPath))
+        {
+            Core.Log.Warning($"[CustomCharts] 덤프 경로가 지정 폴더를 벗어나 건너뜁니다: {dumpName}");
+            return;
+        }
         try
         {
             Directory.CreateDirectory(DumpDir);

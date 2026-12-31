@@ -154,7 +154,7 @@ internal sealed class CustomSong
                 Lanes.Clear();
                 foreach (var item in SplitList(value))
                 {
-                    var lane = item.ToUpperInvariant();
+                    var lane = TextNormalizer.ToHalfWidth(item).Trim().ToUpperInvariant();
                     if (lane.Length == 2 && !Lanes.Contains(lane)) Lanes.Add(lane);
                 }
                 break;
