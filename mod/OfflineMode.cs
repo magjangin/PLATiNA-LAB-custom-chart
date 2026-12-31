@@ -25,8 +25,12 @@ internal static class Offline
     public static string Nickname { get; private set; } = ModConfig.DefaultOfflineNickname;
     public static string UserId { get; private set; } = ModConfig.DefaultOfflineUserId;
 
+    private const ulong FallbackSteamId64 = 76561197960265729UL;
+    private const long WarnThrottleWindowMs = 10_000;
+    private const int MaxWarnStateEntries = 256;
+
     /// <summary>UserId를 CSteamID 값으로. GUID 등 숫자가 아니면 기본 64비트 스팀 ID를 돌려준다 (Init에서 1회 계산).</summary>
-    public static ulong SteamId64 { get; private set; } = 76561197960265729UL;
+    public static ulong SteamId64 { get; private set; } = FallbackSteamId64;
 
     public static void Init()
     {
@@ -35,7 +39,7 @@ internal static class Offline
         Nickname = string.IsNullOrWhiteSpace(ModConfig.OfflineNickname) ? ModConfig.DefaultOfflineNickname : ModConfig.OfflineNickname;
         UserId = string.IsNullOrWhiteSpace(ModConfig.OfflineUserId) ? ModConfig.DefaultOfflineUserId : ModConfig.OfflineUserId;
         SteamId64 = ulong.TryParse(UserId, NumberStyles.None, CultureInfo.InvariantCulture, out var sid) && sid > 0 ? sid
-            : (ulong.TryParse(ModConfig.DefaultOfflineUserId, NumberStyles.None, CultureInfo.InvariantCulture, out var def) && def > 0 ? def : 76561197960265729UL);
+            : (ulong.TryParse(ModConfig.DefaultOfflineUserId, NumberStyles.None, CultureInfo.InvariantCulture, out var def) && def > 0 ? def : FallbackSteamId64);
         s_initTick = Environment.TickCount64;
         SongOwnership.Load();
         if (Enabled)
@@ -89,7 +93,6 @@ internal static class Offline
     public static void WarnThrottled(string key, string message)
     {
         if (string.IsNullOrEmpty(key)) return;
-        const long WindowMs = 10_000;
         // 람다 GetOrAdd는 Il2Cppmscorlib 참조 환경에서 CS0656(NullableAttribute)을 낸다 → TryGetValue + TryAdd
         if (!s_warnState.TryGetValue(key, out var st))
         {
@@ -97,7 +100,7 @@ internal static class Offline
             {
                 if (!s_warnState.TryGetValue(key, out st))
                 {
-                    if (s_warnStateCount >= 256)
+                    if (s_warnStateCount >= MaxWarnStateEntries)
                     {
                         s_warnState.Clear();
                         s_warnStateCount = 0;
@@ -111,7 +114,7 @@ internal static class Offline
         long now = Environment.TickCount64;
         lock (st)
         {
-            if (st[0] != long.MinValue && now - st[0] < WindowMs) { st[1]++; return; }
+            if (st[0] != long.MinValue && now - st[0] < WarnThrottleWindowMs) { st[1]++; return; }
             long skipped = st[1];
             st[0] = now;
             st[1] = 0;

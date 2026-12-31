@@ -96,10 +96,11 @@ internal sealed class CustomSong
         var firstBms = BmsConverter.FindFor(folder, difficulties[0]);
         var firstHeader = song.FillFromHeader(info, firstBms, difficulties[0]);
 
-        // PatternIndex = 990000 + 곡번호*10 + i 이므로 곡당 10개까지. 예전에는 11번째부터 경고 없이 사라졌다 (47차)
-        if (difficulties.Count > 10)
-            Core.Log.Warning($"[CustomSongs] {song.Id} info.txt 난이도 {difficulties.Count}개 중 앞 10개만 사용합니다 (곡당 최대 10개): 제외 {string.Join(", ", difficulties.GetRange(10, difficulties.Count - 10))}");
-        for (int i = 0; i < difficulties.Count && i < 10; i++)
+        // PatternIndex = 990000 + 곡번호*10 + i 이므로 곡당 MaxChartsPerSong(10)개까지. 예전에는 11번째부터 경고 없이 사라졌다 (47차)
+        const int MaxChartsPerSong = 10;
+        if (difficulties.Count > MaxChartsPerSong)
+            Core.Log.Warning($"[CustomSongs] {song.Id} info.txt 난이도 {difficulties.Count}개 중 앞 {MaxChartsPerSong}개만 사용합니다 (곡당 최대 {MaxChartsPerSong}개): 제외 {string.Join(", ", difficulties.GetRange(MaxChartsPerSong, difficulties.Count - MaxChartsPerSong))}");
+        for (int i = 0; i < difficulties.Count && i < MaxChartsPerSong; i++)
         {
             var d = difficulties[i];
             if (!info.Levels.TryGetValue(d, out int level) && !info.Levels.TryGetValue("level", out level))

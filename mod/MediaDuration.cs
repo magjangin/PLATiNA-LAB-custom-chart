@@ -276,16 +276,8 @@ internal static class MediaDuration
     }
 
     /// <summary>net6에는 Stream.ReadExactly가 없다.</summary>
-    private static void ReadFully(Stream s, byte[] buffer, int offset, int count)
-    {
-        while (count > 0)
-        {
-            int n = s.Read(buffer, offset, count);
-            if (n <= 0) throw new EndOfStreamException();
-            offset += n;
-            count -= n;
-        }
-    }
+    private static void ReadFully(Stream s, byte[] buffer, int offset, int count) =>
+        ReadFully(s, buffer.AsSpan(offset, count));
 
     private static void ReadFully(Stream s, Span<byte> buffer)
     {

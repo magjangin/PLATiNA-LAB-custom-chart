@@ -24,6 +24,10 @@ internal static class ModConfig
     public static bool OfflineMode;
     public const string DefaultOfflineNickname = "PLAYER";
     public const string DefaultOfflineUserId = "76561197960265729";
+    private const int MaxNicknameLength = 32;
+    private const float MinOverlayScale = 0.5f, MaxOverlayScale = 4f;
+    private const int MinJudgmentBarShape = 0, MaxJudgmentBarShape = 2;
+    private const int MinJudgmentBarRangeShape = -1, MaxJudgmentBarRangeShape = 2;
     public static string OfflineNickname = DefaultOfflineNickname;
     public static string OfflineUserId = DefaultOfflineUserId;
 
@@ -230,18 +234,18 @@ SmokeTest=0
             case "diagnosticlogs": DiagnosticLogs = Bool(key, value, DiagnosticLogs); break;
             case "smoketest": SmokeTest = Bool(key, value, SmokeTest); break;
             case "offlinemode": OfflineMode = Bool(key, value, OfflineMode); break;
-            case "offlinenickname": OfflineNickname = Text(key, TextSanitizer.Sanitize(value), DefaultOfflineNickname, 32); break;
+            case "offlinenickname": OfflineNickname = Text(key, TextSanitizer.Sanitize(value), DefaultOfflineNickname, MaxNicknameLength); break;
             case "offlineuserid":
                 if ((ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id64) && id64 > 0) ||
                     (Guid.TryParse(value, out var g) && g != Guid.Empty))
                     OfflineUserId = value;
                 else WarnOnce($"val:{key}={value}", $"'{key}'의 값 '{value}'은(는) 0이 아닌 64비트 스팀 ID 또는 비어 있지 않은 GUID여야 합니다. 기본값을 사용합니다.");
                 break;
-            case "overlayscale": OverlayScale = Float(key, value, OverlayScale, 0.5f, 4f); break;
+            case "overlayscale": OverlayScale = Float(key, value, OverlayScale, MinOverlayScale, MaxOverlayScale); break;
             case "enablejudgmentbar": EnableJudgmentBar = Bool(key, value, EnableJudgmentBar); break;
             case "judgmentbarvertical": JudgmentBarVertical = Bool(key, value, JudgmentBarVertical); break;
-            case "judgmentbarshape": JudgmentBarShape = Int(key, value, JudgmentBarShape, 0, 2); break;
-            case "judgmentbarrangeshape": JudgmentBarRangeShape = Int(key, value, JudgmentBarRangeShape, -1, 2); break;
+            case "judgmentbarshape": JudgmentBarShape = Int(key, value, JudgmentBarShape, MinJudgmentBarShape, MaxJudgmentBarShape); break;
+            case "judgmentbarrangeshape": JudgmentBarRangeShape = Int(key, value, JudgmentBarRangeShape, MinJudgmentBarRangeShape, MaxJudgmentBarRangeShape); break;
             case "judgmentbarside":
                 JudgmentBarSide = Side(key, value, JudgmentBarSide);
                 JudgmentBarSideCode = SideCodeOf(JudgmentBarSide);
