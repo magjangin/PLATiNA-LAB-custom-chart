@@ -184,9 +184,11 @@ internal static class CustomCharts
         return Process(key, original);
     }
 
-    private static void WriteAllBytesAtomic(string path, byte[] data)
+    internal static void WriteAllBytesAtomic(string path, byte[] data)
     {
-        var tmp = path + ".tmp";
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        var tmp = $"{path}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
         try
         {
             File.WriteAllBytes(tmp, data);

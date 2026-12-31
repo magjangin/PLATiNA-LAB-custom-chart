@@ -121,8 +121,8 @@ internal static partial class CustomSongs
             try
             {
                 Directory.CreateDirectory(sample);
-                File.WriteAllText(Path.Combine(sample, "info.txt"),
-                    "# 커스텀 곡 정보 (key=value)\ntitle=Sample Song\nartist=hwa\nbpm=120\nlevel=1\npatterner=hwa\n");
+                CustomCharts.WriteAllBytesAtomic(Path.Combine(sample, "info.txt"),
+                    System.Text.Encoding.UTF8.GetBytes("# 커스텀 곡 정보 (key=value)\ntitle=Sample Song\nartist=hwa\nbpm=120\nlevel=1\npatterner=hwa\n"));
                 folders.Add(sample);
             }
             catch (Exception e)

@@ -139,8 +139,13 @@ SmokeTest=0
             var path = FilePath;
             if (!File.Exists(path))
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllText(path, DefaultText, new System.Text.UTF8Encoding(true));
+                var utf8Bom = new System.Text.UTF8Encoding(true);
+                var preamble = utf8Bom.GetPreamble();
+                var body = utf8Bom.GetBytes(DefaultText);
+                var bytes = new byte[preamble.Length + body.Length];
+                Buffer.BlockCopy(preamble, 0, bytes, 0, preamble.Length);
+                Buffer.BlockCopy(body, 0, bytes, preamble.Length, body.Length);
+                CustomCharts.WriteAllBytesAtomic(path, bytes);
                 Core.Log.Msg($"[Config] 기본 설정 파일 생성: {path}");
             }
             var fi = new FileInfo(path);
