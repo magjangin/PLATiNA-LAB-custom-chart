@@ -60,12 +60,8 @@ internal static class TextSanitizer
         if (string.IsNullOrEmpty(name)) return string.Empty;
         bool hasInvalid = name.IndexOfAny(s_invalidFileNameChars) >= 0;
         bool hasTrailing = name[^1] is '.' or ' ';
-        string result;
-        if (!hasInvalid && !hasTrailing)
-        {
-            result = name;
-        }
-        else
+        string result = name;
+        if (hasInvalid || hasTrailing)
         {
             if (hasInvalid)
             {
@@ -76,10 +72,6 @@ internal static class TextSanitizer
                         buf[i] = '_';
                 }
                 result = new string(buf);
-            }
-            else
-            {
-                result = name;
             }
             result = result.TrimEnd('.', ' ');
         }

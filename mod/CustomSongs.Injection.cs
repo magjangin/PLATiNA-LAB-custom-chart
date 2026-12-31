@@ -141,13 +141,22 @@ internal static partial class CustomSongs
             var p = patterns[i];
             if (p is null) continue;
             var path = p._Filepath_k__BackingField;
-            if (path == null || path.IndexOf(BasePatternKey, StringComparison.Ordinal) < 0) continue;
-            if (Path.GetFileNameWithoutExtension(path.Replace('\\', '/')) != BasePatternKey) continue;
+            if (path == null || !FileNameStemEquals(path, BasePatternKey)) continue;
             if (!songById.TryGetValue(p._GroupId_k__BackingField ?? "", out var song)) continue;
             if (song._LockType_k__BackingField == "none" && song._ESDProduct_k__BackingField == "default") return p;
             fallback ??= p;
         }
         return fallback;
+    }
+
+    private static bool FileNameStemEquals(string path, string expectedStem)
+    {
+        ReadOnlySpan<char> span = path.AsSpan();
+        int sep = span.LastIndexOfAny('/', '\\');
+        ReadOnlySpan<char> fileName = sep >= 0 ? span[(sep + 1)..] : span;
+        int dot = fileName.LastIndexOf('.');
+        ReadOnlySpan<char> stem = dot >= 0 ? fileName[..dot] : fileName;
+        return stem.Equals(expectedStem.AsSpan(), StringComparison.Ordinal);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(InjectHook, required: true)]
