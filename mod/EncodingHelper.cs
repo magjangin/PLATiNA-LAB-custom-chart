@@ -118,21 +118,24 @@ internal static class EncodingHelper
     /// </summary>
     private static readonly Encoding s_utf32Be = new UTF32Encoding(bigEndian: true, byteOrderMark: true);
 
+    private static readonly (byte[] Mark, Encoding Encoding)[] s_byteOrderMarks =
+    {
+        (new byte[] { 0xFF, 0xFE, 0x00, 0x00 }, Encoding.UTF32),
+        (new byte[] { 0x00, 0x00, 0xFE, 0xFF }, s_utf32Be),
+        (new byte[] { 0xEF, 0xBB, 0xBF }, Encoding.UTF8),
+        (new byte[] { 0xFF, 0xFE }, Encoding.Unicode), // UTF-16 LE
+        (new byte[] { 0xFE, 0xFF }, Encoding.BigEndianUnicode),
+    };
+
     public static Encoding DetectEncoding(byte[] bytes)
     {
         if (bytes == null || bytes.Length == 0) return Encoding.UTF8;
 
         // 1. BOM 검사 (4바이트 UTF-32를 2바이트 UTF-16 LE보다 먼저 확인)
-        if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
-            return Encoding.UTF32;
-        if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
-            return s_utf32Be;
-        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
-            return Encoding.UTF8;
-        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
-            return Encoding.Unicode; // UTF-16 LE
-        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
-            return Encoding.BigEndianUnicode;
+        foreach (var (mark, encoding) in s_byteOrderMarks)
+        {
+            if (bytes.AsSpan().StartsWith(mark)) return encoding;
+        }
 
         // 2. UTF-8 유효성 검사 (엄격 모드)
         if (IsValidUtf8(bytes))

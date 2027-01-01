@@ -1,5 +1,6 @@
 // 오프라인 인터롭 하네스 — 게임을 실행하지 않고 MelonLoader가 만든 인터롭 어셈블리로 검증한다.
 //   dotnet run -c Release            : InteropNames 신호별 누락·오탐, 람다 메서드 판별, Locate 엄격 조건 후보 수, 모드 [Guarded]/[HarmonyPatch]/[Required]/[Layout]/[Body]/[Diag]/[NativeField]/[BmsFind]/[Reflect]/[GuardKey]/[Mark]/[Fingerprint]/[Catalog]/[Scene]/[SafePatch]/[Offline] 검증 (종료 코드 0 = 통과)
+//   dotnet run -c Release -- interop|logic|mod : 그 묶음만. 셋은 서로 기대지 않으므로 나란히 돌리면 전체보다 빨리 끝난다(먼저 dotnet build 한 번, 그다음 --no-build)
 //   dotnet run -c Release -- explore : 컴파일러 생성 타입의 멤버(프로퍼티) 이름 빈도 (멤버 모양 신호 조사용)
 // 정답 기준: 인터롭 [ObfuscatedName]의 원래 이름(마지막 중첩 이름)에 '<'가 있거나, 이름에 '<'가 그대로 남은 타입.
 // 게임 경로는 환경 변수 PLATINALAB_GAME, 모드 DLL 경로는 PLATINALAB_MOD로 바꿀 수 있다.
@@ -29,11 +30,28 @@ static partial class P
         };
         var asms = Directory.GetFiles(Interop, "*.dll").Select(f => { try { return AssemblyLoadContext.Default.LoadFromAssemblyPath(f); } catch { return null; } }).Where(a => a != null).ToList();
         if (args.Length > 0 && args[0] == "explore") { Explore(asms); return 0; }
-        bool evalOk = Evaluate(asms);
-        bool textOk = VerifyTextSanitizer();
-        bool pureOk = PureLogicTests.RunAll();
-        bool modOk = VerifyModAssembly(asms);
-        return evalOk && modOk && textOk && pureOk ? 0 : 1;
+        var checks = new (string Name, Func<bool> Run)[]
+        {
+            ("interop", () => Evaluate(asms)),
+            ("logic", () => VerifyTextSanitizer() & PureLogicTests.RunAll()),
+            ("mod", () => VerifyModAssembly(asms)),
+        };
+        var unknown = args.Where(a => checks.All(c => c.Name != a)).ToList();
+        if (unknown.Count > 0)
+        {
+            Console.WriteLine($"모르는 인자: {string.Join(" ", unknown)} (쓸 수 있는 것: explore {string.Join(" ", checks.Select(c => c.Name))})");
+            return 2;
+        }
+        bool ok = true;
+        foreach (var (name, run) in checks)
+        {
+            if (args.Length > 0 && !args.Contains(name)) continue;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            bool passed = run();
+            ok &= passed;
+            Console.WriteLine($"[하네스] {name}: {(passed ? "통과" : "실패")} ({watch.Elapsed.TotalSeconds:0.0}초)");
+        }
+        return ok ? 0 : 1;
     }
 
     /// <summary>곡 제목·아티스트 정규화 회귀 검사 (따옴표를 축약형으로 오인해 붙이던 문제 포함).</summary>

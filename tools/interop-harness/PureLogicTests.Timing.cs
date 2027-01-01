@@ -103,36 +103,57 @@ internal static partial class PureLogicTests
         if (ChartTiming.RemoveUnusable(new JsonObject()) != 0) Fail("bpms·bars 없는 차트에서 제거가 일어남");
 
         // 무작위 BMS: 정확한 시각(변속 → 노트 → 정지 순서) 대 게임 시계, 그리고 ChartTiming 자신의 계산
+        // 차트는 늘 같은 순서로 만들고(같은 씨앗 = 같은 400개), 서로 기대지 않는 시각 대조만 나란히 한다.
         var random = new Random(20261224);
-        double worstGame = 0, worstOwn = 0, worstBack = 0;
+        var rounds = new List<(List<string> Lines, List<double> Expected, JsonObject Chart)>();
         for (int round = 0; round < 400; round++)
         {
             var (lines, expected) = RandomBms(random);
-            var chart = BmsConverter.Convert(BmsConverter.ParseLines(lines, "random.bms"), null, new[] { "11", "12", "13", "14" }, null);
-            var starts = chart["notes"]!.AsArray().Select(n => BmsConverter.ReadDouble(n!["startPosition"], -1)).OrderBy(x => x).ToArray();
-            if (starts.Length != expected.Count) { Fail($"무작위 {round}: 노트 {starts.Length}개 (기대 {expected.Count})"); break; }
-            var game = new GameClock(chart);
-            double bpm = BmsConverter.ReadDouble(chart["initialBpm"], 0);
-            var bpms = chart["bpms"]!.AsObject();
-            var bars = chart["bars"]!.AsObject();
-            int zero = game.Micro(1);
-            for (int i = 0; i < starts.Length; i++)
+            rounds.Add((lines, expected, BmsConverter.Convert(BmsConverter.ParseLines(lines, "random.bms"), null, new[] { "11", "12", "13", "14" }, null)));
+        }
+        var results = new RoundResult[rounds.Count];
+        Parallel.For(0, rounds.Count, round => results[round] = CompareClocks(rounds[round].Chart, rounds[round].Expected));
+
+        double worstGame = 0, worstOwn = 0;
+        for (int round = 0; round < results.Length; round++)
+        {
+            var r = results[round];
+            if (r.NoteCount != rounds[round].Expected.Count) { Fail($"무작위 {round}: 노트 {r.NoteCount}개 (기대 {rounds[round].Expected.Count})"); break; }
+            worstGame = Math.Max(worstGame, r.Game);
+            worstOwn = Math.Max(worstOwn, r.Own);
+            if (r.Game > 2 || r.Own > 2 || r.Back > 0.01)
             {
-                worstGame = Math.Max(worstGame, Math.Abs((game.Micro(starts[i]) - zero) / 1000.0 - expected[i]));
-                double own = ChartTiming.SecondsBetween(1, starts[i], bpm, bpms, bars);
-                worstOwn = Math.Max(worstOwn, Math.Abs(own * 1000 - expected[i]));
-                // 되돌린 위치의 시각이 같으면 된다 (정지 구간 안에서는 위치가 아니라 시각이 기준)
-                double back = ChartTiming.SecondsBetween(1, ChartTiming.PositionAfterSeconds(1, own, bpm, bpms, bars), bpm, bpms, bars);
-                worstBack = Math.Max(worstBack, Math.Abs(back - own) * 1000);
-            }
-            if (worstGame > 2 || worstOwn > 2 || worstBack > 0.01)
-            {
-                Fail($"무작위 {round}: 게임 시계 {worstGame:0.000}ms, 모드 계산 {worstOwn:0.000}ms, 되돌리기 {worstBack:0.000}ms 어긋남\n{string.Join('\n', lines)}\n{chart.ToJsonString()}");
+                Fail($"무작위 {round}: 게임 시계 {r.Game:0.000}ms, 모드 계산 {r.Own:0.000}ms, 되돌리기 {r.Back:0.000}ms 어긋남\n{string.Join('\n', rounds[round].Lines)}\n{rounds[round].Chart.ToJsonString()}");
                 break;
             }
         }
         if (failed == 0) Console.WriteLine($"   무작위 BMS 400개: 게임 시계 최대 {worstGame:0.000}ms, 모드 계산 최대 {worstOwn:0.000}ms 차이");
         return failed;
+    }
+
+    /// <summary>한 차트에서 정답 시각과 가장 크게 어긋난 값(ms).</summary>
+    private readonly record struct RoundResult(int NoteCount, double Game, double Own, double Back);
+
+    private static RoundResult CompareClocks(JsonObject chart, List<double> expected)
+    {
+        var starts = chart["notes"]!.AsArray().Select(n => BmsConverter.ReadDouble(n!["startPosition"], -1)).OrderBy(x => x).ToArray();
+        if (starts.Length != expected.Count) return new RoundResult(starts.Length, 0, 0, 0);
+        double worstGame = 0, worstOwn = 0, worstBack = 0;
+        var game = new GameClock(chart);
+        double bpm = BmsConverter.ReadDouble(chart["initialBpm"], 0);
+        var bpms = chart["bpms"]!.AsObject();
+        var bars = chart["bars"]!.AsObject();
+        int zero = game.Micro(1);
+        for (int i = 0; i < starts.Length; i++)
+        {
+            worstGame = Math.Max(worstGame, Math.Abs((game.Micro(starts[i]) - zero) / 1000.0 - expected[i]));
+            double own = ChartTiming.SecondsBetween(1, starts[i], bpm, bpms, bars);
+            worstOwn = Math.Max(worstOwn, Math.Abs(own * 1000 - expected[i]));
+            // 되돌린 위치의 시각이 같으면 된다 (정지 구간 안에서는 위치가 아니라 시각이 기준)
+            double back = ChartTiming.SecondsBetween(1, ChartTiming.PositionAfterSeconds(1, own, bpm, bpms, bars), bpm, bpms, bars);
+            worstBack = Math.Max(worstBack, Math.Abs(back - own) * 1000);
+        }
+        return new RoundResult(starts.Length, worstGame, worstOwn, worstBack);
     }
 
     /// <summary>변속·박자 변경·정지가 섞인 BMS와 노트의 정확한 시각(ms, 000마디 시작 = 0, 오름차순).</summary>

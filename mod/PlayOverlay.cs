@@ -306,10 +306,7 @@ internal static partial class PlayOverlay
         s_barLayoutValid = false;
         s_keyLayoutValid = false;
         DestroyShapeSprites();
-        if (root is not null && !root.WasCollected)
-        {
-            try { UnityEngine.Object.Destroy(root); } catch { }
-        }
+        UnityObjects.Destroy(root);
     }
 
     // ================= UI 생성 =================
