@@ -45,16 +45,7 @@ internal static partial class CustomSongs
             return;
         }
 
-        var songById = new Dictionary<string, SongCatalog.Entry>(StringComparer.Ordinal);
-        bool alreadyInjected = false;
-        for (int i = 0; i < songs.Length; i++)
-        {
-            var entry = songs[i];
-            var id = entry is null ? null : entry._Id_k__BackingField;
-            if (string.IsNullOrEmpty(id)) continue;
-            if (IsCustomId(id)) alreadyInjected = true;
-            else songById.TryAdd(id, entry);
-        }
+        var songById = IndexOfficialSongs(songs, out bool alreadyInjected);
         SongOwnership.SetOfficialSongs(songById.Keys);
         if (alreadyInjected) { Injected = true; return; } // 카탈로그는 실행 내내 공유된다 → 저장소를 다시 불러와도 한 번만 넣는다
         if (!ModHealth.CustomSongsAllowed || All.Count == 0) return;
@@ -72,27 +63,14 @@ internal static partial class CustomSongs
 
         // 난이도별로 그 난이도의 원본 패턴(같은 기반 곡·같은 라인 수)을 복제한다 → 정렬 순서(Order) 등 난이도에 딸린 값이 맞는다
         var baseByDifficulty = CollectBasePatterns(patterns, basePattern);
-        SongMetaDataCatalog.Entry baseMeta = null;
-        for (int i = 0; i < metas.Length && baseMeta is null; i++)
-        {
-            var entry = metas[i];
-            if (entry is not null && entry._Id_k__BackingField == baseSongId) baseMeta = entry;
-        }
+        var baseMeta = FindMeta(metas, baseSongId);
 
         var newSongs = new List<SongCatalog.Entry>();
         var newMetas = new List<SongMetaDataCatalog.Entry>();
         var newPatterns = new List<PatternCatalog.Entry>();
         foreach (var custom in All)
         {
-            int before = newPatterns.Count;
-            foreach (var chart in custom.Charts)
-            {
-                if (chart.GameDifficulty == null) continue;
-                var source = baseByDifficulty.GetValueOrDefault(chart.GameDifficulty, basePattern);
-                newPatterns.Add(ClonePattern(source, basePattern._Filepath_k__BackingField, chart));
-                Core.Log.Msg($"[CustomSongs] 주입: {custom.Id} '{custom.Title}' {chart.GameDifficulty} Lv{chart.Level} (pattern {chart.PatternIndex}, 기반 {source._Id_k__BackingField})");
-            }
-            if (newPatterns.Count == before) continue; // 패턴이 하나도 없는 곡은 게임이 목록에 넣지 않는다
+            if (!AddPatterns(custom, baseByDifficulty, basePattern, newPatterns)) continue; // 패턴이 하나도 없는 곡은 게임이 목록에 넣지 않는다
             newSongs.Add(CloneSong(baseSong, custom));
             newMetas.Add(CloneMeta(baseMeta, custom));
         }
@@ -117,6 +95,49 @@ internal static partial class CustomSongs
         }
         Injected = true;
         Core.Log.Msg($"[CustomSongs] 카탈로그에 곡 {newSongs.Count}개·패턴 {newPatterns.Count}개 추가 (공식 곡 {songById.Count}개)");
+    }
+
+    /// <summary>공식 곡을 ID로 찾는 표. 커스텀 ID가 이미 들어 있으면 <paramref name="alreadyInjected"/>.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(InjectHook, required: true)]
+    private static Dictionary<string, SongCatalog.Entry> IndexOfficialSongs(Il2CppArrayBase<SongCatalog.Entry> songs, out bool alreadyInjected)
+    {
+        var songById = new Dictionary<string, SongCatalog.Entry>(StringComparer.Ordinal);
+        alreadyInjected = false;
+        for (int i = 0; i < songs.Length; i++)
+        {
+            var entry = songs[i];
+            var id = entry is null ? null : entry._Id_k__BackingField;
+            if (string.IsNullOrEmpty(id)) continue;
+            if (IsCustomId(id)) alreadyInjected = true;
+            else songById.TryAdd(id, entry);
+        }
+        return songById;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(InjectHook, required: true)]
+    private static SongMetaDataCatalog.Entry FindMeta(Il2CppArrayBase<SongMetaDataCatalog.Entry> metas, string songId)
+    {
+        for (int i = 0; i < metas.Length; i++)
+        {
+            var entry = metas[i];
+            if (entry is not null && entry._Id_k__BackingField == songId) return entry;
+        }
+        return null;
+    }
+
+    /// <summary>곡의 채보를 난이도별 원본 패턴에서 복제해 더한다. 하나라도 더했으면 true.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining), Guarded(InjectHook, required: true)]
+    private static bool AddPatterns(CustomSong custom, Dictionary<string, PatternCatalog.Entry> baseByDifficulty, PatternCatalog.Entry basePattern, List<PatternCatalog.Entry> into)
+    {
+        int before = into.Count;
+        foreach (var chart in custom.Charts)
+        {
+            if (chart.GameDifficulty == null) continue;
+            var source = baseByDifficulty.GetValueOrDefault(chart.GameDifficulty, basePattern);
+            into.Add(ClonePattern(source, basePattern._Filepath_k__BackingField, chart));
+            Core.Log.Msg($"[CustomSongs] 주입: {custom.Id} '{custom.Title}' {chart.GameDifficulty} Lv{chart.Level} (pattern {chart.PatternIndex}, 기반 {source._Id_k__BackingField})");
+        }
+        return into.Count > before;
     }
 
     private static Il2CppReferenceArray<T> Append<T>(Il2CppArrayBase<T> original, List<T> added) where T : Il2CppObjectBase

@@ -3,6 +3,17 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/Core.cs`의 `MelonInfo`와 같습니다.
 검증 기준 게임: PLATiNA LAB Build `27621406` (`GameAssembly.dll` 110,165,504바이트), MelonLoader 0.7.5(0.7.3도 확인됨). (v1.7.4까지는 Build `26909943`)
 
+## [1.13.15] - 2027-01-01
+
+리팩토링 중심이며 플레이 동작은 그대로입니다.
+
+### 리팩토링
+- 곡 주입(`CustomSongs.Injection.Inject`)을 `IndexOfficialSongs`·`FindMeta`·`AddPatterns`로, 채보 변환(`BmsConverter.Convert`)을 `FindMusicPosition`·`ToNoteArray`·`DescribeLanes`로, 플레이 화면 표시(`PlayOverlay.Update`)를 `RecheckScreen`·`BuildOrCleanUp`·`ApplyVisibility`로 나눴습니다.
+- 글자 정리(`TextSanitizer`)와 곡 길이 늘리기(`ExtendToMediaLength`)도 나눴습니다.
+
+### 확인
+- 글자 정리·채보 변환 222,615건을 이전 버전과 견줘 결과가 같습니다. 오프라인 하네스 실패 0(`[Guarded]` 121, `[Layout]` 651, `[Body]` 823).
+
 ## [1.13.14] - 2026-12-31
 
 ### 리팩토링

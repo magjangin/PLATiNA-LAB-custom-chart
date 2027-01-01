@@ -174,64 +174,28 @@ internal static class TextSanitizer
     {
         if (string.IsNullOrWhiteSpace(input)) return string.Empty;
 
-        bool hasSpecialQuote = false, hasSpaceAroundQuote = false, needsSpaceNorm = IsSpaceOrZwsp(input[0]) || IsSpaceOrZwsp(input[^1]);
-        bool prevSpace = false;
-        for (int i = 0; i < input.Length; i++)
-        {
-            char c = input[i];
-            if (c is '’' or '‘' or '`' or '´' or '＇' or 'ʼ')
-            {
-                hasSpecialQuote = true;
-                if ((i > 0 && IsSpaceOrZwsp(input[i - 1])) || (i + 1 < input.Length && IsSpaceOrZwsp(input[i + 1])))
-                    hasSpaceAroundQuote = true;
-                prevSpace = false;
-            }
-            else if (c == '\'')
-            {
-                if ((i > 0 && IsSpaceOrZwsp(input[i - 1])) || (i + 1 < input.Length && IsSpaceOrZwsp(input[i + 1])))
-                    hasSpaceAroundQuote = true;
-                prevSpace = false;
-            }
-            else if (c == ' ')
-            {
-                if (prevSpace) needsSpaceNorm = true;
-                prevSpace = true;
-            }
-            else if (IsSpaceOrZwsp(c))
-            {
-                needsSpaceNorm = true;
-                prevSpace = false;
-            }
-            else
-            {
-                prevSpace = false;
-            }
-        }
-
-        if (!hasSpecialQuote && !hasSpaceAroundQuote && !needsSpaceNorm) return input;
+        var needs = InspectSpacing(input);
+        if (!needs.SpecialQuote && !needs.SpaceAroundQuote && !needs.SpaceNormalization) return input;
 
         var text = input;
 
         // 1. 유니코드 특수 따옴표가 있을 때만 표준 아포스트로피(')로 통일
-        if (hasSpecialQuote)
+        if (needs.SpecialQuote)
         {
-            text = text
-                .Replace('’', '\'')
-                .Replace('‘', '\'')
-                .Replace('`', '\'')
-                .Replace('´', '\'')
-                .Replace('＇', '\'')
-                .Replace('ʼ', '\'');
+            text = string.Create(text.Length, text, static (span, source) =>
+            {
+                for (int i = 0; i < span.Length; i++) span[i] = IsSpecialQuote(source[i]) ? '\'' : source[i];
+            });
         }
 
         // 2. 앞뒤·연속·특수 공백(\u200B 포함)을 먼저 단일 공백으로 정규화해 \u200B 인접 아포스트로피도 축약형 교정 대상이 되게 한다
         try
         {
-            if (needsSpaceNorm)
+            if (needs.SpaceNormalization)
                 text = s_multipleSpacesRegex.Replace(text, " ").Trim();
 
             // 3. 아포스트로피 주변에 공백이 있을 때만 영문 축약형/단어 사이 공백 교정
-            if (hasSpaceAroundQuote)
+            if (needs.SpaceAroundQuote)
             {
                 text = s_contractionRegex.Replace(text, "$1'$2");
                 text = s_generalApostropheRegex.Replace(text, "$1'$2");
@@ -243,5 +207,37 @@ internal static class TextSanitizer
         }
 
         return text;
+    }
+
+    /// <summary>'로 통일하는 따옴표 모양들.</summary>
+    private static bool IsSpecialQuote(char c) => c is '’' or '‘' or '`' or '´' or '＇' or 'ʼ';
+
+    private static (bool SpecialQuote, bool SpaceAroundQuote, bool SpaceNormalization) InspectSpacing(string input)
+    {
+        bool specialQuote = false, spaceAroundQuote = false, spaceNormalization = IsSpaceOrZwsp(input[0]) || IsSpaceOrZwsp(input[^1]);
+        bool prevSpace = false;
+        for (int i = 0; i < input.Length; i++)
+        {
+            char c = input[i];
+            if (c == ' ')
+            {
+                if (prevSpace) spaceNormalization = true;
+                prevSpace = true;
+                continue;
+            }
+
+            prevSpace = false;
+            bool special = IsSpecialQuote(c);
+            if (special || c == '\'')
+            {
+                specialQuote |= special;
+                spaceAroundQuote |= (i > 0 && IsSpaceOrZwsp(input[i - 1])) || (i + 1 < input.Length && IsSpaceOrZwsp(input[i + 1]));
+            }
+            else if (IsSpaceOrZwsp(c))
+            {
+                spaceNormalization = true;
+            }
+        }
+        return (specialQuote, spaceAroundQuote, spaceNormalization);
     }
 }
