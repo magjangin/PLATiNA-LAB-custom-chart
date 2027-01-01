@@ -14,14 +14,7 @@ internal static partial class BmsConverter
         var log = System.IO.Path.GetFileName(bms.Path);
         var wavRoles = ReadWavRoles(bms, musicFileName);
 
-        // BGM 시작 위치: 곡 음원을 가리키는 가장 앞선 오브젝트 (Parse에서 이미 위치순 정렬됨)
-        double bgmPosition = 1;
-        foreach (var o in bms.Objects)
-        {
-            if (IsNonAudioChannel(o.Channel)) continue;
-            if (wavRoles.TryGetValue(o.Value, out var wav) && wav.isMusic) { bgmPosition = o.Position; break; }
-        }
-
+        double bgmPosition = FindMusicPosition(bms, wavRoles);
         var lanes = ChooseLanes(bms, laneChannels, wavRoles, log);
         var placer = new NotePlacer(bms.LnObj, lanes, wavRoles);
         foreach (var o in bms.Objects) placer.Place(o);
@@ -43,33 +36,8 @@ internal static partial class BmsConverter
         if (placer.Unpaired > 0)
             Core.Log.Warning($"[BMS] {log}: 짝이 맞지 않는 롱노트 오브젝트 {placer.Unpaired}개 (끝 없는 시작은 단노트로, 시작 없는 끝은 무시)");
 
-        var noteArray = new JsonArray();
-        double last = bgmPosition;
-        int holds = 0, pitches = 0;
-        foreach (var n in notes)
-        {
-            if (n.end != null) holds++;
-            if (n.key == PitchKey) pitches++;
-            last = Math.Max(last, n.end ?? n.start);
-            noteArray.Add(new JsonObject
-            {
-                ["startPosition"] = n.start,
-                ["endPosition"] = n.end,
-                ["ticks"] = n.end is double e ? Ticks(n.start, e, bms.MeterChanges) : null,
-                ["keys"] = new JsonArray(n.key),
-                ["key"] = n.key,
-                ["sound"] = "",
-                ["type"] = 0,
-            });
-        }
-
-        var laneSb = new System.Text.StringBuilder(lanes.Count * 5);
-        for (int i = 0; i < lanes.Count; i++)
-        {
-            if (i > 0) laneSb.Append(',');
-            laneSb.Append(i + 1).Append('=').Append(lanes[i]);
-        }
-        Core.Log.Msg($"[BMS] {log}: 노트 {notes.Count} (롱 {holds}, 피치 {pitches}), 레인 [{laneSb}], " +
+        var noteArray = ToNoteArray(notes, bms, bgmPosition, out double last, out int holds, out int pitches);
+        Core.Log.Msg($"[BMS] {log}: 노트 {notes.Count} (롱 {holds}, 피치 {pitches}), 레인 [{DescribeLanes(lanes)}], " +
                      $"bpm {initialBpm} (변속 {bpmChanges.Count}, 박자 변경 {bars.Count}마디, 정지 {stops.Count}), BGM 시작 {bgmPosition}, 무시한 오브젝트 {placer.Ignored}");
 
         return new JsonObject
@@ -87,6 +55,51 @@ internal static partial class BmsConverter
             ["endPosition"] = Math.Ceiling(last) + 1,
             ["timeTriggeredEvents"] = new JsonArray(),
         };
+    }
+
+    /// <summary>BGM 시작 위치: 곡 음원을 가리키는 가장 앞선 오브젝트 (Parse에서 이미 위치순 정렬됨). 없으면 1마디.</summary>
+    private static double FindMusicPosition(BmsChart bms, Dictionary<string, (Role role, bool isMusic)> wavRoles)
+    {
+        foreach (var o in bms.Objects)
+        {
+            if (!IsNonAudioChannel(o.Channel) && wavRoles.TryGetValue(o.Value, out var wav) && wav.isMusic) return o.Position;
+        }
+        return 1;
+    }
+
+    private static JsonArray ToNoteArray(List<(double start, double? end, int key)> notes, BmsChart bms, double bgmPosition, out double last, out int holds, out int pitches)
+    {
+        var array = new JsonArray();
+        last = bgmPosition;
+        holds = pitches = 0;
+        foreach (var n in notes)
+        {
+            if (n.end != null) holds++;
+            if (n.key == PitchKey) pitches++;
+            last = Math.Max(last, n.end ?? n.start);
+            array.Add(new JsonObject
+            {
+                ["startPosition"] = n.start,
+                ["endPosition"] = n.end,
+                ["ticks"] = n.end is double e ? Ticks(n.start, e, bms.MeterChanges) : null,
+                ["keys"] = new JsonArray(n.key),
+                ["key"] = n.key,
+                ["sound"] = "",
+                ["type"] = 0,
+            });
+        }
+        return array;
+    }
+
+    private static string DescribeLanes(IReadOnlyList<string> lanes)
+    {
+        var sb = new System.Text.StringBuilder(lanes.Count * 5);
+        for (int i = 0; i < lanes.Count; i++)
+        {
+            if (i > 0) sb.Append(',');
+            sb.Append(i + 1).Append('=').Append(lanes[i]);
+        }
+        return sb.ToString();
     }
 
     /// <summary>위치순 (자리, 값) 목록에 더한다. 같은 자리에 겹쳐 적으면 뒤엣것이 이긴다.</summary>

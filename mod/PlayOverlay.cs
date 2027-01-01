@@ -203,30 +203,15 @@ internal static partial class PlayOverlay
             if (s_broken) return;
             // 비플레이 화면에서는 Unity Object == null 판정(IL2CPP 호출)조차 생략한다
             if (!showAny && !s_rootActive) return;
-            // 화면 크기와 오버레이 생존 여부는 처음과 RecheckFrames마다만 다시 읽는다 (둘 다 IL2CPP 호출)
-            bool recheck = !s_built || ++s_frame >= RecheckFrames;
-            if (recheck)
-            {
-                s_frame = 0;
-                s_screenW = Screen.width;
-                s_screenH = Screen.height;
-                if (s_built && (s_root == null || s_barGroup == null || s_keyGroup == null)) DestroyRoot(); // 누가 파괴했으면 정리 후 다시 만든다
-                if (showKeys) CheckFocus();
-            }
+            RecheckScreen(showKeys);
+            bool drawable = showAny && s_screenW >= 1f && s_screenH >= 1f;
             if (!s_built)
             {
-                if (!showAny || s_screenW < 1f || s_screenH < 1f) { s_rootActive = s_barActive = s_keyActive = false; return; }
-                try { Build(); }
-                catch
-                {
-                    DestroyRoot(); // 만들다 만 루트를 남기지 않는다 (다음 프레임에 또 만들면 누수)
-                    throw;
-                }
+                if (!drawable) { s_rootActive = s_barActive = s_keyActive = false; return; }
+                BuildOrCleanUp();
             }
-            if (s_rootActive != showAny) { s_root.SetActive(showAny); s_rootActive = showAny; }
-            if (s_barActive != showBar) { s_barGroup.gameObject.SetActive(showBar); s_barActive = showBar; }
-            if (s_keyActive != showKeys) { s_keyGroup.gameObject.SetActive(showKeys); s_keyActive = showKeys; }
-            if (!showAny || s_screenW < 1f || s_screenH < 1f) return;
+            ApplyVisibility(showAny, showBar, showKeys);
+            if (!drawable) return;
             EnsureFontApplied();
             if (showBar) UpdateJudgmentBar();
             if (showKeys) UpdateKeyViewer();
@@ -243,6 +228,34 @@ internal static partial class PlayOverlay
                 try { DestroyRoot(); } catch { }
             }
         }
+    }
+
+    /// <summary>화면 크기와 오버레이 생존 여부는 처음과 RecheckFrames마다만 다시 읽는다 (둘 다 IL2CPP 호출).</summary>
+    private static void RecheckScreen(bool showKeys)
+    {
+        if (s_built && ++s_frame < RecheckFrames) return;
+        s_frame = 0;
+        s_screenW = Screen.width;
+        s_screenH = Screen.height;
+        if (s_built && (s_root == null || s_barGroup == null || s_keyGroup == null)) DestroyRoot(); // 누가 파괴했으면 정리 후 다시 만든다
+        if (showKeys) CheckFocus();
+    }
+
+    private static void BuildOrCleanUp()
+    {
+        try { Build(); }
+        catch
+        {
+            DestroyRoot(); // 만들다 만 루트를 남기지 않는다 (다음 프레임에 또 만들면 누수)
+            throw;
+        }
+    }
+
+    private static void ApplyVisibility(bool showAny, bool showBar, bool showKeys)
+    {
+        if (s_rootActive != showAny) { s_root.SetActive(showAny); s_rootActive = showAny; }
+        if (s_barActive != showBar) { s_barGroup.gameObject.SetActive(showBar); s_barActive = showBar; }
+        if (s_keyActive != showKeys) { s_keyGroup.gameObject.SetActive(showKeys); s_keyActive = showKeys; }
     }
 
     /// <summary>

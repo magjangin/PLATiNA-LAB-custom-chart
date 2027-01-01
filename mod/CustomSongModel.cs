@@ -151,12 +151,7 @@ internal sealed class CustomSong
                 break;
             case "레인": case "lanes":
             case "轨道": case "键位": case "按键":
-                Lanes.Clear();
-                foreach (var item in SplitList(value))
-                {
-                    var lane = TextNormalizer.ToHalfWidth(item).Trim().ToUpperInvariant();
-                    if (lane.Length == 2 && !Lanes.Contains(lane)) Lanes.Add(lane);
-                }
+                SetLanes(value);
                 break;
             case "난이도": case "difficulty": case "difficulties":
             case "难度":
@@ -170,6 +165,16 @@ internal sealed class CustomSong
                 var difficulty = TextSanitizer.SanitizeFileName(NormalizeDifficulty(key));
                 if (!string.IsNullOrEmpty(difficulty) && BmsConverter.TryPlayLevel(value, out var level)) info.Levels[difficulty] = level;
                 break;
+        }
+    }
+
+    private void SetLanes(string value)
+    {
+        Lanes.Clear();
+        foreach (var item in SplitList(value))
+        {
+            var lane = TextNormalizer.ToHalfWidth(item).Trim().ToUpperInvariant();
+            if (lane.Length == 2 && !Lanes.Contains(lane)) Lanes.Add(lane);
         }
     }
 

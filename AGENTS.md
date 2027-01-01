@@ -1,7 +1,7 @@
 # PLATiNA LAB-unity-il2cpp (AGENTS.md)
 
 PLATiNA LAB(Steam App ID `3430470`)에 커스텀 곡·차트(BMS/PPP JSON), 미디어 교체, 판정바/키뷰어 오버레이 및 선택적 오프라인 실행 모드를 주입하는 MelonLoader 모드입니다.
-Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.5(`net6`, 0.7.3도 확인됨) 기반이며, 검증 기준은 Steam Build ID `27621406`(`GameAssembly.dll` `110,165,504`바이트, 오프라인 하네스 118개 `[Guarded]` 검증, v1.13.5는 2026-12-27 무인 실기 점검 통과)입니다. 게임 버전은 **고정하지 않았습니다**(`.acf` `AutoUpdateBehavior=0`) — 스팀 업데이트 후에는 `[Health]` 로그와 하네스 `[Fingerprint]`로 먼저 확인하세요.
+Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.5(`net6`, 0.7.3도 확인됨) 기반이며, 검증 기준은 Steam Build ID `27621406`(`GameAssembly.dll` `110,165,504`바이트, 오프라인 하네스 121개 `[Guarded]` 검증, v1.13.5는 2026-12-27 무인 실기 점검 통과)입니다. 게임 버전은 **고정하지 않았습니다**(`.acf` `AutoUpdateBehavior=0`) — 스팀 업데이트 후에는 `[Health]` 로그와 하네스 `[Fingerprint]`로 먼저 확인하세요.
 
 > **v1.8.0부터 새 빌드 전용.** 2026-12-23 업데이트로 곡 카탈로그·선곡·결과 화면이 다시 짜여 주입 방식을 바꿨다(옛 빌드 `26909943`은 v1.7.4까지). 다음 업데이트 때는 [next-steps.md](docs/handover/next-steps.md) 0번의 절차(게임을 켜지 않고 인터롭 만들기)를 먼저 보고, 마지막에 반드시 무인 실기 점검을 돌린다 — 빌드와 하네스는 통과하는데 게임 안에서만 깨지는 일이 되풀이됐다.
 
@@ -33,6 +33,7 @@ Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.5(`net6`, 0.7.3도 �
 ## Do-Not-Touch 보호 구역 & 10회차 감사 요약 (2026-12-31)
 
 - **보호 구역(임의 리팩토링 금지):** `ChartTiming`·`TimingProbe`의 게임 동일 박자 공식, `CustomCharts.Process` 원본 `CryptoStream` 끝까지 읽기, `CustomSongs.Inject` 카탈로그 주입 및 `CustomSections` `SectionCache` 채우기, `SongService.ApplyUserSongs`·`SongOwnershipStore` 온라인 보유 기록 재현(미보유 DLC 무조건 해금 금지), `SoundData.Dispose` 중복 해제 차단, `PersonalAgendaToastBoard.Init` 오프라인 알림판 숨김, `[OfflineOnly]` + 첫 호출 `Offline.Enabled`/`ShouldBlockQuit` 게이트, `PlayOverlay` 제로 할당 구조체(`Rgba`/`Vec2`/`Box`/`MathF`), `AutoPlay` 온라인 공식 곡 차단, `BGAPlayer.SetClip`의 `Path.GetFullPath(path)`(`SmokeTest.cs`의 `video.url` 대조와 결합 — `file://` URI 임의 전환 금지).
+- **`v1.13.15`:** 리팩토링만(`Inject`·`BmsConverter.Convert`·`PlayOverlay.Update`·`ExtendToMediaLength`·`TextSanitizer` 분리). 하네스 `[Guarded]` 121, `[Layout]` 651, `[Body]` 823. 이전 판과 222,615건을 견줘 차이 0.
 - **`v1.13.14`:** 리팩토링만(`BmsControlFlow`의 긴 분기 처리 함수를 `BranchState`로 나눔, 여덟 모드 같은 파일). 플레이 동작은 그대로다.
 - **`v1.13.13` (3차 10회차 풀코스):** `CustomSongs.Scan`/`BmsConverter.ParseLines`/`MediaDuration.ReadWav`/`CustomSongs.Injection.AssignDifficulties` 헬퍼 분리(초과 `data` 청크 회귀 수정 포함), `UpdateResilience.CacheWithLimit` 통합 및 `BmsConverter.DefaultBpm`, 텍스처 정리·폴더 조회 실패 보호·`PlayAssist.StopAutoPlay` 상태 초기화, `SafePatcher`/`UpdateResilience` 멤버 조회 격리, `FindBasePattern` 스팬 비교 및 `SanitizeFileName` 간소화, `ReadAllBytesShared`/`MediaDuration.ReadAudio` `CanSeek` 가드, `PureLogicTests.Audit.cs` 회귀 테스트 5건 추가. 하네스 `[Guarded]` 118 / `[Layout]` 647 / `[Body]` 794 / `[PureLogic]` 실패 0건.
 - **`v1.13.12` (2차 10회차 풀코스):** `OfflineSession`/`SteamBypassPatches`/`CustomSongPatches` 리팩토링·상수 정리, `CustomMedia` 네이티브 자산 `try/finally` 정리, `SteamBypassPatches` 반응형 프로퍼티 개별 가드, `PlayAssist` 비유한 시각 방어, `SmokeTest` `ChannelGroupType` `int[]` 캐시, `MediaDuration` `(Kind, Path)` 튜플 캐시, `BmsConverter` `#WAV` 스팬 비교·NFD 파일명 NFC 조합·전각 `lanes`/난이도 정규화, `TextSanitizer.IsPathWithinDirectory` 경로 경계 이중 차단. 하네스 `[Guarded]` 118 / `[Layout]` 646 / `[Body]` 782 / `[PureLogic]` 실패 0건.
