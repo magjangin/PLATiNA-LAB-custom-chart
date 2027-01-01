@@ -68,26 +68,8 @@ internal static class CustomMedia
         if (node != null && node.List == lru) lru.Remove(node);
     }
 
-    private static void DestroyClip(HEAudioClip clip)
-    {
-        if (clip is null || clip.WasCollected) return;
-        try { UnityEngine.Object.Destroy(clip); } catch { }
-    }
-
     private static bool IsSpriteAlive(Sprite sprite) =>
         sprite is not null && !sprite.WasCollected && sprite.texture is not null && !sprite.texture.WasCollected;
-
-    private static void DestroySprite(Sprite sprite)
-    {
-        if (sprite is null || sprite.WasCollected) return;
-        try
-        {
-            if (sprite.texture is not null && !sprite.texture.WasCollected)
-                UnityEngine.Object.Destroy(sprite.texture);
-            UnityEngine.Object.Destroy(sprite);
-        }
-        catch { }
-    }
 
     public static HEAudioClip GetClip(string path)
     {
@@ -127,7 +109,7 @@ internal static class CustomMedia
             if (s_clips.Remove(path, out var stale))
             {
                 RemoveLruNode(s_clipLru, stale.Node);
-                DestroyClip(stale.Clip);
+                UnityObjects.Destroy(stale.Clip);
             }
         }
         return null;
@@ -141,14 +123,14 @@ internal static class CustomMedia
         {
             if (s_clips.TryGetValue(path, out var race) && race.Stamp == stamp && race.Clip is not null && !race.Clip.WasCollected)
             {
-                DestroyClip(clip);
+                UnityObjects.Destroy(clip);
                 TouchLru(s_clipLru, race.Node);
                 return race.Clip;
             }
             if (s_clips.Remove(path, out var old))
             {
                 RemoveLruNode(s_clipLru, old.Node);
-                DestroyClip(old.Clip);
+                UnityObjects.Destroy(old.Clip);
             }
             EvictClipsIfFull(currentMusic, previewMusic);
             var node = s_clipLru.AddLast(path);
@@ -170,7 +152,7 @@ internal static class CustomMedia
             {
                 s_clipLru.Remove(node);
                 if (s_clips.Remove(candidate, out var evicted))
-                    DestroyClip(evicted.Clip);
+                    UnityObjects.Destroy(evicted.Clip);
             }
             node = next;
         }
@@ -199,7 +181,7 @@ internal static class CustomMedia
         }
         finally
         {
-            if (!transferred) DestroyClip(clip);
+            if (!transferred) UnityObjects.Destroy(clip);
         }
     }
 
@@ -414,7 +396,7 @@ internal static class CustomMedia
             if (s_covers.Remove(path, out var stale))
             {
                 RemoveLruNode(s_coverLru, stale.Node);
-                DestroySprite(stale.Sprite);
+                UnityObjects.DestroyWithTexture(stale.Sprite);
             }
             if (s_failedCovers.TryGetValue(path, out var failed) && failed.Stamp == stamp)
             {
@@ -474,10 +456,7 @@ internal static class CustomMedia
         }
         finally
         {
-            if (!transferred && tex is not null && !tex.WasCollected)
-            {
-                try { UnityEngine.Object.Destroy(tex); } catch { }
-            }
+            if (!transferred) UnityObjects.Destroy(tex);
         }
     }
 
@@ -489,14 +468,14 @@ internal static class CustomMedia
             {
                 if (existing.Stamp == stamp && IsSpriteAlive(existing.Sprite))
                 {
-                    DestroySprite(sprite);
+                    UnityObjects.DestroyWithTexture(sprite);
                     TouchLru(s_coverLru, existing.Node);
                     cacheCount = s_covers.Count;
                     inserted = false;
                     return existing.Sprite;
                 }
                 RemoveLruNode(s_coverLru, existing.Node);
-                DestroySprite(existing.Sprite);
+                UnityObjects.DestroyWithTexture(existing.Sprite);
             }
             EvictCoversIfFull();
             var node = s_coverLru.AddLast(path);
@@ -515,7 +494,7 @@ internal static class CustomMedia
             var oldest = s_coverLru.First.Value;
             s_coverLru.RemoveFirst();
             if (s_covers.Remove(oldest, out var oldEntry))
-                DestroySprite(oldEntry.Sprite);
+                UnityObjects.DestroyWithTexture(oldEntry.Sprite);
         }
     }
 }

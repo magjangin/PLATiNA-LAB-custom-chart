@@ -98,7 +98,7 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
                 if (created is not null)
                 {
                     if (s_dataSet is not null && !s_dataSet.WasCollected && !ReferenceEquals(s_dataSet, created))
-                        TryDestroyAsset(s_dataSet);
+                        UnityObjects.Destroy(s_dataSet);
                     s_dataSet = created;
                     s_hasDonor = s_lastCreateHadDonor;
                     if (!s_hasDonor)
@@ -202,10 +202,11 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
         return ds;
     }
 
-    private static void TryDestroyAsset(UnityEngine.Object asset)
+    /// <summary>멤버 하나를 못 넣어도 나머지는 계속 넣는다. 그 칸의 글자만 비므로 이유를 로그에 남긴다.</summary>
+    private static void TryAssign(Action assign, string member)
     {
-        if (asset is null || asset.WasCollected) return;
-        try { UnityEngine.Object.Destroy(asset); } catch { }
+        try { assign(); }
+        catch (Exception e) { Core.Log.Warning($"[CustomSongs] custom 카테고리 글자 '{member}' 지정 실패: {(e.InnerException ?? e).Message}"); }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(CreateFallbackHook)]
@@ -219,7 +220,7 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
             if (p.CanWrite && p.PropertyType == resType)
             {
                 var tr = TextResource();
-                if (tr is not null) try { p.SetValue(ds, tr); } catch { }
+                if (tr is not null) TryAssign(() => p.SetValue(ds, tr), p.Name);
             }
         }
         foreach (var f in typeof(SongCategoryResourceDataSet).GetFields(flags))
@@ -227,7 +228,7 @@ internal static class SongCategoryResourceCollection_GetDataSet_Patch
             if (f.FieldType == resType)
             {
                 var tr = TextResource();
-                if (tr is not null) try { f.SetValue(ds, tr); } catch { }
+                if (tr is not null) TryAssign(() => f.SetValue(ds, tr), f.Name);
             }
         }
     }

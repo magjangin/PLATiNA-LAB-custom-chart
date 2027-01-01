@@ -132,29 +132,24 @@ internal sealed class CustomSong
         if (line.StartsWith("#", StringComparison.Ordinal) || sep <= 0) return;
         var key = TextSanitizer.NormalizeKey(line[..sep]);
         var value = line[(sep + 1)..].Trim();
-        switch (key)
+        switch (InfoFields.GetValueOrDefault(key))
         {
-            case "곡제목": case "제목": case "title":
-            case "歌名": case "曲名": case "标题":
+            case InfoField.Title:
                 info.HasTitle |= TrySetText(ref Title, value);
                 break;
-            case "아티스트": case "artist":
-            case "曲师": case "作曲": case "艺术家": case "作者":
+            case InfoField.Artist:
                 info.HasArtist |= TrySetText(ref Artist, value);
                 break;
-            case "bpm":
+            case InfoField.Bpm:
                 if (!string.IsNullOrWhiteSpace(value)) Bpm = value;
                 break;
-            case "패턴제작자": case "채보": case "patterner":
-            case "谱师": case "谱面": case "谱面制作者": case "作谱":
+            case InfoField.Patterner:
                 TrySetText(ref Patterner, value);
                 break;
-            case "레인": case "lanes":
-            case "轨道": case "键位": case "按键":
+            case InfoField.Lanes:
                 SetLanes(value);
                 break;
-            case "난이도": case "difficulty": case "difficulties":
-            case "难度":
+            case InfoField.Difficulties:
                 foreach (var item in SplitList(value))
                 {
                     var name = TextSanitizer.SanitizeFileName(NormalizeDifficulty(item));
@@ -166,6 +161,27 @@ internal sealed class CustomSong
                 if (!string.IsNullOrEmpty(difficulty) && BmsConverter.TryPlayLevel(value, out var level)) info.Levels[difficulty] = level;
                 break;
         }
+    }
+
+    private enum InfoField { Unknown, Title, Artist, Bpm, Patterner, Lanes, Difficulties }
+
+    /// <summary>info.txt 키(NormalizeKey를 거친 모양) → 항목. 한국어·영어·중국어·일본어를 다른 리듬게임 모드와 같게 받는다.</summary>
+    private static readonly Dictionary<string, InfoField> InfoFields = BuildInfoFields();
+
+    private static Dictionary<string, InfoField> BuildInfoFields()
+    {
+        var fields = new Dictionary<string, InfoField>(StringComparer.Ordinal);
+        void Add(InfoField field, params string[] keys)
+        {
+            foreach (var key in keys) fields.Add(key, field);
+        }
+        Add(InfoField.Title, "곡제목", "제목", "title", "name", "歌名", "曲名", "曲目", "标题", "標題", "タイトル");
+        Add(InfoField.Artist, "아티스트", "artist", "작곡", "composer", "曲师", "曲師", "作曲", "艺术家", "藝術家", "作者", "アーティスト");
+        Add(InfoField.Bpm, "bpm");
+        Add(InfoField.Patterner, "패턴제작자", "채보", "patterner", "谱师", "谱面", "谱面制作者", "作谱");
+        Add(InfoField.Lanes, "레인", "lanes", "轨道", "键位", "按键");
+        Add(InfoField.Difficulties, "난이도", "difficulty", "difficulties", "难度", "難度", "難易度");
+        return fields;
     }
 
     private void SetLanes(string value)

@@ -228,19 +228,8 @@ internal static partial class PlayOverlay
     private static void DestroyShapeSprites()
     {
         if (s_shapeSprites.Count == 0) return;
-        foreach (var kvp in s_shapeSprites)
-        {
-            if (kvp.Value is not null && !kvp.Value.WasCollected)
-            {
-                try
-                {
-                    if (kvp.Value.texture is not null && !kvp.Value.texture.WasCollected)
-                        UnityEngine.Object.Destroy(kvp.Value.texture);
-                    UnityEngine.Object.Destroy(kvp.Value);
-                }
-                catch { }
-            }
-        }
+        foreach (var sprite in s_shapeSprites.Values)
+            UnityObjects.DestroyWithTexture(sprite);
         s_shapeSprites.Clear();
     }
 
@@ -253,10 +242,7 @@ internal static partial class PlayOverlay
         {
             if (cached is not null && !cached.WasCollected && cached.texture is not null && !cached.texture.WasCollected)
                 return cached;
-            if (cached is not null && !cached.WasCollected)
-            {
-                try { UnityEngine.Object.Destroy(cached); } catch { }
-            }
+            UnityObjects.Destroy(cached);
             s_shapeSprites.Remove(key);
         }
         ClearShapeSpritesIfFull();
@@ -288,10 +274,7 @@ internal static partial class PlayOverlay
         }
         catch (Exception e)
         {
-            if (tex is not null && !tex.WasCollected)
-            {
-                try { UnityEngine.Object.Destroy(tex); } catch { }
-            }
+            UnityObjects.Destroy(tex);
             WarnOnce($"[JudgmentBar] 모양 텍스처 생성 실패, 사각으로 그림: {e.Message}");
             return null;
         }
