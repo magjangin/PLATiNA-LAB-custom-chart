@@ -143,13 +143,7 @@ SmokeTest=0
             var path = FilePath;
             if (!File.Exists(path))
             {
-                var utf8Bom = new System.Text.UTF8Encoding(true);
-                var preamble = utf8Bom.GetPreamble();
-                var body = utf8Bom.GetBytes(DefaultText);
-                var bytes = new byte[preamble.Length + body.Length];
-                Buffer.BlockCopy(preamble, 0, bytes, 0, preamble.Length);
-                Buffer.BlockCopy(body, 0, bytes, preamble.Length, body.Length);
-                CustomCharts.WriteAllBytesAtomic(path, bytes);
+                CustomCharts.WriteAllBytesAtomic(path, EncodeUtf8Bom(DefaultText));
                 Core.Log.Msg($"[Config] 기본 설정 파일 생성: {path}");
             }
             var fi = new FileInfo(path);
@@ -187,6 +181,21 @@ SmokeTest=0
             Core.Log.Warning($"[Config] config.txt 읽기 실패, 이전 값 유지: {e.Message}");
         }
     }
+
+    private static byte[] EncodeUtf8Bom(string text)
+    {
+        var utf8Bom = new System.Text.UTF8Encoding(true);
+        var preamble = utf8Bom.GetPreamble();
+        var body = utf8Bom.GetBytes(text);
+        var bytes = new byte[preamble.Length + body.Length];
+        Buffer.BlockCopy(preamble, 0, bytes, 0, preamble.Length);
+        Buffer.BlockCopy(body, 0, bytes, preamble.Length, body.Length);
+        return bytes;
+    }
+
+    private static bool IsValidOfflineUserId(string value) =>
+        (ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id64) && id64 > 0) ||
+        (Guid.TryParse(value, out var g) && g != Guid.Empty);
 
     private static readonly char[] Separators = { '=', ':', '＝', '：' };
 
@@ -236,8 +245,7 @@ SmokeTest=0
             case "offlinemode": OfflineMode = Bool(key, value, OfflineMode); break;
             case "offlinenickname": OfflineNickname = Text(key, TextSanitizer.Sanitize(value), DefaultOfflineNickname, MaxNicknameLength); break;
             case "offlineuserid":
-                if ((ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id64) && id64 > 0) ||
-                    (Guid.TryParse(value, out var g) && g != Guid.Empty))
+                if (IsValidOfflineUserId(value))
                     OfflineUserId = value;
                 else WarnOnce($"val:{key}={value}", $"'{key}'의 값 '{value}'은(는) 0이 아닌 64비트 스팀 ID 또는 비어 있지 않은 GUID여야 합니다. 기본값을 사용합니다.");
                 break;
