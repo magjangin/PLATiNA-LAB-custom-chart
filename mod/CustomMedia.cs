@@ -469,6 +469,7 @@ internal static class CustomMedia
                 if (existing.Stamp == stamp && IsSpriteAlive(existing.Sprite))
                 {
                     UnityObjects.DestroyWithTexture(sprite);
+                    existing.CheckedAt = now;
                     TouchLru(s_coverLru, existing.Node);
                     cacheCount = s_covers.Count;
                     inserted = false;
