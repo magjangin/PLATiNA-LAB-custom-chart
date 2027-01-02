@@ -286,11 +286,19 @@ internal static class InGameSurface_SendGameEnd_Patch
         EndGameResponse response,
         Il2CppSystem.Collections.Generic.List<Il2CppPlatinaLab.Main.Common.FeatureId> emptyFeatureList)
     {
-        var ctors = typeof(FreeModePlayRecordV2).GetConstructors();
-        Array.Sort(ctors, static (a, b) => b.GetParameters().Length.CompareTo(a.GetParameters().Length));
+        System.Reflection.ConstructorInfo[] ctors;
+        try { ctors = typeof(FreeModePlayRecordV2).GetConstructors(); }
+        catch (Exception e)
+        {
+            Core.Log.Warning($"[OfflineSession] FreeModePlayRecordV2 생성자 목록 조회 실패: {e.Message}");
+            return null;
+        }
+        Array.Sort(ctors, static (a, b) => SafeParamCount(b).CompareTo(SafeParamCount(a)));
         foreach (var ctor in ctors)
         {
-            var parms = ctor.GetParameters();
+            System.Reflection.ParameterInfo[] parms;
+            try { parms = ctor.GetParameters(); }
+            catch { continue; }
             // 인터롭 공통 생성자(IntPtr)와 복사 생성자는 레코드를 새로 만들 수 없다
             if (parms.Length == 1 && (parms[0].ParameterType == typeof(IntPtr) || parms[0].ParameterType == typeof(FreeModePlayRecordV2))) continue;
             try
@@ -319,6 +327,12 @@ internal static class InGameSurface_SendGameEnd_Patch
 
         Core.Log.Error("[OfflineSession] FreeModePlayRecordV2를 만들 수 있는 생성자가 없음");
         return null;
+    }
+
+    private static int SafeParamCount(System.Reflection.ConstructorInfo ctor)
+    {
+        try { return ctor.GetParameters().Length; }
+        catch { return -1; }
     }
 
     private const string EnsureSectionRecordsDirectHook = "OfflineSession.EnsureSectionRecordsDirect";

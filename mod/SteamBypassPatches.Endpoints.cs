@@ -58,11 +58,15 @@ internal static class LoginSurface_LoginSteam_Patch
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("LoginSurface.LoginSteam")]
     private static LoginOutcome TryBuildOutcomeViaReflection()
     {
-        var ctors = typeof(LoginOutcome).GetConstructors();
-        Array.Sort(ctors, static (a, b) => b.GetParameters().Length.CompareTo(a.GetParameters().Length));
+        System.Reflection.ConstructorInfo[] ctors;
+        try { ctors = typeof(LoginOutcome).GetConstructors(); }
+        catch { return null; }
+        Array.Sort(ctors, static (a, b) => SafeParamCount(b).CompareTo(SafeParamCount(a)));
         foreach (var ctor in ctors)
         {
-            var ps = ctor.GetParameters();
+            System.Reflection.ParameterInfo[] ps;
+            try { ps = ctor.GetParameters(); }
+            catch { continue; }
             if (ps.Length == 1 && (ps[0].ParameterType == typeof(IntPtr) || ps[0].ParameterType == typeof(LoginOutcome))) continue;
             try
             {
@@ -79,6 +83,12 @@ internal static class LoginSurface_LoginSteam_Patch
             catch { }
         }
         return null;
+    }
+
+    private static int SafeParamCount(System.Reflection.ConstructorInfo ctor)
+    {
+        try { return ctor.GetParameters().Length; }
+        catch { return -1; }
     }
 
     private static int s_nullOutcomeWarned;
