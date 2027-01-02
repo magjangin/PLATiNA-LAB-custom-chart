@@ -3,6 +3,24 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/Core.cs`의 `MelonInfo`와 같습니다.
 검증 기준 게임: PLATiNA LAB Build `27621406` (`GameAssembly.dll` 110,165,504바이트), MelonLoader 0.7.5(0.7.3도 확인됨). (v1.7.4까지는 Build `26909943`)
 
+## [1.13.20] - 2027-01-02
+
+플레이 동작과 Do-Not-Touch 보호 구역은 그대로 유지하면서 5차 10회차 풀코스 감사·리팩토링(`refactor/full-course-0102c-10r`, r1~r10)을 수행했습니다.
+
+### 수정 · 강화
+- **커버 캐시 경합 & 오프라인 상태 안전성 (`mod/CustomMedia.cs`, `mod/OfflineMode.cs`):** `StoreCover` 레이스 히트 시 `CheckedAt`을 갱신해 다음 호출의 불필요한 디스크 stat을 줄이고, `Offline`의 종료 차단 틱 센티넬을 `long.MinValue`로 통일했으며 `SongOwnership.ApplyOffline`의 `s_appliedSongs`를 `Volatile.Read`/`Volatile.Write`로 보호했습니다.
+- **구간 분할 경계값 방어 (`mod/SectionLayout.cs`):** 극단적으로 작은 `endPosition`이나 큰 `count`에서 부동소수점 정밀도 한계로 분할 루프가 끝나지 않는 위험을 막는 탈출 가드를 추가하고, `Equal(count <= 0)`에서 빈 목록을 돌려줍니다.
+- **업데이트 내성 강화 (`mod/HookGuard.cs`, `mod/InteropNames.cs`):** `HookGuard.Precheck`의 기본 훅 라벨 생성과 `InteropNames.SafeGetTypes`의 어셈블리명 조회를 예외 격리했습니다.
+- **오버레이 재빌드 상태 초기화 (`mod/PlayOverlay.cs`):** `DestroyRoot()`에서 `s_fontSearchIntervalMs` 백오프 간격과 `s_labelVersion`/`s_ticksPlacedVersion`을 함께 초기화해 재생성 직후 즉시 폰트를 탐색하고 라벨·틱을 배치하도록 했습니다.
+
+### 리팩토링 · 성능 · 테스트
+- **오버레이·차트·BMS·설정 헬퍼 분리:** `PlayOverlay.JudgmentBar`(`ComputeBarGeometry`, `ComputeTrendBoxes`), `PlayOverlay.KeyViewer`(`FormatKeyName`), `CustomSongs.PrepareChart`(`ExtractBaseSound`, `RewriteBgms`), `BmsConverter.ParseHeaderEntry`(`TryAddWavEntry`, `TryAddBpmEntry`, `TryAddStopEntry`), `ModConfig`(`EncodeUtf8Bom`, `IsValidOfflineUserId`)를 역할별 메서드로 나눴습니다.
+- **할당 최적화 (`mod/CustomSongs.cs`, `mod/CustomSongs.Injection.cs`):** `MakeFirstNoteChart`에서 첫 노트를 `JsonNode.Parse(first.ToJsonString())`로 재파싱하던 것을 `notes.RemoveAt(firstIndex)` 후 이동하도록 바꾸고, `AssignDifficulties`의 정렬 람다를 `static`으로 통일했습니다.
+- **회귀 테스트 & 문서 (`tools/interop-harness/PureLogicTests.Audit.cs`, `README.md`):** `TestP4AuditRegressions`를 추가해 `SectionLayout` 극단 경계·`SongOwnershipStore` 불일치 잠금 우선·BMS 헤더 슬롯 분리를 검증하고, `README.md` 저장소 구성 표에 `tools/smoke.ps1`·`tools/release.ps1`·`CHANGELOG.md`를 추가했습니다.
+
+### 확인
+- 오프라인 빌드·단위 테스트 검증(이번 회차 실기 게임 실행 점검은 미실시) — `PLATiNALAB.Mod.csproj` Release(`-warnaserror`) 경고 0 / 오류 0, `tools/interop-harness`(`interop`·`logic`·`mod`) 종료 코드 0.
+
 ## [1.13.19] - 2027-01-02
 
 ### 수정
