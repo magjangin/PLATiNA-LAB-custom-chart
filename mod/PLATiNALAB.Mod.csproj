@@ -11,6 +11,8 @@
     <GameRoot>H:\steam\steamapps\common\PLATiNA LAB</GameRoot>
     <MelonNet6>$(GameRoot)\MelonLoader\net6</MelonNet6>
     <Il2CppAssemblies>$(GameRoot)\MelonLoader\Il2CppAssemblies</Il2CppAssemblies>
+    <!-- 빌드한 폴더의 경로(Windows 계정 이름이 들어갈 수 있다)를 DLL에 남기지 않는다 -->
+    <PathMap>$(MSBuildProjectDirectory)\=mod\</PathMap>
   </PropertyGroup>
 
   <ItemGroup>
