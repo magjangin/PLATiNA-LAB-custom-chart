@@ -6,12 +6,12 @@
 
 실제 게임에서 확인한 것은 [CHANGELOG.md](../../CHANGELOG.md) 1.8.0·1.9.0 항목에 있다.
 
-- **게임을 켜지 않고 새 인터롭 만드는 법 (다음 업데이트 때 재사용):** 게임의 `Cpp2IL.exe --game-path <게임> --exe-name "PLATiNA LAB" --output-as dummydll --use-processor attributeanalyzer,attributeinjector,callanalyzer --output-to <임시>` → 로컬에만 보관하는 interop 생성 도구(MelonLoader 0.7.3용)로 생성. 두 단계 합쳐 1분 남짓이다. 결과 폴더를 `-p:GameRoot=`와 `PLATINALAB_GAME`으로 넘기면 빌드와 하네스를 돌릴 수 있다. 메서드 본문은 `--output-as isil`로 본다.
+- **게임을 켜지 않고 새 인터롭 만드는 법 (다음 업데이트 때 재사용):** 게임의 `Cpp2IL.exe --game-path <게임> --exe-name "PLATiNA LAB" --output-as dummydll --use-processor attributeanalyzer,attributeinjector,callanalyzer --output-to <임시>` → 로컬에만 보관하는 interop 생성 도구(MelonLoader 0.7.5 / 0.7.3용)로 생성. 두 단계 합쳐 1분 남짓이다. 결과 폴더를 `-p:GameRoot=`와 `PLATINALAB_GAME`으로 넘기면 빌드와 하네스를 돌릴 수 있다. 메서드 본문은 `--output-as isil`로 본다.
 - **업데이트 뒤 점검:** 빌드 → 하네스 → `tools\smoke.ps1`. 이식할 때 컴파일·하네스는 통과하고 실기에서만 드러난 멈춤이 셋(구간 표, 암호화 스트림, 오프라인 장착 항목), 멈추지는 않지만 기능이 빠진 것이 하나(오프라인 미리듣기) 있었다. 점검이 통과하면 7번의 "사람이 봐야 하는 것"만 남는다.
 
 ## 7. 남은 확인과 할 일
 
-**v1.13.1 무인 점검 (2026-12-26, 게임 `27621406`): `PASS`** — 커스텀 곡 552노트, 다시 하기, 오프라인 공식 곡 233노트, 놓침 0. 해석기 대조: 무작위 채보 7,700개를 따로 만든 기준 계산과 비교해 차이 0.00ms.
+**최근 무인 점검 (`v1.13.19`, 2027-01-02, 게임 `27621406`): `PASS`** (172초) — 커스텀 곡 552노트, 다시 하기, 오프라인 공식 곡 233노트, 놓침 0. 변속·변박·정지 시각 일치. (`v1.13.20`·`v1.13.21`은 오프라인 빌드·단위 테스트 검증만 수행, 실기 미실시)
 
 **무인 실기 점검이 매번 확인하는 것** (`tools/smoke.ps1`): 부팅과 훅 적용, 게임의 박자 계산, 타이틀·메인 메뉴, 선곡(custom 카테고리·커서·미리듣기), 커스텀 곡(BMS)의 노트·음악·BGA·판정, 결과 화면, 다시 하기, 선곡 복귀, 오프라인 공식 곡. v1.2.0~v1.7.3 동안 쌓였던 60여 개의 "인게임 확인 필요" 중 이 경로에 있는 것은 닫았고, 원문은 [ingame-check-backlog-2026-12-24.md](../archive/ingame-check-backlog-2026-12-24.md)에 있다.
 
