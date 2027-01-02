@@ -262,7 +262,7 @@ internal static partial class CustomSongs
                 unmatched.Add(chart);
         }
         // 2차: 없는/중복 난이도는 레벨 오름차순으로 남은 유효 키(easy → hard → over → plus → ...)에 순서대로 배정
-        unmatched.Sort((a, b) => a.Level.CompareTo(b.Level));
+        unmatched.Sort(static (a, b) => a.Level.CompareTo(b.Level));
         for (int ui = 0; ui < unmatched.Count; ui++)
         {
             var chart = unmatched[ui];

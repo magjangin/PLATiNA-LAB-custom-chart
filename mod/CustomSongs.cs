@@ -277,15 +277,18 @@ internal static partial class CustomSongs
         if (root["notes"] is JsonArray notes)
         {
             JsonNode first = null;
-            foreach (var n in notes)
+            int firstIndex = -1;
+            for (int i = 0; i < notes.Count; i++)
             {
+                var n = notes[i];
                 double pos = BmsConverter.ReadDouble(n?["startPosition"], double.NaN);
                 if (double.IsNaN(pos) || double.IsInfinity(pos) || pos < 0) continue;
-                if (first == null || pos < firstPos) { first = n; firstPos = pos; }
+                if (first == null || pos < firstPos) { first = n; firstPos = pos; firstIndex = i; }
             }
             if (first != null)
             {
-                kept.Add(JsonNode.Parse(first.ToJsonString()));
+                notes.RemoveAt(firstIndex);
+                kept.Add(first);
                 double endPos = BmsConverter.ReadDouble(root["endPosition"], 0);
                 if (endPos < firstPos + 2) root["endPosition"] = Math.Ceiling(firstPos) + 2;
             }
