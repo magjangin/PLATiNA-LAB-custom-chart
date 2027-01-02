@@ -54,8 +54,8 @@ internal static class Offline
     //  - 로그인 완료 전(부팅 중) 또는 우회한 오류 직후 15초 안 → 게임이 오류로 끄려는 것으로 보고 막는다.
     //  - 그 밖 → 사용자의 종료로 보고 허용한다.
     private const long QuitBlockWindowMs = 15_000;
-    private static long s_lastBlockedErrorTick;
-    private static long s_lastBlockedQuitTick;
+    private static long s_lastBlockedErrorTick = long.MinValue;
+    private static long s_lastBlockedQuitTick = long.MinValue;
     private const long RepeatQuitMinMs = 1_500;
     private static volatile bool s_bootCompleted;
     private static long s_initTick;
@@ -140,7 +140,7 @@ internal static class Offline
             Core.Log.Warning($"[Offline] 로그인 완료 신호 없이 {BootTimeoutMs / 1000}초가 지나 부팅 완료로 간주합니다 (로그인 우회 훅이 꺼졌는지 [HookGuard]/[SafePatcher] 로그 확인).");
         }
         long lastErr = Interlocked.Read(ref s_lastBlockedErrorTick);
-        if (lastErr > 0)
+        if (lastErr != long.MinValue)
         {
             long now = Environment.TickCount64;
             long since = now - lastErr;
@@ -149,12 +149,15 @@ internal static class Offline
                 // 51차: 오프라인에서는 API 호출이 계속 실패해 오류 우회가 몇 초마다 다시 기록된다 → 메뉴 종료가 영영 막힐 수 있었다.
                 // 직전 차단 후 1.5~15초 안에 다시 종료를 요청하면 사용자의 의도로 보고 허용한다 (게임의 오류 종료는 보통 한 번만 부른다).
                 long lastQuit = Interlocked.Read(ref s_lastBlockedQuitTick);
-                long sinceQuit = now - lastQuit;
-                if (lastQuit > 0 && sinceQuit >= RepeatQuitMinMs && sinceQuit <= QuitBlockWindowMs)
+                if (lastQuit != long.MinValue)
                 {
-                    Interlocked.Exchange(ref s_lastBlockedQuitTick, 0);
-                    Core.Log.Msg("[Offline] 종료를 다시 요청해 허용합니다");
-                    return false;
+                    long sinceQuit = now - lastQuit;
+                    if (sinceQuit >= RepeatQuitMinMs && sinceQuit <= QuitBlockWindowMs)
+                    {
+                        Interlocked.Exchange(ref s_lastBlockedQuitTick, long.MinValue);
+                        Core.Log.Msg("[Offline] 종료를 다시 요청해 허용합니다");
+                        return false;
+                    }
                 }
                 Interlocked.Exchange(ref s_lastBlockedQuitTick, now);
                 reason = $"서버 오류를 우회한 지 {since / 1000}초라 막습니다. 종료하려면 2초 뒤 다시 종료를 누르세요";
@@ -242,11 +245,11 @@ internal static class SongOwnership
     {
         if (!Offline.Enabled || HookGuard.IsDisabled(ApplyOfflineHook)) return;
         var songs = s_officialSongs;
-        if (s_appliedSongs == songs.Length) return;
+        if (Volatile.Read(ref s_appliedSongs) == songs.Length) return;
         try
         {
             if (ApplyOfflineDirect(songs))
-                s_appliedSongs = songs.Length;
+                Volatile.Write(ref s_appliedSongs, songs.Length);
         }
         catch (Exception e)
         {

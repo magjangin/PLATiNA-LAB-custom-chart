@@ -103,22 +103,24 @@ internal static partial class PlayOverlay
         var sb = new StringBuilder(32);
         int len = GetKeyNameTextW((scan << 16) | (extended ? 1 << 24 : 0), sb, sb.Capacity);
         var name = len > 0 ? sb.ToString() : $"{code:X}";
-        var label = name switch
-        {
-            "Space" or "스페이스" => "SPC",
-            "Left Shift" or "Shift" => "SFT",
-            "Right Shift" => "RSFT",
-            "Ctrl" or "Left Ctrl" => "CTL",
-            "Right Ctrl" => "RCTL",
-            "Alt" => "ALT",
-            "Enter" => "ENT",
-            "Backspace" => "BS",
-            _ => name.Length <= 4 ? name.ToUpperInvariant() : name[..4].ToUpperInvariant(),
-        };
+        var label = FormatKeyName(name);
         if (s_keyLabelCache.Count >= 256) s_keyLabelCache.Clear();
         s_keyLabelCache[code] = label;
         return label;
     }
+
+    private static string FormatKeyName(string name) => name switch
+    {
+        "Space" or "스페이스" => "SPC",
+        "Left Shift" or "Shift" => "SFT",
+        "Right Shift" => "RSFT",
+        "Ctrl" or "Left Ctrl" => "CTL",
+        "Right Ctrl" => "RCTL",
+        "Alt" => "ALT",
+        "Enter" => "ENT",
+        "Backspace" => "BS",
+        _ => name.Length <= 4 ? name.ToUpperInvariant() : name[..4].ToUpperInvariant(),
+    };
 
     private static void UpdateKeyViewer()
     {

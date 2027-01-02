@@ -296,6 +296,7 @@ internal static partial class PlayOverlay
         s_built = false;
         s_fontApplied = false;
         s_nextFontSearchTick = long.MinValue;
+        s_fontSearchIntervalMs = FirstFontSearchIntervalMs;
         s_rootActive = s_barActive = s_keyActive = false;
         s_ticks.Clear();
         s_tickEnabled.Clear();
@@ -303,6 +304,8 @@ internal static partial class PlayOverlay
         s_keys.Clear();
         s_activeTickCount = 0;
         s_labelShown = false;
+        s_labelVersion = -1;
+        s_ticksPlacedVersion = -1;
         s_barLayoutValid = false;
         s_keyLayoutValid = false;
         DestroyShapeSprites();

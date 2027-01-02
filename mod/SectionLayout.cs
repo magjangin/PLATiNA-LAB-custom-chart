@@ -52,9 +52,14 @@ internal static class SectionLayout
                 double l = (i + 1 < marks.Count ? marks[i + 1].Pos : end) - marks[i].Pos;
                 if (l > length + 1e-9) { length = l; longest = i; }
             }
-            double middle = marks[longest].Pos + length / 2;
+            if (!(length > 0)) break;
+            double startPos = marks[longest].Pos;
+            double nextPos = longest + 1 < marks.Count ? marks[longest + 1].Pos : end;
+            double middle = startPos + length / 2;
             double bar = Math.Round(middle); // 되도록 마디 경계에서 나눈다
-            if (bar > marks[longest].Pos && bar < marks[longest].Pos + length) middle = bar;
+            if (bar > startPos && bar < nextPos) middle = bar;
+            // 부동소수점 정밀도 한계로 더 쪼갤 수 없으면 무한 루프를 막고 멈춘다
+            if (!(middle > startPos && middle < nextPos)) break;
             marks.Insert(longest + 1, (middle, marks[longest].Name));
             changed = true;
         }
@@ -81,6 +86,7 @@ internal static class SectionLayout
     /// <summary>아직 플레이하지 않아 차트를 읽지 않은 곡: 같은 길이로 나눈 자리표시 구간 (화면에는 비율만 쓰인다).</summary>
     public static List<ChartSection> Equal(int count)
     {
+        if (count <= 0) return new List<ChartSection>();
         var result = new List<ChartSection>(count);
         for (int i = 0; i < count; i++) result.Add(new ChartSection { Name = DefaultName, Start = i, End = i + 1 });
         return result;
