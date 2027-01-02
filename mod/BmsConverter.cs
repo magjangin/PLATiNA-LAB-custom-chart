@@ -75,7 +75,8 @@ internal static partial class BmsConverter
         return result;
     }
     private static readonly string[] Extensions = { ".bms", ".bme", ".bml", ".pms" };
-    private static readonly char[] HeaderSeparators = { ' ', '\t' };
+    // 전각 공백(일본어·한국어 입력)과 줄바꿈 없는 공백(웹에서 복사)도 이름과 값 사이의 빈칸이다
+    private static readonly char[] HeaderSeparators = { ' ', '\t', '\u3000', '\u00A0' };
 
     private static readonly Dictionary<string, string[]> DifficultyAliases = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -394,7 +395,7 @@ internal static partial class BmsConverter
         if (s.IndexOfAny(HeaderSeparators) < 0) return s;
         var sb = new System.Text.StringBuilder(s.Length);
         foreach (var c in s)
-            if (c is not (' ' or '\t')) sb.Append(c);
+            if (Array.IndexOf(HeaderSeparators, c) < 0) sb.Append(c);
         return sb.ToString();
     }
 

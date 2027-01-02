@@ -208,75 +208,83 @@ static partial class P
 
     static readonly HashSet<string> PatchedKeys = new();
 
+    /// <summary>[HarmonyPatch] 하나가 가리키는 대상. <c>Kind</c>는 Harmony MethodType 값(1 getter, 2 setter, null 보통 메서드).</summary>
+    sealed class PatchTarget
+    {
+        public Type Type;
+        public string Method;
+        public int? Kind;
+        public Type[] Arguments;
+
+        public PatchTarget(CustomAttributeData data)
+        {
+            foreach (var arg in data.ConstructorArguments)
+            {
+                if (arg.Value is Type t) Type = t;
+                else if (arg.Value is string s) Method = s;
+                else if (arg.ArgumentType.IsEnum && arg.Value is int kind) Kind = kind;
+                else if (arg.Value is IReadOnlyCollection<CustomAttributeTypedArgument> types) Arguments = ToTypes(types);
+            }
+            foreach (var named in data.NamedArguments)
+            {
+                switch (named.MemberName, named.TypedValue.Value)
+                {
+                    case ("declaringType", Type t): Type = t; break;
+                    case ("methodName", string s): Method = s; break;
+                    case ("methodType", int kind): Kind = kind; break;
+                    case ("argumentTypes", IReadOnlyCollection<CustomAttributeTypedArgument> types): Arguments = ToTypes(types); break;
+                }
+            }
+        }
+
+        static Type[] ToTypes(IReadOnlyCollection<CustomAttributeTypedArgument> types) => types.Select(x => x.Value as Type).ToArray();
+
+        /// <summary>실제 메서드를 찾는다. 못 찾거나 여럿이면 null과 이유.</summary>
+        public MethodInfo Resolve(out string error)
+        {
+            const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+            string name = $"{Type.FullName}.{Method}";
+            MethodInfo found;
+            if (Kind is 1 or 2)
+            {
+                bool getter = Kind == 1;
+                var prop = Type.GetProperty(Method, any);
+                found = (getter ? prop?.GetGetMethod(true) : prop?.GetSetMethod(true)) ?? Type.GetMethod((getter ? "get_" : "set_") + Method, any);
+                error = found != null ? null : $"{name} ({(getter ? "Getter" : "Setter")}) 없음";
+                return found;
+            }
+            if (Arguments != null)
+            {
+                found = Type.GetMethod(Method, any, null, Arguments, null);
+                error = found != null ? null : $"{name}({string.Join(", ", Arguments.Select(t => t?.Name ?? "?"))}) 없음";
+                return found;
+            }
+            var matches = Type.GetMethods(any).Where(m => m.Name == Method).ToArray();
+            error = matches.Length == 1 ? null
+                : matches.Length == 0 ? $"{name} 없음"
+                : $"{name} 오버로드 {matches.Length}개 (AmbiguousMatch 위험)";
+            return matches.Length == 1 ? matches[0] : null;
+        }
+    }
+
     static bool VerifyHarmonyPatch(Type patchClass, CustomAttributeData data, out MethodInfo resolved, out string error)
     {
         resolved = null;
-        Type targetType = null;
-        string methodName = null;
-        int? methodType = null;
-        Type[] argTypes = null;
-
-        foreach (var arg in data.ConstructorArguments)
-        {
-            if (arg.Value is Type t) targetType = t;
-            else if (arg.Value is string s) methodName = s;
-            else if (arg.ArgumentType.IsEnum && arg.Value is int mt) methodType = mt;
-            else if (arg.Value is IReadOnlyCollection<CustomAttributeTypedArgument> arr)
-                argTypes = arr.Select(x => x.Value as Type).ToArray();
-        }
-        foreach (var named in data.NamedArguments)
-        {
-            if (named.MemberName == "declaringType" && named.TypedValue.Value is Type dt) targetType = dt;
-            else if (named.MemberName == "methodName" && named.TypedValue.Value is string mn) methodName = mn;
-            else if (named.MemberName == "methodType" && named.TypedValue.Value is int mt) methodType = mt;
-            else if (named.MemberName == "argumentTypes" && named.TypedValue.Value is IReadOnlyCollection<CustomAttributeTypedArgument> arr)
-                argTypes = arr.Select(x => x.Value as Type).ToArray();
-        }
-
-        if (targetType == null || string.IsNullOrEmpty(methodName))
+        var target = new PatchTarget(data);
+        if (target.Type == null || string.IsNullOrEmpty(target.Method))
         {
             error = "대상 타입 또는 메서드 이름이 비어 있음";
             return false;
         }
 
+        resolved = target.Resolve(out error);
+        if (resolved == null) return false;
+
         // ModHealth의 필수 패치 이름("선언타입.메서드")과 같은 형식으로 기록 (getter/setter는 get_/set_ 접두사)
         // 실제 타깃이 해소된 경우에만 등록해 실패한 패치가 [Required]를 통과하는 오탐을 막는다.
-        const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
-        void RecordResolved(MethodInfo m)
-        {
-            if (m == null) return;
-            PatchedKeys.Add($"{targetType.Name}.{(methodType == 1 ? "get_" : methodType == 2 ? "set_" : "")}{methodName}");
-            PatchedKeys.Add($"{targetType.Name}.{m.Name}({string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name))})");
-        }
-        if (methodType == 1) // Getter
-        {
-            var prop = targetType.GetProperty(methodName, any);
-            resolved = prop?.GetGetMethod(true) ?? targetType.GetMethod("get_" + methodName, any);
-            if (resolved != null) { RecordResolved(resolved); error = null; return true; }
-            error = $"{targetType.FullName}.{methodName} (Getter) 없음";
-            return false;
-        }
-        if (methodType == 2) // Setter
-        {
-            var prop = targetType.GetProperty(methodName, any);
-            resolved = prop?.GetSetMethod(true) ?? targetType.GetMethod("set_" + methodName, any);
-            if (resolved != null) { RecordResolved(resolved); error = null; return true; }
-            error = $"{targetType.FullName}.{methodName} (Setter) 없음";
-            return false;
-        }
-        if (argTypes != null)
-        {
-            resolved = targetType.GetMethod(methodName, any, null, argTypes, null);
-            if (resolved != null) { RecordResolved(resolved); error = null; return true; }
-            error = $"{targetType.FullName}.{methodName}({string.Join(", ", argTypes.Select(t => t?.Name ?? "?"))}) 없음";
-            return false;
-        }
-        var matches = targetType.GetMethods(any).Where(m => m.Name == methodName).ToArray();
-        if (matches.Length == 1) { resolved = matches[0]; RecordResolved(resolved); error = null; return true; }
-        error = matches.Length == 0
-            ? $"{targetType.FullName}.{methodName} 없음"
-            : $"{targetType.FullName}.{methodName} 오버로드 {matches.Length}개 (AmbiguousMatch 위험)";
-        return false;
+        PatchedKeys.Add($"{target.Type.Name}.{(target.Kind == 1 ? "get_" : target.Kind == 2 ? "set_" : "")}{target.Method}");
+        PatchedKeys.Add($"{target.Type.Name}.{resolved.Name}({string.Join(",", resolved.GetParameters().Select(p => p.ParameterType.Name))})");
+        return true;
     }
 
     /// <summary>
@@ -300,102 +308,85 @@ static partial class P
 
     static int VerifySinglePatchMethod(Type patchClass, MethodInfo pm, MethodInfo target, ref int checkedMethods, Type expectedStateType)
     {
-        var targetParams = target.GetParameters();
-        var targetByName = targetParams.ToDictionary(p => p.Name, p => p, StringComparer.Ordinal);
-        int failed = 0;
         checkedMethods++;
-
-        if (pm.Name == "Prefix" && pm.ReturnType != typeof(void) && pm.ReturnType != typeof(bool))
+        int failed = 0;
+        void Report(string problem)
         {
+            if (problem == null) return;
             failed++;
-            Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: Prefix 반환 타입이 void/bool이 아님 ({pm.ReturnType.Name})");
-        }
-        else if (pm.Name == "Finalizer" && pm.ReturnType != typeof(void) && pm.ReturnType != typeof(Exception))
-        {
-            failed++;
-            Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: Finalizer 반환 타입이 void/Exception이 아님 ({pm.ReturnType.Name})");
+            Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: {problem}");
         }
 
+        Report(ReturnTypeProblem(pm));
         foreach (var p in pm.GetParameters())
         {
-            var pType = p.ParameterType.IsByRef ? p.ParameterType.GetElementType() : p.ParameterType;
-            if (p.Name == "__instance")
+            var type = WithoutRef(p.ParameterType);
+            Report(p.Name switch
             {
-                if (target.IsStatic)
-                {
-                    failed++;
-                    Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: static 대상 {target.DeclaringType?.Name}.{target.Name}에 __instance 사용");
-                }
-                else if (target.DeclaringType != null && !pType.IsAssignableFrom(target.DeclaringType))
-                {
-                    failed++;
-                    Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: __instance 타입 불일치 ({pType.Name} vs {target.DeclaringType.Name})");
-                }
-                continue;
-            }
-            if (p.Name == "__result")
-            {
-                if (target.ReturnType == typeof(void))
-                {
-                    failed++;
-                    Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: void 대상에 __result 사용");
-                }
-                else if (pm.Name == "Prefix" && !p.ParameterType.IsByRef)
-                {
-                    failed++;
-                    Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: Prefix의 __result는 ref여야 반환값을 덮어쓸 수 있음");
-                }
-                else if (!pType.IsAssignableFrom(target.ReturnType) && !target.ReturnType.IsAssignableFrom(pType))
-                {
-                    failed++;
-                    Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: __result 타입 불일치 ({pType.Name} vs {target.ReturnType.Name})");
-                }
-                continue;
-            }
-            if (p.Name == "__state")
-            {
-                if (pm.Name != "Prefix")
-                {
-                    if (expectedStateType == null)
-                    {
-                        failed++;
-                        Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: Prefix에 __state가 없는데 {pm.Name}에서 __state 사용");
-                    }
-                    else if (pType != expectedStateType && !pType.IsAssignableFrom(expectedStateType))
-                    {
-                        failed++;
-                        Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: __state 타입 불일치 ({pType.Name} vs Prefix {expectedStateType.Name})");
-                    }
-                }
-                continue;
-            }
-            if (p.Name is "__originalMethod" or "__exception" or "__runOriginal" or "__args") continue;
-
-            ParameterInfo tp = null;
-            if (p.Name.StartsWith("__", StringComparison.Ordinal) && int.TryParse(p.Name.AsSpan(2), out int idx))
-            {
-                if (idx < 0 || idx >= targetParams.Length)
-                {
-                    failed++;
-                    Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: 위치 인자 {p.Name} 범위 초과 (대상 인자 {targetParams.Length}개)");
-                    continue;
-                }
-                tp = targetParams[idx];
-            }
-            else if (!targetByName.TryGetValue(p.Name, out tp))
-            {
-                failed++;
-                Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: 대상 {target.DeclaringType?.Name}.{target.Name}에 인자 '{p.Name}' 없음 (실제: {string.Join(", ", targetParams.Select(x => x.Name))})");
-                continue;
-            }
-
-            var tType = tp.ParameterType.IsByRef ? tp.ParameterType.GetElementType() : tp.ParameterType;
-            if (!pType.IsAssignableFrom(tType) && !tType.IsAssignableFrom(pType))
-            {
-                failed++;
-                Console.WriteLine($"   [FAIL PatchArgs] {patchClass.Name}.{pm.Name}: 인자 '{p.Name}' 타입 불일치 ({pType.Name} vs {tType.Name})");
-            }
+                "__instance" => InstanceProblem(type, target),
+                "__result" => ResultProblem(pm, p, type, target),
+                "__state" => StateProblem(pm, type, expectedStateType),
+                "__originalMethod" or "__exception" or "__runOriginal" or "__args" => null,
+                _ => ArgumentProblem(p, type, target),
+            });
         }
         return failed;
+    }
+
+    static Type WithoutRef(Type type) => type.IsByRef ? type.GetElementType() : type;
+
+    static string ReturnTypeProblem(MethodInfo pm) => pm.Name switch
+    {
+        "Prefix" when pm.ReturnType != typeof(void) && pm.ReturnType != typeof(bool) => $"Prefix 반환 타입이 void/bool이 아님 ({pm.ReturnType.Name})",
+        "Finalizer" when pm.ReturnType != typeof(void) && pm.ReturnType != typeof(Exception) => $"Finalizer 반환 타입이 void/Exception이 아님 ({pm.ReturnType.Name})",
+        _ => null,
+    };
+
+    static string InstanceProblem(Type type, MethodInfo target)
+    {
+        if (target.IsStatic) return $"static 대상 {target.DeclaringType?.Name}.{target.Name}에 __instance 사용";
+        return target.DeclaringType != null && !type.IsAssignableFrom(target.DeclaringType)
+            ? $"__instance 타입 불일치 ({type.Name} vs {target.DeclaringType.Name})"
+            : null;
+    }
+
+    static string ResultProblem(MethodInfo pm, ParameterInfo p, Type type, MethodInfo target)
+    {
+        if (target.ReturnType == typeof(void)) return "void 대상에 __result 사용";
+        if (pm.Name == "Prefix" && !p.ParameterType.IsByRef) return "Prefix의 __result는 ref여야 반환값을 덮어쓸 수 있음";
+        return !type.IsAssignableFrom(target.ReturnType) && !target.ReturnType.IsAssignableFrom(type)
+            ? $"__result 타입 불일치 ({type.Name} vs {target.ReturnType.Name})"
+            : null;
+    }
+
+    static string StateProblem(MethodInfo pm, Type type, Type expectedStateType)
+    {
+        if (pm.Name == "Prefix") return null;
+        if (expectedStateType == null) return $"Prefix에 __state가 없는데 {pm.Name}에서 __state 사용";
+        return type.IsAssignableFrom(expectedStateType) ? null : $"__state 타입 불일치 ({type.Name} vs Prefix {expectedStateType.Name})";
+    }
+
+    /// <summary>이름으로 묶는 인자와 위치 인자(__0, __1 …).</summary>
+    static string ArgumentProblem(ParameterInfo p, Type type, MethodInfo target)
+    {
+        var targetParams = target.GetParameters();
+        ParameterInfo bound;
+        if (p.Name.StartsWith("__", StringComparison.Ordinal) && int.TryParse(p.Name.AsSpan(2), out int index))
+        {
+            if (index < 0 || index >= targetParams.Length)
+                return $"위치 인자 {p.Name} 범위 초과 (대상 인자 {targetParams.Length}개)";
+            bound = targetParams[index];
+        }
+        else
+        {
+            bound = Array.Find(targetParams, x => x.Name == p.Name);
+            if (bound == null)
+                return $"대상 {target.DeclaringType?.Name}.{target.Name}에 인자 '{p.Name}' 없음 (실제: {string.Join(", ", targetParams.Select(x => x.Name))})";
+        }
+
+        var boundType = WithoutRef(bound.ParameterType);
+        return !type.IsAssignableFrom(boundType) && !boundType.IsAssignableFrom(type)
+            ? $"인자 '{p.Name}' 타입 불일치 ({type.Name} vs {boundType.Name})"
+            : null;
     }
 }
