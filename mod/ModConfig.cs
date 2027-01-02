@@ -383,11 +383,12 @@ SmokeTest=0
         for (int i = 0; i < parts.Length; i++)
             if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f[i]) || float.IsNaN(f[i]) || float.IsInfinity(f[i]))
                 return false;
-        // 0~255로 적었으면 0~1로 정규화 후 [0, 1] 클램프
-        bool scale255 = false;
-        for (int i = 0; i < parts.Length; i++)
-            if (f[i] > 1f) { scale255 = true; break; }
-        if (scale255) for (int i = 0; i < parts.Length; i++) f[i] /= 255f;
+        // 0~255로 적었으면 0~1로 맞춘다. "255,64,0,0.9"처럼 불투명도만 0~1로 적어도 된다.
+        if (f[0] > 1f || f[1] > 1f || f[2] > 1f || f[3] > 1f)
+        {
+            for (int i = 0; i < 3; i++) f[i] /= 255f;
+            if (f[3] > 1f) f[3] /= 255f;
+        }
         for (int i = 0; i < parts.Length; i++) f[i] = Math.Clamp(f[i], 0f, 1f);
         color = new Color(f[0], f[1], f[2], f[3]);
         return true;
