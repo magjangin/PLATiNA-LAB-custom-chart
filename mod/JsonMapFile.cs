@@ -110,12 +110,12 @@ internal static class JsonMapFile
         if (string.IsNullOrEmpty(path) || map == null) return false;
         lock (s_writeLock)
         {
+            var tmp = $"{path}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
             try
             {
                 var dir = Path.GetDirectoryName(path);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 var json = JsonSerializer.Serialize(map, s_writeOptions);
-                var tmp = path + ".tmp";
                 File.WriteAllText(tmp, json);
                 if (!File.Exists(path)) File.Move(tmp, path);
                 else
@@ -135,7 +135,7 @@ internal static class JsonMapFile
             }
             catch (Exception e)
             {
-                try { if (File.Exists(path + ".tmp")) File.Delete(path + ".tmp"); } catch { }
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
                 warn?.Invoke($"{Path.GetFileName(path)} 저장 실패: {e.Message}");
                 return false;
             }

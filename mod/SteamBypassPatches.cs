@@ -456,9 +456,15 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
 
     private static bool TryConvertStringForProperty(Type propertyType, string text, out object converted)
     {
-        foreach (var ctor in propertyType.GetConstructors())
+        converted = null;
+        System.Reflection.ConstructorInfo[] ctors;
+        try { ctors = propertyType.GetConstructors(); }
+        catch { return false; }
+        foreach (var ctor in ctors)
         {
-            var ps = ctor.GetParameters();
+            System.Reflection.ParameterInfo[] ps;
+            try { ps = ctor.GetParameters(); }
+            catch { continue; }
             if (ps.Length != 1) continue;
             var pt = ps[0].ParameterType;
             try
@@ -480,7 +486,6 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
             }
             catch { }
         }
-        converted = null;
         return false;
     }
 

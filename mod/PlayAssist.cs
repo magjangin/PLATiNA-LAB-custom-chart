@@ -133,7 +133,14 @@ internal static class PlayAssist
             list.Add((startMs, isLong && double.IsFinite(endMs) && endMs >= startMs ? endMs : -1));
         }
 
-        var events = new List<KeyEvent>(total * 2);
+        var events = BuildSortedKeyEvents(byKey, total);
+        Core.Log.Msg($"[AutoPlay] {mode} 노트 {total}개 → 입력 {events.Length}개{(skipped > 0 ? $" (키를 찾지 못한 노트 {skipped}개)" : "")}");
+        return events;
+    }
+
+    private static KeyEvent[] BuildSortedKeyEvents(Dictionary<ushort, List<(double Start, double End)>> byKey, int totalNotes)
+    {
+        var events = new List<KeyEvent>(totalNotes * 2);
         foreach (var (key, notes) in byKey)
         {
             notes.Sort(static (a, b) => a.Start.CompareTo(b.Start));
@@ -148,7 +155,6 @@ internal static class PlayAssist
         }
         // 같은 시각이면 뗌을 먼저 (바로 이어지는 노트의 누름이 "이미 눌린 키"로 무시되지 않게)
         events.Sort(static (a, b) => a.TimeMs != b.TimeMs ? a.TimeMs.CompareTo(b.TimeMs) : a.Pressed.CompareTo(b.Pressed));
-        Core.Log.Msg($"[AutoPlay] {mode} 노트 {total}개 → 입력 {events.Count}개{(skipped > 0 ? $" (키를 찾지 못한 노트 {skipped}개)" : "")}");
         return events.ToArray();
     }
 

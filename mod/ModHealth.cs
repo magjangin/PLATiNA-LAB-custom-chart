@@ -129,25 +129,7 @@ internal static class ModHealth
         if (Core.Patcher == null || Interlocked.Exchange(ref s_checked, 1) != 0) return;
         try
         {
-            var patched = new HashSet<string>();
-            var sigSb = new System.Text.StringBuilder(64);
-            int locate = 0, total = 0;
-            foreach (var m in Core.Patcher.GetPatchedMethods())
-            {
-                total++;
-                var baseName = $"{m.DeclaringType?.Name}.{m.Name}";
-                patched.Add(baseName);
-                sigSb.Clear().Append(baseName).Append('(');
-                var parms = m.GetParameters();
-                for (int i = 0; i < parms.Length; i++)
-                {
-                    if (i > 0) sigSb.Append(',');
-                    sigSb.Append(parms[i].ParameterType.Name);
-                }
-                sigSb.Append(')');
-                patched.Add(sigSb.ToString());
-                if (m.Name == "Locate") locate++;
-            }
+            var patched = CollectPatchedMethods(out int locate, out int total);
 
             var missing = new List<string>();
             foreach (var name in s_requiredPatches)
@@ -176,6 +158,55 @@ internal static class ModHealth
             // 점검 자체의 실패로 정상 기능을 막지 않는다
             Core.Log.Warning($"[Health] 필수 패치 점검 실패(주입은 유지): {e.Message}");
         }
+    }
+
+    private static HashSet<string> CollectPatchedMethods(out int locate, out int total)
+    {
+        var patched = new HashSet<string>();
+        var sigSb = new System.Text.StringBuilder(64);
+        locate = 0;
+        total = 0;
+        foreach (var m in Core.Patcher.GetPatchedMethods())
+        {
+            if (m == null) continue;
+            total++;
+            if (AddPatchedSignature(m, patched, sigSb)) locate++;
+        }
+        return patched;
+    }
+
+    private static bool AddPatchedSignature(System.Reflection.MethodBase method, HashSet<string> patched, System.Text.StringBuilder sigSb)
+    {
+        string name;
+        string declName;
+        try
+        {
+            name = method.Name;
+            declName = method.DeclaringType?.Name;
+        }
+        catch
+        {
+            return false;
+        }
+        var baseName = $"{declName}.{name}";
+        patched.Add(baseName);
+        try
+        {
+            var parms = method.GetParameters();
+            sigSb.Clear().Append(baseName).Append('(');
+            for (int i = 0; i < parms.Length; i++)
+            {
+                if (i > 0) sigSb.Append(',');
+                sigSb.Append(parms[i].ParameterType.Name);
+            }
+            sigSb.Append(')');
+            patched.Add(sigSb.ToString());
+        }
+        catch
+        {
+            // 인자 메타데이터 조회 실패 시 기본 이름(baseName)만 유지하고 나머지 메서드 점검을 이어간다
+        }
+        return name == "Locate";
     }
 
     private static void CheckOfflinePatches(HashSet<string> patched)
