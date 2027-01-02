@@ -68,6 +68,9 @@ internal static class CustomMedia
         if (node != null && node.List == lru) lru.Remove(node);
     }
 
+    private static bool IsClipAlive(HEAudioClip clip) =>
+        clip is not null && !clip.WasCollected;
+
     private static bool IsSpriteAlive(Sprite sprite) =>
         sprite is not null && !sprite.WasCollected && sprite.texture is not null && !sprite.texture.WasCollected;
 
@@ -101,7 +104,7 @@ internal static class CustomMedia
     {
         lock (s_clipLock)
         {
-            if (s_clips.TryGetValue(path, out var cached) && cached.Stamp == stamp && cached.Clip is not null && !cached.Clip.WasCollected)
+            if (s_clips.TryGetValue(path, out var cached) && cached.Stamp == stamp && IsClipAlive(cached.Clip))
             {
                 TouchLru(s_clipLru, cached.Node);
                 return cached.Clip;
@@ -121,7 +124,7 @@ internal static class CustomMedia
         string previewMusic = PreviewSong?.MusicPath;
         lock (s_clipLock)
         {
-            if (s_clips.TryGetValue(path, out var race) && race.Stamp == stamp && race.Clip is not null && !race.Clip.WasCollected)
+            if (s_clips.TryGetValue(path, out var race) && race.Stamp == stamp && IsClipAlive(race.Clip))
             {
                 UnityObjects.Destroy(clip);
                 TouchLru(s_clipLru, race.Node);
@@ -447,7 +450,12 @@ internal static class CustomMedia
                 return null;
             }
             var sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
-            if (sprite is null || sprite.WasCollected) return null;
+            if (sprite is null || sprite.WasCollected)
+            {
+                RecordCoverFailure(path, now, stamp, out _);
+                Core.Log.Warning($"[CustomMedia] 스프라이트 생성 실패: {path}");
+                return null;
+            }
             sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
             width = tex.width;
             height = tex.height;
