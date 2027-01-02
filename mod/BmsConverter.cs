@@ -280,23 +280,34 @@ internal static partial class BmsConverter
         else if (headerOnly) return;
         else if (key == "LNOBJ") chart.LnObj = arg.Trim('"').Trim().ToUpperInvariant();
         else if (key.StartsWith("WAV", StringComparison.Ordinal) && key.Length > 3 && key is not ("WAVCMD" or "WAVVOL" or "WAVPAN"))
-        {
-            var wavKey = key[3..].Trim();
-            if (IsValidWavSlotId(wavKey)) chart.Wav[wavKey] = arg.Trim('"').Trim();
-        }
-        else if (key.StartsWith("BPM", StringComparison.Ordinal) && key.Length > 3 && TryDouble(arg, out var b) && b >= 0.1 && b <= 100000)
-        {
-            var bpmKey = key[3..].Trim();
-            if (IsValidWavSlotId(bpmKey) && bpmKey is not ("CMD" or "MAX" or "MIN" or "INFO"))
-                chart.BpmTable[bpmKey] = b;
-        }
-        else if (key.StartsWith("STOP", StringComparison.Ordinal) && key.Length > 4 && TryDouble(arg, out var stop))
-        {
-            var stopKey = key[4..].Trim();
-            if (!IsValidWavSlotId(stopKey) || stopKey is "CMD" or "MAX" or "MIN" or "VOL" or "PAN" or "INFO") return;
-            if (stop > 0 && stop <= MaxStopValue) chart.StopTable[stopKey] = stop;
-            else if (stop > MaxStopValue) Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: #{key} 값 {arg}이(가) 상한({MaxStopValue})을 넘어 무시합니다");
-        }
+            TryAddWavEntry(chart, key, arg);
+        else if (key.StartsWith("BPM", StringComparison.Ordinal) && key.Length > 3)
+            TryAddBpmEntry(chart, key, arg);
+        else if (key.StartsWith("STOP", StringComparison.Ordinal) && key.Length > 4)
+            TryAddStopEntry(chart, key, arg, path);
+    }
+
+    private static void TryAddWavEntry(BmsChart chart, string key, string arg)
+    {
+        var wavKey = key[3..].Trim();
+        if (IsValidWavSlotId(wavKey)) chart.Wav[wavKey] = arg.Trim('"').Trim();
+    }
+
+    private static void TryAddBpmEntry(BmsChart chart, string key, string arg)
+    {
+        if (!TryDouble(arg, out var b) || b < 0.1 || b > 100000) return;
+        var bpmKey = key[3..].Trim();
+        if (IsValidWavSlotId(bpmKey) && bpmKey is not ("CMD" or "MAX" or "MIN" or "INFO"))
+            chart.BpmTable[bpmKey] = b;
+    }
+
+    private static void TryAddStopEntry(BmsChart chart, string key, string arg, string path)
+    {
+        if (!TryDouble(arg, out var stop)) return;
+        var stopKey = key[4..].Trim();
+        if (!IsValidWavSlotId(stopKey) || stopKey is "CMD" or "MAX" or "MIN" or "VOL" or "PAN" or "INFO") return;
+        if (stop > 0 && stop <= MaxStopValue) chart.StopTable[stopKey] = stop;
+        else if (stop > MaxStopValue) Core.Log.Warning($"[BMS] {System.IO.Path.GetFileName(path)}: #{key} 값 {arg}이(가) 상한({MaxStopValue})을 넘어 무시합니다");
     }
 
     private static bool HasKeyOfLength(Dictionary<string, double> table, int length)

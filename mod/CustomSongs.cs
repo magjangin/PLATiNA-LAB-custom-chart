@@ -338,27 +338,8 @@ internal static partial class CustomSongs
         if (song == null) return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(root);
         try
         {
-            string baseSound = null;
-            if (baseRoot?["bgms"] is JsonArray baseBgms)
-            {
-                foreach (var entry in baseBgms)
-                {
-                    if (entry?["sound"] is JsonValue sv && sv.TryGetValue<string>(out var bs) && !string.IsNullOrEmpty(bs))
-                    {
-                        baseSound = bs;
-                        break;
-                    }
-                }
-            }
-            var bgms = root["bgms"] as JsonArray;
-            if (bgms == null || bgms.Count == 0)
-            {
-                bgms = new JsonArray { new JsonObject { ["position"] = 1.0, ["sound"] = baseSound ?? "", ["column"] = 0 } };
-                root["bgms"] = bgms;
-            }
-            if (baseSound != null)
-                foreach (var b in bgms)
-                    if (b is JsonObject bo) bo["sound"] = baseSound;
+            string baseSound = ExtractBaseSound(baseRoot);
+            RewriteBgms(root, baseSound);
 
             int unusable = ChartTiming.RemoveUnusable(root);
             if (unusable > 0)
@@ -374,6 +355,30 @@ internal static partial class CustomSongs
             Core.Log.Error($"[CustomSongs] PrepareChart 처리 예외 발생: {e.Message}");
             return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(root);
         }
+    }
+
+    private static string ExtractBaseSound(JsonObject baseRoot)
+    {
+        if (baseRoot?["bgms"] is not JsonArray baseBgms) return null;
+        foreach (var entry in baseBgms)
+        {
+            if (entry?["sound"] is JsonValue sv && sv.TryGetValue<string>(out var bs) && !string.IsNullOrEmpty(bs))
+                return bs;
+        }
+        return null;
+    }
+
+    private static void RewriteBgms(JsonObject root, string baseSound)
+    {
+        var bgms = root["bgms"] as JsonArray;
+        if (bgms == null || bgms.Count == 0)
+        {
+            bgms = new JsonArray { new JsonObject { ["position"] = 1.0, ["sound"] = baseSound ?? "", ["column"] = 0 } };
+            root["bgms"] = bgms;
+        }
+        if (baseSound != null)
+            foreach (var b in bgms)
+                if (b is JsonObject bo) bo["sound"] = baseSound;
     }
 
     /// <summary>
