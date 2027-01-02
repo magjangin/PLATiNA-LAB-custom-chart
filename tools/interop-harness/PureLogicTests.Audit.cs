@@ -19,6 +19,7 @@ internal static partial class PureLogicTests
         failed += TestMediaDurationCacheAndSharedRead(tmp, Fail);
         failed += TestBmsWavRoleSpanAndEncodingShared(tmp, Fail);
         failed += TestP3AuditRegressions(tmp, Fail);
+        failed += TestP4AuditRegressions(Fail);
         return failed;
     }
 
@@ -519,6 +520,87 @@ internal static partial class PureLogicTests
         if (paddedDur == null || Math.Abs(paddedDur.Value - 1.0) > 0.01)
         {
             Fail($"MediaDuration.Audio(odd chunk padded WAV) = {paddedDur} (기대 1.0)");
+            errors++;
+        }
+
+        return errors;
+    }
+
+    private static int TestP4AuditRegressions(Action<string> Fail)
+    {
+        int errors = 0;
+
+        // 1. SectionLayout.Normalize 극단적 작은 구간·비유한 endPosition·중복 startPosition 회귀
+        var tinyChart = new JsonObject
+        {
+            ["initialBpm"] = 120,
+            ["endPosition"] = 1e-12,
+            ["sections"] = new JsonArray
+            {
+                new JsonObject { ["name"] = "A", ["startPosition"] = 0 },
+                new JsonObject { ["name"] = "DUP", ["startPosition"] = 0 },
+            },
+        };
+        var tinySections = SectionLayout.Normalize(tinyChart, 100);
+        if (tinySections == null || tinySections.Count == 0 || tinySections.Count > 100)
+        {
+            Fail($"SectionLayout.Normalize(극단 소수 endPosition) 실패: count={tinySections?.Count}");
+            errors++;
+        }
+        var invalidEnd = new JsonObject { ["initialBpm"] = 120, ["endPosition"] = 0 };
+        if (SectionLayout.Normalize(invalidEnd, 5) != null)
+        {
+            Fail("SectionLayout.Normalize(endPosition=0) null 반환 실패");
+            errors++;
+        }
+        var nanEnd = new JsonObject { ["initialBpm"] = 120, ["endPosition"] = double.NaN };
+        if (SectionLayout.Normalize(nanEnd, 5) != null)
+        {
+            Fail("SectionLayout.Normalize(endPosition=NaN) null 반환 실패");
+            errors++;
+        }
+        if (SectionLayout.Equal(0).Count != 0 || SectionLayout.Equal(-3).Count != 0 || SectionLayout.Equal(5).Count != 5)
+        {
+            Fail("SectionLayout.Equal(0/-3/5) 경계값 실패");
+            errors++;
+        }
+
+        // 2. SongOwnershipStore 불일치 상태 시 잠긴 쪽 우선 & 범위 밖 입력 무해성
+        var store = new SongOwnershipStore();
+        store.Record("conflict", SongOwnershipStore.Available, false);
+        store.Record("conflict", SongOwnershipStore.NotOwned, false);
+        store.Record("conflict", SongOwnershipStore.Lock, false);
+        if (!store.ResolveState("conflict", out bool esd, out bool owned) || !esd || owned)
+        {
+            Fail($"SongOwnershipStore.ResolveState 불일치 잠금 우선 실패: esd={esd}, owned={owned}");
+            errors++;
+        }
+        if (store.Record("", SongOwnershipStore.Available, true) || store.Record("s", -1, true) || store.Record("s", 99, true)
+            || store.TryGet("", SongOwnershipStore.Available, out _) || store.TryGet("s", 99, out _))
+        {
+            Fail("SongOwnershipStore 빈 키/범위 밖 kind 가드 실패");
+            errors++;
+        }
+
+        // 3. BmsConverter 헤더 슬롯 등록 헬퍼 분리 회귀 (#WAV/#BPM/#STOP 정상 + 지시어 제외)
+        var slotChart = BmsConverter.ParseLines(new[]
+        {
+            "#BPM 128",
+            "#WAV01 \"ShortNote.wav\"",
+            "#WAVCMD 01 100",
+            "#BPM01 192.5",
+            "#BPMMAX 300",
+            "#BPMINFO ignored",
+            "#STOP01 48",
+            "#STOPVOL 100",
+            "#STOP02 99999999",
+            "#00111:01",
+        }, "p4_header_slots.bms");
+        if (slotChart.Wav.Count != 1 || slotChart.Wav.GetValueOrDefault("01") != "ShortNote.wav"
+            || slotChart.BpmTable.Count != 1 || Math.Abs(slotChart.BpmTable.GetValueOrDefault("01") - 192.5) > 1e-9
+            || slotChart.StopTable.Count != 1 || Math.Abs(slotChart.StopTable.GetValueOrDefault("01") - 48) > 1e-9)
+        {
+            Fail($"BMS 헤더 슬롯 분리 회귀 실패: wav={slotChart.Wav.Count}, bpm={slotChart.BpmTable.Count}, stop={slotChart.StopTable.Count}");
             errors++;
         }
 
