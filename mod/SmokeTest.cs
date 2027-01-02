@@ -228,7 +228,8 @@ internal static class SmokeTest
                 return;
         }
 
-        static bool focusedIsTarget(SongSelectDirector d) => d.PlayTargetSelector.FocusedSong?.SongId == TargetSongId;
+        static bool focusedIsTarget(SongSelectDirector d) =>
+            d.PlayTargetSelector is { WasCollected: false } sel && sel.FocusedSong?.SongId == TargetSongId;
     }
 
     private static string TargetSongId => s_round == RoundOfficial ? CustomSongs.s_baseSongId : s_chart?.Song.Id;
@@ -260,7 +261,9 @@ internal static class SmokeTest
         if (now - s_stepStart < SongHoldMs) return;
         var select = SongSelectDirector.Instance;
         if (select is null || !select.IsActiveLayer || select.IsSelectionPending) return;
-        var focused = select.PlayTargetSelector.FocusedSong?.SongId;
+        var selector = select.PlayTargetSelector;
+        if (selector is null || selector.WasCollected) return;
+        var focused = selector.FocusedSong?.SongId;
         if (focused != TargetSongId) { Fail($"고른 곡이 {TargetSongId} → {focused}(으)로 바뀌었습니다"); return; }
         var preview = select.PreviewManager?._previewSoundController;
         long waited = now - s_stepStart;
@@ -532,7 +535,11 @@ internal static class SmokeTest
         if (UnityEngine.Object.FindObjectOfType<MainMenuDirector>() is { } menu)
             sb.Append($", 메뉴 준비={menu._isReady}");
         if (SongSelectDirector.Instance is { WasCollected: false } select)
-            sb.Append($", 선곡 입력층={select.IsActiveLayer} 고르는 중={select.IsSelectionPending} 시작됨={select.IsGameStart} 모드={(int)select.ModeManager.GameMode} 곡={select.PlayTargetSelector.FocusedSong?.SongId}");
+        {
+            var modeText = select.ModeManager is { WasCollected: false } mm ? ((int)mm.GameMode).ToString() : "?";
+            var songText = select.PlayTargetSelector is { WasCollected: false } sel ? sel.FocusedSong?.SongId : null;
+            sb.Append($", 선곡 입력층={select.IsActiveLayer} 고르는 중={select.IsSelectionPending} 시작됨={select.IsGameStart} 모드={modeText} 곡={songText}");
+        }
         if (PlayDirector.Instance is { WasCollected: false } play)
             sb.Append($", 플레이 준비={play.IsGameReady} 시작={play.IsGameStarted} 끝={play._patternPlayer?.IsEnded}");
         if (ResultDirector.Instance is { WasCollected: false } result)
