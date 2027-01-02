@@ -76,20 +76,10 @@ internal static partial class PlayOverlay
         int trackShape = ModConfig.JudgmentBarShape;
         int rangeShape = ModConfig.JudgmentBarRangeShape == -1 ? trackShape : ModConfig.JudgmentBarRangeShape;
         int sideCode = ModConfig.JudgmentBarSideCode;
-        bool left = sideCode == 1;
         bool right = sideCode == 2;
         float k = ModConfig.OverlayScale; // 4K·HiDPI에서 픽셀 고정 크기가 작아 보이는 문제 대응 (config.txt OverlayScale)
-        float barW = (vertical ? 24f : 300f) * k;
-        float barH = (vertical ? 300f : 24f) * k;
-
-        float edge = 60f * k;
-        float cx = left ? (vertical ? edge : edge + barW / 2f)
-            : right ? (vertical ? screenW - edge : screenW - edge - barW / 2f)
-            : (vertical ? edge : screenW / 2f);
-        float cy = screenH / 2f;
-
         float maxMs = RangeMs[^1];
-        float scale = (vertical ? barH / 2f : barW / 2f) / maxMs;
+        ComputeBarGeometry(screenW, screenH, vertical, sideCode, k, maxMs, out float cx, out float cy, out float barW, out float barH, out float scale);
 
         var layout = (screenW, screenH, vertical, trackShape, rangeShape, sideCode, k,
             RangeMs[0], RangeMs[1], RangeMs[2], RangeMs[3]);
@@ -107,6 +97,20 @@ internal static partial class PlayOverlay
         UpdateSteadyGlow();
         UpdateOffsetTrend(cx, cy, barW, barH, vertical, right, maxMs, scale, k, layoutChanged);
         UpdateJudgmentLabel(now, cx, cy, barW, barH, vertical, right, k, layoutChanged);
+    }
+
+    private static void ComputeBarGeometry(
+        float screenW, float screenH, bool vertical, int sideCode, float k, float maxMs,
+        out float cx, out float cy, out float barW, out float barH, out float scale)
+    {
+        barW = (vertical ? 24f : 300f) * k;
+        barH = (vertical ? 300f : 24f) * k;
+        float edge = 60f * k;
+        cx = sideCode == 1 ? (vertical ? edge : edge + barW / 2f)
+            : sideCode == 2 ? (vertical ? screenW - edge : screenW - edge - barW / 2f)
+            : (vertical ? edge : screenW / 2f);
+        cy = screenH / 2f;
+        scale = (vertical ? barH / 2f : barW / 2f) / maxMs;
     }
 
     private static void EnsureBarRangesLoaded()
@@ -238,13 +242,9 @@ internal static partial class PlayOverlay
             float tight = s_trend.Tightness;
             if (layoutChanged || !s_trendShown || MathF.Abs(trendMs - s_trendLastMs) > 0.01f)
             {
-                float along = Math.Clamp(trendMs, -maxMs, maxMs) * scale;
-                float length = OffsetTrend.MarkLength * k, width = OffsetTrend.MarkWidth * k, away = OffsetTrend.MarkGap * k;
-                float markX = vertical ? (right ? cx + barW / 2f + away : cx - barW / 2f - away - length) : cx + along - width / 2f;
-                float markY = vertical ? cy - along - width / 2f : cy + barH / 2f + away;
-                float w = vertical ? length : width, h = vertical ? width : length, rim = OffsetTrend.MarkEdge * k;
-                Place(s_trendEdge, new Box(markX - rim, markY - rim, w + 2f * rim, h + 2f * rim));
-                Place(s_trendMark, new Box(markX, markY, w, h));
+                ComputeTrendBoxes(cx, cy, barW, barH, vertical, right, trendMs, maxMs, scale, k, out var edgeBox, out var markBox);
+                Place(s_trendEdge, edgeBox);
+                Place(s_trendMark, markBox);
                 s_trendLastMs = trendMs;
             }
             if (!s_trendShown || MathF.Abs(trendAlpha - s_trendLastAlpha) > 0.004f || MathF.Abs(tight - s_trendLastTight) > 0.004f)
@@ -260,6 +260,20 @@ internal static partial class PlayOverlay
             s_trendLastAlpha = -1f;
         }
         if (trendAlpha > 0f != s_trendShown) { s_trendShown = !s_trendShown; s_trendMark.enabled = s_trendEdge.enabled = s_trendShown; }
+    }
+
+    private static void ComputeTrendBoxes(
+        float cx, float cy, float barW, float barH, bool vertical, bool right,
+        float trendMs, float maxMs, float scale, float k,
+        out Box edgeBox, out Box markBox)
+    {
+        float along = Math.Clamp(trendMs, -maxMs, maxMs) * scale;
+        float length = OffsetTrend.MarkLength * k, width = OffsetTrend.MarkWidth * k, away = OffsetTrend.MarkGap * k;
+        float markX = vertical ? (right ? cx + barW / 2f + away : cx - barW / 2f - away - length) : cx + along - width / 2f;
+        float markY = vertical ? cy - along - width / 2f : cy + barH / 2f + away;
+        float w = vertical ? length : width, h = vertical ? width : length, rim = OffsetTrend.MarkEdge * k;
+        edgeBox = new Box(markX - rim, markY - rim, w + 2f * rim, h + 2f * rim);
+        markBox = new Box(markX, markY, w, h);
     }
 
     private static void UpdateJudgmentLabel(float now, float cx, float cy, float barW, float barH, bool vertical, bool right, float k, bool layoutChanged)
