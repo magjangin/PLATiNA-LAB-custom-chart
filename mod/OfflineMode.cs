@@ -231,7 +231,8 @@ internal static class SongOwnership
     private static int s_appliedSongs = -1;
 
     /// <summary>게임 카탈로그의 공식 곡 ID 목록 (오프라인에서 기록이 없는 곡도 "잠김"으로 목록에 올리기 위해).</summary>
-    public static void SetOfficialSongs(IReadOnlyCollection<string> songIds) => s_officialSongs = songIds.ToArray();
+    public static void SetOfficialSongs(IReadOnlyCollection<string> songIds) =>
+        s_officialSongs = songIds == null ? Array.Empty<string>() : songIds.ToArray();
 
     /// <summary>
     /// 오프라인 모드에서만: 서버 응답 대신 기록으로 만든 보유 곡 사전을 게임에 넣는다. 기록이 없는 곡은 잠긴 상태로 올린다.
@@ -244,8 +245,8 @@ internal static class SongOwnership
         if (s_appliedSongs == songs.Length) return;
         try
         {
-            ApplyOfflineDirect(songs);
-            s_appliedSongs = songs.Length;
+            if (ApplyOfflineDirect(songs))
+                s_appliedSongs = songs.Length;
         }
         catch (Exception e)
         {
@@ -254,10 +255,10 @@ internal static class SongOwnership
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded(ApplyOfflineHook)]
-    private static void ApplyOfflineDirect(string[] songs)
+    private static bool ApplyOfflineDirect(string[] songs)
     {
         var service = SongService.Instance;
-        if (service is null || service.WasCollected) return;
+        if (service is null || service.WasCollected) return false;
         var map = new Il2CppSystem.Collections.Generic.Dictionary<string, UserSongCatalogItem>();
         int missing = 0;
         string sample = null;
@@ -271,6 +272,7 @@ internal static class SongOwnership
         if (missing > 0 && Interlocked.Exchange(ref s_missingLogged, 1) == 0)
             Core.Log.Warning($"[Ownership] 소유 기록이 없는 공식 곡('{sample}' 등 {missing}개)은 잠긴 상태로 표시합니다. " +
                              "OfflineMode=0으로 스팀 온라인 실행 후 로비까지 한 번 들어가면 보유한 곡이 기록됩니다.");
+        return true;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining), Guarded("SongService.ApplyUserSongs", required: true)]

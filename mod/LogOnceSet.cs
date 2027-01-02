@@ -23,7 +23,6 @@ internal sealed class LogOnceSet
     {
         if (key == null || (!allowEmpty && key.Length == 0)) return false;
         if (Volatile.Read(ref _count) >= _limit || !_seen.TryAdd(key, 0)) return false;
-        Interlocked.Increment(ref _count);
-        return true;
+        return Interlocked.Increment(ref _count) <= _limit;
     }
 }

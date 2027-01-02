@@ -21,7 +21,7 @@ internal static partial class BmsConverter
         placer.CloseOpenNotes();
         var notes = MergeOverlaps(placer.Notes, log);
 
-        double initialBpm = double.IsFinite(bms.Bpm) && bms.Bpm > 0 ? bms.Bpm : 130;
+        double initialBpm = double.IsFinite(bms.Bpm) && bms.Bpm > 0 ? bms.Bpm : DefaultBpm;
         var stops = ReadStops(bms, out int unknownStops);
         var bpmChanges = ReadBpmChanges(bms, initialBpm);
         var bpms = new JsonObject();

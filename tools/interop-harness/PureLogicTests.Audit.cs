@@ -55,6 +55,19 @@ internal static partial class PureLogicTests
             Fail($"LogOnceSet 동시성 동일 키 청구 횟수={claimed} (기대 1)");
             before++;
         }
+
+        // 서로 다른 키가 동시에 몰려도 실제 true 반환 횟수는 상한(limit)을 넘지 않아야 한다
+        var capped = new LogOnceSet(10);
+        int cappedClaims = 0;
+        Parallel.For(0, 200, i =>
+        {
+            if (capped.TryClaim($"distinct-{i}")) Interlocked.Increment(ref cappedClaims);
+        });
+        if (cappedClaims != 10)
+        {
+            Fail($"LogOnceSet 동시성 상한 초과: claimed={cappedClaims} (기대 10)");
+            before++;
+        }
         return before;
     }
 

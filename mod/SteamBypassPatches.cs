@@ -439,12 +439,17 @@ internal static class LoginProcedure_LoginAndLoadProfile_Patch
             }
             catch (System.Reflection.AmbiguousMatchException)
             {
-                foreach (var p in cur.GetProperties(declared))
+                try
                 {
-                    if (p.Name == "Value" && p.GetIndexParameters().Length == 0 && p.CanWrite)
-                        return p;
+                    foreach (var p in cur.GetProperties(declared))
+                    {
+                        if (p.Name == "Value" && p.GetIndexParameters().Length == 0 && p.CanWrite)
+                            return p;
+                    }
                 }
+                catch { }
             }
+            catch { }
         }
         return null;
     }
