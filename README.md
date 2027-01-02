@@ -223,8 +223,11 @@ dotnet build mod\PLATiNALAB.Mod.csproj -c Release
 | --- | --- |
 | `mod/` | 모드 소스코드 |
 | `tools/interop-harness/` | 게임 없이 인터롭 어셈블리·훅 대상을 검증하는 오프라인 도구 |
+| `tools/smoke.ps1` | 게임을 켜서 타이틀→선곡→커스텀→다시 하기→공식 곡까지 점검하는 무인 실기 스크립트 |
+| `tools/release.ps1` | Release 빌드·하네스 검증·GitHub 릴리즈(`PLATiNALAB.Mod.dll` 직접 첨부) 스크립트 |
 | `docs/update_resilience_audit.md` | 업데이트 내성 감사 기록과 게임 업데이트 후 확인 순서 |
 | `docs/chart_format.md` | 차트(PPP JSON) 형식 및 BMS 변환 규칙 상세 |
 | `docs/hooks.md` | 후킹 대상 메서드 명세서 |
 | `docs/handover/` | 아키텍처 규칙(`architecture-and-conventions.md`), 실패 기록(`dead-ends.md`), 실기 확인 목록(`next-steps.md`) |
+| `CHANGELOG.md` | 버전별 변경 이력 및 검증 기준 게임 빌드 기록 |
 | `AGENTS.md` | 개발 인수인계 허브 (대상 빌드, 경로, 핵심 훅, 배포 규칙) |
