@@ -20,6 +20,7 @@ internal static partial class PureLogicTests
         failed += TestBmsWavRoleSpanAndEncodingShared(tmp, Fail);
         failed += TestP3AuditRegressions(tmp, Fail);
         failed += TestP4AuditRegressions(Fail);
+        failed += TestP5AuditRegressions(tmp, Fail);
         return failed;
     }
 
@@ -602,6 +603,110 @@ internal static partial class PureLogicTests
         {
             Fail($"BMS 헤더 슬롯 분리 회귀 실패: wav={slotChart.Wav.Count}, bpm={slotChart.BpmTable.Count}, stop={slotChart.StopTable.Count}");
             errors++;
+        }
+
+        return errors;
+    }
+
+    private static int TestP5AuditRegressions(string tmp, Action<string> Fail)
+    {
+        int errors = 0;
+
+        // 1. TextNormalizer.ToNumberText null/빈 문자열/전각+쉼표 소수점 경계
+        if (TextNormalizer.ToNumberText(null) != string.Empty
+            || TextNormalizer.ToNumberText("") != string.Empty
+            || TextNormalizer.ToNumberText("   ") != string.Empty
+            || TextNormalizer.ToNumberText("１２,５") != "12.5")
+        {
+            Fail("TextNormalizer.ToNumberText p5 경계값 불일치");
+            errors++;
+        }
+
+        // 2. JsonMapFile.Write 고유 임시 파일 정리 및 백업 생성 확인
+        var uniqueMapPath = Path.Combine(tmp, "p5_unique_map.json");
+        var warns = new List<string>();
+        if (!JsonMapFile.Write(uniqueMapPath, new Dictionary<string, int> { ["k1"] = 1 }, warns.Add)
+            || !JsonMapFile.Write(uniqueMapPath, new Dictionary<string, int> { ["k1"] = 2 }, warns.Add)
+            || !File.Exists(uniqueMapPath + ".bak")
+            || Directory.GetFiles(tmp, "p5_unique_map.json.*.tmp").Length != 0
+            || !JsonMapFile.TryRead(uniqueMapPath, out var mapAfter, out _, minValue: 1)
+            || mapAfter.GetValueOrDefault("k1") != 2)
+        {
+            Fail($"JsonMapFile.Write 고유 임시 파일 정리/교체 실패 (warnings={warns.Count})");
+            errors++;
+        }
+
+        // 3. MediaDuration.Mp4 version 1(64비트) 및 fragmented mehd version 1 파싱 (TryReadVersionedDuration 회귀)
+        var mp4V1Path = Path.Combine(tmp, "p5_v1.mp4");
+        var mp4V1 = new byte[60]; // moov(8) + mvhd header(8) + v1 body(44: ver/flags 4 + create 8 + mod 8 + scale 4 + dur 8 + rest 12)
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(mp4V1.AsSpan(0, 4), (uint)mp4V1.Length);
+        Encoding.ASCII.GetBytes("moov").CopyTo(mp4V1, 4);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(mp4V1.AsSpan(8, 4), 52);
+        Encoding.ASCII.GetBytes("mvhd").CopyTo(mp4V1, 12);
+        mp4V1[16] = 1; // version 1
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(mp4V1.AsSpan(36, 4), 1000);  // timescale at body+20
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(mp4V1.AsSpan(40, 8), 8500);  // duration at body+24 -> 8.5s
+        File.WriteAllBytes(mp4V1Path, mp4V1);
+        var mp4V1Dur = MediaDuration.Mp4(mp4V1Path);
+        if (mp4V1Dur == null || Math.Abs(mp4V1Dur.Value - 8.5) > 0.001)
+        {
+            Fail($"MediaDuration.Mp4(mvhd v1) = {mp4V1Dur} (기대 8.5)");
+            errors++;
+        }
+
+        var fragV1Path = Path.Combine(tmp, "p5_frag_v1.mp4");
+        var fragV1 = new byte[60 + 8 + 20]; // mvex(8) + mehd header(8) + v1 body(12)
+        mp4V1.CopyTo(fragV1, 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(fragV1.AsSpan(0, 4), (uint)fragV1.Length);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(fragV1.AsSpan(40, 8), 0); // mvhd dur=0
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(fragV1.AsSpan(60, 4), 28);
+        Encoding.ASCII.GetBytes("mvex").CopyTo(fragV1, 64);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(fragV1.AsSpan(68, 4), 20);
+        Encoding.ASCII.GetBytes("mehd").CopyTo(fragV1, 72);
+        fragV1[76] = 1; // version 1
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(fragV1.AsSpan(80, 8), 11250); // 11.25s
+        File.WriteAllBytes(fragV1Path, fragV1);
+        var fragV1Dur = MediaDuration.Mp4(fragV1Path);
+        if (fragV1Dur == null || Math.Abs(fragV1Dur.Value - 11.25) > 0.001)
+        {
+            Fail($"MediaDuration.Mp4(mehd v1) = {fragV1Dur} (기대 11.25)");
+            errors++;
+        }
+
+        // 4. BmsConverter.TryPlayLevel 특수 표기 및 상·하한 경계
+        if (!BmsConverter.TryPlayLevel("12+", out var lv1) || lv1 != 12
+            || !BmsConverter.TryPlayLevel("Lv.7", out var lv2) || lv2 != 7
+            || !BmsConverter.TryPlayLevel("★5", out var lv3) || lv3 != 5
+            || !BmsConverter.TryPlayLevel("999", out var lv4) || lv4 != 99
+            || !BmsConverter.TryPlayLevel("12.6", out var lv5) || lv5 != 13
+            || BmsConverter.TryPlayLevel("-3", out _)
+            || BmsConverter.TryPlayLevel("0", out _)
+            || BmsConverter.TryPlayLevel("", out _))
+        {
+            Fail("BmsConverter.TryPlayLevel 특수 표기/경계 검증 실패");
+            errors++;
+        }
+
+        // 5. TextSanitizer.IsPathWithinDirectory 경로 경계 (OS 대소문자 의미론 반영)
+        var baseDir = Path.Combine(tmp, "boundary_root");
+        var child = Path.Combine(baseDir, "chart.json");
+        var sibling = Path.Combine(tmp, "boundary_root2", "chart.json");
+        var escaped = Path.Combine(baseDir, "..", "other.json");
+        if (!TextSanitizer.IsPathWithinDirectory(baseDir, child)
+            || TextSanitizer.IsPathWithinDirectory(baseDir, sibling)
+            || TextSanitizer.IsPathWithinDirectory(baseDir, escaped))
+        {
+            Fail("TextSanitizer.IsPathWithinDirectory 기본 경계 검증 실패");
+            errors++;
+        }
+        if (OperatingSystem.IsWindows())
+        {
+            var upperChild = Path.Combine(baseDir.ToUpperInvariant(), "CHART.JSON");
+            if (!TextSanitizer.IsPathWithinDirectory(baseDir, upperChild))
+            {
+                Fail("TextSanitizer.IsPathWithinDirectory Windows 대소문자 무시 검증 실패");
+                errors++;
+            }
         }
 
         return errors;
