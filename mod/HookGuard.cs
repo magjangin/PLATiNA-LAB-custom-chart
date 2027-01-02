@@ -100,7 +100,7 @@ internal static class HookGuard
                     {
                         failed++;
                         var root = Unwrap(e);
-                        var hookKey = string.IsNullOrEmpty(attr.Hook) ? $"{type.Name}.{m.Name}" : attr.Hook;
+                        var hookKey = string.IsNullOrEmpty(attr.Hook) ? SafeMethodLabel(type, m) : attr.Hook;
                         FailCore(hookKey, root, attr.Required, forceBinding: root is FileNotFoundException);
                     }
                 }
@@ -109,6 +109,12 @@ internal static class HookGuard
         catch (Exception e) { Core.Log.Warning($"[HookGuard] 사전 점검 자체가 실패 (실행 중 감지로 계속): {e.Message}"); }
         if (failed == 0) Core.Log.Msg($"[HookGuard] 훅 바인딩 사전 점검 정상 ({checkedCount}개 메서드, {sw.ElapsedMilliseconds}ms)");
         else Core.Log.Error($"[HookGuard] 훅 바인딩 사전 점검: {checkedCount}개 중 {failed}개 실패 → 해당 훅 꺼짐: {string.Join(", ", Disabled)}");
+    }
+
+    private static string SafeMethodLabel(Type type, MethodInfo method)
+    {
+        try { return $"{type.Name}.{method.Name}"; }
+        catch { return "<unknown>"; }
     }
 
     private static Exception Unwrap(Exception e)

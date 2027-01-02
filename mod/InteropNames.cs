@@ -246,13 +246,19 @@ internal static class InteropNames
         {
             var loaded = new List<Type>();
             foreach (var t in e.Types) if (t != null) loaded.Add(t);
-            Core.Log.Warning($"[InteropNames] {asm.GetName().Name}: 타입 {e.Types.Length - loaded.Count}개 로드 실패, 나머지 {loaded.Count}개로 진행");
+            Core.Log.Warning($"[InteropNames] {SafeAssemblyName(asm)}: 타입 {e.Types.Length - loaded.Count}개 로드 실패, 나머지 {loaded.Count}개로 진행");
             return loaded.ToArray();
         }
         catch (Exception e)
         {
-            Core.Log.Warning($"[InteropNames] {asm.GetName().Name} 타입 목록 읽기 실패: {e.Message}");
+            Core.Log.Warning($"[InteropNames] {SafeAssemblyName(asm)} 타입 목록 읽기 실패: {e.Message}");
             return Array.Empty<Type>();
         }
+    }
+
+    private static string SafeAssemblyName(Assembly asm)
+    {
+        try { return asm.GetName().Name ?? "<unknown>"; }
+        catch { return "<unknown>"; }
     }
 }
