@@ -3,6 +3,23 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/Core.cs`의 `MelonInfo`와 같습니다.
 검증 기준 게임: PLATiNA LAB Build `27621406` (`GameAssembly.dll` 110,165,504바이트), MelonLoader 0.7.5(0.7.3도 확인됨). (v1.7.4까지는 Build `26909943`)
 
+## [1.13.21] - 2027-01-02
+
+플레이 동작과 Do-Not-Touch 보호 구역은 그대로 유지하면서 6차 10회차 풀코스 감사·리팩토링(`refactor/full-course-0102d-10r`, r1~r10)을 수행했습니다.
+
+### 수정 · 강화
+- **커버 실패 캐시 & 무인 점검 가드 (`mod/CustomMedia.cs`, `mod/SmokeTest.cs`):** `CreateCoverSprite`에서 `Sprite.Create` 실패(`null`/`WasCollected`) 시 `RecordCoverFailure`를 호출해 손상 커버의 반복 재읽기·재디코딩을 막고, `SmokeTest`의 `TickSongSelect.focusedIsTarget`·`TickSongHold`·`DescribeDirectors`에 `PlayTargetSelector`·`ModeManager` null/`WasCollected` 가드를 보강했습니다.
+- **리플렉션 생성자 메타데이터 예외 격리 (`mod/OfflineSession.cs`, `mod/SteamBypassPatches.Endpoints.cs`, `mod/SteamBypassPatches.cs`):** `CreateRecordViaReflection`, `TryBuildOutcomeViaReflection`, `TryConvertStringForProperty`에서 `GetConstructors()`·`GetParameters()` 호출을 예외 격리해 비정상 생성자 하나가 폴백 탐색 전체를 중단하지 않도록 했습니다.
+- **경계값 방어 & I/O 안전성 (`mod/TextNormalizer.cs`, `mod/JsonMapFile.cs`):** `ToNumberText(null)` NRE를 방지하고, `JsonMapFile.Write`의 임시 파일명을 `ProcessId`+`Guid` 기반으로 고유화해 프로세스 간·재시작 시 `.tmp` 충돌을 방지했습니다(`CustomCharts.WriteAllBytesAtomic`과 기준 통일).
+
+### 리팩토링 · 성능 · 테스트 · 문서
+- **헬퍼 분리 및 중복 제거:** `CustomMedia.IsClipAlive`, `ModHealth`(`CollectPatchedMethods`, `AddPatchedSignature` — 메서드별 `GetParameters()` 예외 격리), `PlayAssist.BuildSortedKeyEvents`, `MediaDuration`(`ReadOgg`/`ReadMp4` `CanSeek` 가드 통일, `TryReadVersionedDuration`으로 `mvhd`/`mehd` version 0/1 디코딩 통합)를 분리했습니다.
+- **성능 최적화 (`mod/CustomCharts.cs`, `mod/BmsConverter.Notes.cs`):** `ProcessCore`의 중복 `File.Exists(customPath)` 호출을 1회로 줄이고, `MergeOverlaps` 정렬 람다를 `static`으로 전환했습니다.
+- **회귀 테스트 & 문서 (`tools/interop-harness/PureLogicTests.Audit.cs`, `docs/handover/`):** `TestP5AuditRegressions`를 추가해 `ToNumberText` 경계·`JsonMapFile` 임시 파일 정리·MP4/fragmented `mehd` v1 파싱·`BmsConverter.TryPlayLevel` 특수 표기·`TextSanitizer.IsPathWithinDirectory` 경로 경계(Windows 대소문자 가드 포함)를 검증하고, `next-steps.md`·`environment-and-paths.md`를 최신화했습니다.
+
+### 확인
+- 오프라인 빌드·단위 테스트 검증(이번 회차 실기 게임 실행 점검은 미실시) — `PLATiNALAB.Mod.csproj` Release(`-warnaserror`) 경고 0 / 오류 0, `tools/interop-harness`(`interop`·`logic`·`mod`) 종료 코드 0.
+
 ## [1.13.20] - 2027-01-02
 
 플레이 동작과 Do-Not-Touch 보호 구역은 그대로 유지하면서 5차 10회차 풀코스 감사·리팩토링(`refactor/full-course-0102c-10r`, r1~r10)을 수행했습니다.
