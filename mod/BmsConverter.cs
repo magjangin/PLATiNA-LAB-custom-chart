@@ -374,7 +374,7 @@ internal static partial class BmsConverter
     internal static double ReadDouble(JsonNode node, double fallback)
     {
         if (node is not JsonValue v) return fallback;
-        if (v.TryGetValue<double>(out var d)) return !double.IsNaN(d) && !double.IsInfinity(d) ? d : fallback;
+        if (v.TryGetValue<double>(out var d)) return double.IsFinite(d) ? d : fallback;
         if (v.TryGetValue<int>(out var i)) return i;
         if (v.TryGetValue<long>(out var l)) return l;
         var text = v.TryGetValue<string>(out var str) ? str : v.ToJsonString();

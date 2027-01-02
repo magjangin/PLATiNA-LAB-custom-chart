@@ -242,7 +242,7 @@ internal static partial class PlayOverlay
         {
             if (cached is not null && !cached.WasCollected && cached.texture is not null && !cached.texture.WasCollected)
                 return cached;
-            UnityObjects.Destroy(cached);
+            UnityObjects.DestroyWithTexture(cached);
             s_shapeSprites.Remove(key);
         }
         ClearShapeSpritesIfFull();
@@ -265,7 +265,7 @@ internal static partial class PlayOverlay
             var sprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
             if (sprite is null || sprite.WasCollected)
             {
-                UnityEngine.Object.Destroy(tex);
+                UnityObjects.Destroy(tex);
                 return null;
             }
             sprite.hideFlags = HideFlags.HideAndDontSave;
