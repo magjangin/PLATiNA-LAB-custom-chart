@@ -183,7 +183,7 @@ internal static partial class BmsConverter
     /// </summary>
     private static List<(double start, double? end, int key)> MergeOverlaps(List<(double start, double? end, int key)> notes, string log)
     {
-        notes.Sort((a, b) =>
+        notes.Sort(static (a, b) =>
         {
             int cmp = a.start.CompareTo(b.start);
             return cmp != 0 ? cmp : a.key.CompareTo(b.key);

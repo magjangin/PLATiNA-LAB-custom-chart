@@ -292,8 +292,10 @@ internal static class CustomCharts
             ? candidateOverride
             : null;
 
+        var hasOverride = customPath != null && File.Exists(customPath);
+
         // 일반 곡: 덤프도 꺼져 있고 교체할 커스텀 차트도 없으면 원본 스트림을 그대로 돌려준다.
-        if (song == null && !DumpEnabled && (customPath == null || !File.Exists(customPath)))
+        if (song == null && !DumpEnabled && !hasOverride)
             return original;
 
         if (song != null)
@@ -305,7 +307,7 @@ internal static class CustomCharts
             TryDumpOriginal(safeKey, bytes);
         }
 
-        if (customPath != null && File.Exists(customPath) && TryProcessOverrideChart(key, customPath, out var overrideStream))
+        if (hasOverride && TryProcessOverrideChart(key, customPath, out var overrideStream))
             return overrideStream;
 
         return attempted ? ToStream(bytes) : original;
