@@ -92,6 +92,7 @@ internal static class TextNormalizer
     /// </summary>
     public static string ToNumberText(string text)
     {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
         string half = ToHalfWidth(text).Trim().Replace('\u2212', '-');
         int comma = half.IndexOf(',');
         return comma >= 0 && comma == half.LastIndexOf(',') && half.IndexOf('.') < 0 ? half.Replace(',', '.') : half;
