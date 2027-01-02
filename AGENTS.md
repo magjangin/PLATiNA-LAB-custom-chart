@@ -34,6 +34,7 @@ Unity `6000.3.28f1` IL2CPP(metadata v39) · MelonLoader 0.7.5(`net6`, 0.7.3도 �
 ## Do-Not-Touch 보호 구역 & 10회차 감사 요약 (2026-12-31)
 
 - **보호 구역(임의 리팩토링 금지):** `ChartTiming`·`TimingProbe`의 게임 동일 박자 공식, `CustomCharts.Process` 원본 `CryptoStream` 끝까지 읽기, `CustomSongs.Inject` 카탈로그 주입 및 `CustomSections` `SectionCache` 채우기, `SongService.ApplyUserSongs`·`SongOwnershipStore` 온라인 보유 기록 재현(미보유 DLC 무조건 해금 금지), `SoundData.Dispose` 중복 해제 차단, `PersonalAgendaToastBoard.Init` 오프라인 알림판 숨김, `[OfflineOnly]` + 첫 호출 `Offline.Enabled`/`ShouldBlockQuit` 게이트, `PlayOverlay` 제로 할당 구조체(`Rgba`/`Vec2`/`Box`/`MathF`), `AutoPlay` 온라인 공식 곡 차단, `BGAPlayer.SetClip`의 `Path.GetFullPath(path)`(`SmokeTest.cs`의 `video.url` 대조와 결합 — `file://` URI 임의 전환 금지).
+- **`v1.13.17`:** 색 설정의 불투명도(네 번째 값)를 0~1로 적으면 거의 투명해지던 것 수정(`ModConfig.TryParseRgbColor`), 하네스 분리(`IlCallSites`·`Program.InteropNames`·`Program.Fingerprint`, 출력 488줄 전후 같음). 커스텀 곡을 자동으로 연주해 통과.
 - **`v1.13.16`:** `info.txt` 이름표를 형제 모드와 같은 목록으로 맞춤(`InfoFields`), 해제 코드 통합(`UnityObjects`). 하네스 `[Guarded]` 121, `[Layout]` 660, `[Body]` 834. 게시 전 `tools\smoke.ps1` 첫 회 PASS(185초, 커스텀 552노트, 놓침 0).
 - **`v1.13.15`:** 리팩토링만(`Inject`·`BmsConverter.Convert`·`PlayOverlay.Update`·`ExtendToMediaLength`·`TextSanitizer` 분리). 하네스 `[Guarded]` 121, `[Layout]` 651, `[Body]` 823. 이전 판과 222,615건을 견줘 차이 0. 게시 전 `tools\smoke.ps1` 첫 회 PASS(172초, 커스텀 552노트·다시 하기·공식 233노트, 놓침 0).
 - **`v1.13.14`:** 리팩토링만(`BmsControlFlow`의 긴 분기 처리 함수를 `BranchState`로 나눔, 여덟 모드 같은 파일). 플레이 동작은 그대로다.
