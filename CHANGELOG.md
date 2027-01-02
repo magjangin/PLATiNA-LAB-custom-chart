@@ -3,6 +3,20 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고, 버전은 `mod/Core.cs`의 `MelonInfo`와 같습니다.
 검증 기준 게임: PLATiNA LAB Build `27621406` (`GameAssembly.dll` 110,165,504바이트), MelonLoader 0.7.5(0.7.3도 확인됨). (v1.7.4까지는 Build `26909943`)
 
+## [1.13.18] - 2027-01-02
+
+### 수정 · 강화
+- **오프라인 곡 보유 상태 적용 타이밍 수정 (`SongOwnership.ApplyOffline`):** `SongService.Instance`가 아직 준비되지 않았거나 수거된 상태에서 먼저 호출되면 `s_appliedSongs`를 미리 갱신해 이후 실제 적용이 영영 생략되던 문제를 수정했습니다.
+- **동시성 상한 엄격화 (`LogOnceSet.TryClaim`):** 다수 스레드가 동시에 상한 직전에 진입해도 실제 `true` 반환 횟수가 `_limit`을 넘지 않도록 보정했습니다.
+- **업데이트 내성 · 정리 일관성:** `SteamBypassPatches.FindWritableValueProperty`의 `GetProperties` 폴백을 예외 격리하고, `PlayOverlay.KeyViewer.ShapeSprite`의 스프라이트/텍스처 해제를 `UnityObjects` 헬퍼로 통일했으며, `BmsConverter.Convert`가 `DefaultBpm` 상수를 재사용하고 `ReadDouble`이 `double.IsFinite`를 쓰도록 정리했습니다.
+
+### 리팩토링 · 테스트
+- `tools/interop-harness/PureLogicTests.cs`(865줄)를 `PureLogicTests.cs`(245줄), `PureLogicTests.MediaAndStorage.cs`(387줄), `PureLogicTests.Regressions.cs`(249줄)로 분할했습니다.
+- `PureLogicTests.Audit.cs`에 `LogOnceSet` 동시성 상한 회귀 테스트를 추가했습니다.
+
+### 확인
+- 오프라인 하네스(`interop`·`logic`·`mod`) 실패 0. (게임 실행·무인 실기 점검은 이번 회차 범위 외)
+
 ## [1.13.17] - 2027-01-02
 
 ### 수정
